@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
 # Wave 3 PLM→MES Design-to-Release E2E. 설계 Revision 확정이 현장 작업지시까지 닿는지 검증한다.
-# 근거 06 ADR-005·017·020, 문서 15 Wave 3.
+# 근거 06 ADR-005·017·020·022, 문서 15 Wave 3, 문서 18 §1-2.
 #
-# PLM 런타임이 없어도 동작한다. PLM이 아직 HTTP 전송을 열지 못한 상태(W3-2 대기)를 고려해
-# 계약 원문을 직접 전달하는 경로를 기본으로 하고, PLM이 붙으면 자동 릴레이도 함께 검증한다.
+# v2 (2026-07-25) — ADR-022 P-B5 무우회 판정 적용. W3-3 Codex 시정 요청 5건 전건 반영.
+#   1) PLM 쓰기 호출마다 서로 다른 Idempotency-Key를 보낸다.
+#   2) Step 8은 PLM_ENGINEER_TOKEN·PLM_REVIEWER_TOKEN·PLM_APPROVER_TOKEN 3개 OIDC 토큰을 받는다.
+#   3) 제품·Revision 생성과 submit=Engineer, review=Reviewer, release=Approver로 호출한다.
+#   4) 토큰이 없으면 SKIP이 아니라 사전조건 실패(exit 2)로 종료한다. 완료 기준이 SKIP 0이기 때문이다.
+#   5) dual-mode actor 우회와 plm.outbox 직접 INSERT를 제거했다. 릴레이는 업무 릴리즈가 트리거한다.
+#
+# Step 1~7은 MES 수신 구간 검증(구간 검증)이고, Step 8만이 C3 관통 판정 근거다.
+# 토큰 준비는 infra/keycloak/seed-plm-actors.sh 를 먼저 실행한다.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -46,6 +53,70 @@ post() { curl -s -X POST "$1" -H 'content-type: application/json' -d "$2"; }
 patch(){ curl -s -X PATCH "$1" -H 'content-type: application/json' -d "$2"; }
 # PLM은 모든 쓰기에 Idempotency-Key를 요구한다(ADR-004). 매 호출 새 키를 생성한다.
 post_idem() { curl -s -X POST "$1" -H 'content-type: application/json' -H "Idempotency-Key: $(uuid)" -d "$2"; }
+
+# --- PLM 업무 API 호출 (ADR-022 P-B5. 우회 경로를 두지 않는다) ---
+# PLM은 모든 쓰기에 Idempotency-Key를 요구하고(ADR-004), 직무분리를 강제한다(ADR-017).
+# 따라서 호출자는 매번 새 키와 자기 역할 토큰을 함께 보낸다.
+plm_post() { # $1=token $2=url $3=body
+  curl -s -X POST "$2" -H 'content-type: application/json' \
+    -H "Authorization: Bearer $1" -H "Idempotency-Key: $(uuid)" -d "$3"
+}
+plm_post_code() { # 상태코드만 필요할 때
+  curl -s -o /dev/null -w '%{http_code}' -X POST "$2" -H 'content-type: application/json' \
+    -H "Authorization: Bearer $1" -H "Idempotency-Key: $(uuid)" -d "$3"
+}
+plm_patch() { # $1=token $2=url $3=body
+  curl -s -X PATCH "$2" -H 'content-type: application/json' \
+    -H "Authorization: Bearer $1" -H "Idempotency-Key: $(uuid)" -d "$3"
+}
+
+# Keycloak Direct Access Grant로 actor 토큰을 발급한다. 토큰을 환경변수로 직접 준 경우 그대로 쓴다.
+KC_BASE="${KEYCLOAK_BASE:-http://localhost:8081}"
+KC_REALM="${KEYCLOAK_REALM:-ax-enterprise}"
+KC_CLIENT="${PLM_TOKEN_CLIENT:-ax-plm-api}"
+KC_PW="${PLM_ACTOR_PASSWORD:-plm-dev-1234}"
+issue_token() { # $1=username
+  curl -s -X POST "$KC_BASE/realms/$KC_REALM/protocol/openid-connect/token" \
+    -d "client_id=$KC_CLIENT" -d "username=$1" -d "password=$KC_PW" \
+    -d "grant_type=password" -d "scope=openid" | jget access_token
+}
+token_sub() { # stdin: JWT → sub 클레임
+  python3 -c '
+import sys,json,base64
+t=sys.stdin.read().strip()
+if not t: sys.exit(1)
+p=t.split(".")[1]; p+="="*(-len(p)%4)
+print(json.loads(base64.urlsafe_b64decode(p)).get("sub",""))' 2>/dev/null
+}
+
+# P-B5·P-B6. 토큰이 없으면 SKIP이 아니라 사전조건 실패로 끝낸다(Codex 시정 요청 4).
+require_plm_tokens() {
+  PLM_ENGINEER_TOKEN="${PLM_ENGINEER_TOKEN:-$(issue_token plm.engineer)}"
+  PLM_REVIEWER_TOKEN="${PLM_REVIEWER_TOKEN:-$(issue_token plm.reviewer)}"
+  PLM_APPROVER_TOKEN="${PLM_APPROVER_TOKEN:-$(issue_token plm.approver)}"
+  local MISSING=""
+  [ -z "${PLM_ENGINEER_TOKEN:-}" ] && MISSING="$MISSING PLM_ENGINEER_TOKEN"
+  [ -z "${PLM_REVIEWER_TOKEN:-}" ] && MISSING="$MISSING PLM_REVIEWER_TOKEN"
+  [ -z "${PLM_APPROVER_TOKEN:-}" ] && MISSING="$MISSING PLM_APPROVER_TOKEN"
+  if [ -n "$MISSING" ]; then
+    printf '\n  사전조건 실패. 다음 토큰을 발급하지 못했다:%s\n' "$MISSING"
+    printf '  조치. Keycloak을 기동하고 4-actor를 시드한 뒤 재실행한다.\n'
+    printf '        docker compose -f infra/keycloak/docker-compose.yml up -d\n'
+    printf '        ./infra/keycloak/seed-plm-actors.sh\n'
+    printf '  ADR-022 P-B6. 토큰 부재는 SKIP이 아니라 사전조건 실패다.\n\n'
+    exit 2
+  fi
+  # 세 actor가 실제로 서로 달라야 SoD가 성립한다(ADR-017).
+  local E R A
+  E=$(printf '%s' "$PLM_ENGINEER_TOKEN" | token_sub)
+  R=$(printf '%s' "$PLM_REVIEWER_TOKEN" | token_sub)
+  A=$(printf '%s' "$PLM_APPROVER_TOKEN" | token_sub)
+  if [ -z "$E" ] || [ "$E" = "$R" ] || [ "$E" = "$A" ] || [ "$R" = "$A" ]; then
+    printf '\n  사전조건 실패. 세 토큰의 sub가 서로 달라야 한다. engineer=%s reviewer=%s approver=%s\n\n' "$E" "$R" "$A"
+    exit 2
+  fi
+  ok "4-actor 토큰 확보 — engineer/reviewer/approver sub 상이 확인"
+}
 # 조회는 공용 라이브러리에 위임한다. 앱과 같은 서버를 보게 강제된다.
 msql()     { ax_psql_trim "$MES_DB" "$1"; }
 msql_raw() { ax_psql "$MES_DB" "$1"; }
@@ -207,65 +278,114 @@ R4=$(post "$MES/internal/events/plm-revision-released" "$OTHER")
 S4=$(printf '%s' "$R4" | jget status)
 [ "$S4" = "IGNORED" ] && ok "미구독 type IGNORED" || ng "type 필터" "실제=$S4"
 
-step "8. PLM 릴레이 발행 검증 (W3-2)"
+step "8. PLM 업무 워크플로 무우회 관통 (W3-4 · C3 관통 판정 근거)"
+# ADR-022 P-B5. 여기서만 관통을 판정한다. Step 1~7은 MES 수신 구간 검증이다.
+# 경로. PLM 제품 생성 → Revision 생성 → submit(Engineer) → review(Reviewer) → release(Approver)
+#       → PLM Outbox 릴레이 자동 발행 → MES 수신 → 품목 개정 반영
+# 어느 단계도 DB에 직접 쓰지 않는다.
 if [ "$PLM_UP" != "yes" ]; then
-  skip "PLM 릴레이" "PLM 미기동. PORT=4040으로 기동 후 재실행한다"
-else
-  # PLM은 직무분리(SoD)를 강제한다. 작성자·제출자·리뷰어·승인자가 모두 달라야 릴리즈된다.
-  # dual 모드는 claims를 설정하지 않아 actor가 항상 'dual-mode'로 고정되므로 UI 워크플로로는
-  # 릴리즈를 완결할 수 없다(정당한 통제, 우회하지 않는다). 대신 릴레이 경로 자체를 실증한다.
-  # PLM Outbox에 revision.released 봉투를 직접 심으면 릴레이가 2초 주기로 MES에 전달한다.
-  ITEM2="ITEM-C3R-$RUN"
-  post "$MES/items" "{\"itemCode\":\"$ITEM2\",\"name\":\"C3 릴레이 품목\",\"itemType\":\"PRODUCT\",\"unit\":\"EA\",\"revision\":\"A\",\"drawingNo\":\"DWG-A\"}" >/dev/null
-  MES_ITEM2=$(msql "select id from \"Item\" where \"itemCode\"='$ITEM2';")
-  [ -n "$MES_ITEM2" ] && ok "MES 대응 품목 준비 $ITEM2" || ng "MES 품목 준비" "생성 실패"
-
-  # PLM Outbox는 정본 DB(axedp)의 plm 스키마에 있다. 완전한 CloudEvent 봉투를 payload로 넣는다.
-  PLM_DB="${POSTGRES_DB:-axedp}"
-  REL_EVT=$(uuid)
-  ENVELOPE=$(python3 -c "
-import json
-print(json.dumps({
-  'specversion':'1.0','id':'$REL_EVT','source':'/domains/plm',
-  'type':'com.ax.plm.revision.released.v1','time':'$(date -u +%Y-%m-%dT%H:%M:%SZ)',
-  'datacontenttype':'application/json',
-  'data':{'productId':'$(uuid)','productCode':'$ITEM2','revisionId':'$(uuid)',
-          'revisionCode':'C','status':'RELEASED','effectiveFrom':'2026-09-01',
-          'drawingNo':'DWG-C','companyCode':'1000'}}))")
-
-  INSERTED=$(ax_psql "$PLM_DB" "insert into plm.outbox (id, type, source, time, payload, attempts)
-    values ('$REL_EVT', 'com.ax.plm.revision.released.v1', '/domains/plm', now(),
-    \$json\$$ENVELOPE\$json\$::jsonb, 0) returning id;" | tr -d ' ')
-  [ -n "$INSERTED" ] && ok "PLM Outbox에 revision.released 적재" || ng "Outbox 적재" "insert 실패"
-
-  # 릴레이가 MES에 전달할 때까지 폴링한다. 기본 주기 2초.
-  MES_REV=""
-  for i in $(seq 1 15); do
-    MES_REV=$(msql "select revision from \"Item\" where \"itemCode\"='$ITEM2';")
-    [ "$MES_REV" = "C" ] && break
-    sleep 2
-  done
-  if [ "$MES_REV" = "C" ]; then
-    ok "PLM 릴레이 → MES 품목 개정 자동 반영 (A → C)"
-    MES_DWG2=$(msql "select \"drawingNo\" from \"Item\" where \"itemCode\"='$ITEM2';")
-    [ "$MES_DWG2" = "DWG-C" ] && ok "도면번호 자동 반영" || ng "도면번호 자동 반영" "실제=$MES_DWG2"
-    INBOX_CNT=$(msql "select count(*) from \"MesInboxEvent\" where \"eventId\"='$REL_EVT';")
-    [ "${INBOX_CNT:-0}" -ge 1 ] && ok "MES Inbox 기록 (릴레이 발행 Event)" || ng "Inbox 기록" "0건"
-    PUBLISHED=$(ax_psql_trim "$PLM_DB" "select case when published_at is null then 'no' else 'yes' end from plm.outbox where id='$REL_EVT';")
-    [ "$PUBLISHED" = "yes" ] && ok "PLM Outbox publishedAt 갱신 (전달 완료)" || ng "publishedAt" "미갱신"
-  else
-    ATT=$(ax_psql_trim "$PLM_DB" "select attempts from plm.outbox where id='$REL_EVT';")
-    ng "릴레이 자동 반영" "30초 내 미반영. attempts=$ATT"
-    echo "  확인. PLM 기동 시 OUTBOX_TRANSPORT=http 와"
-    echo "        OUTBOX_HTTP_REVISION_RELEASED_URL=$MES/internal/events/plm-revision-released 설정 여부"
-  fi
+  printf '\n  사전조건 실패. PLM이 기동되어 있지 않다 (%s).\n' "$PLM"
+  printf '  조치. AUTH_MODE=oidc OIDC_ISSUER=%s/realms/%s ./wave3-plm-run.sh\n' "$KC_BASE" "$KC_REALM"
+  printf '  ADR-022 P-B6. PLM 미기동은 SKIP이 아니라 사전조건 실패다.\n\n'
+  exit 2
 fi
+require_plm_tokens
+
+ITEM2="ITEM-C3R-$RUN"
+# MES에 대응 품목을 먼저 만든다. PLM productCode와 MES itemCode가 매핑 키다.
+post "$MES/items" "{\"itemCode\":\"$ITEM2\",\"name\":\"C3 릴레이 품목\",\"itemType\":\"PRODUCT\",\"unit\":\"EA\",\"revision\":\"A\",\"drawingNo\":\"DWG-A\"}" >/dev/null
+MES_ITEM2=$(msql "select id from \"Item\" where \"itemCode\"='$ITEM2';")
+[ -n "$MES_ITEM2" ] && ok "MES 대응 품목 준비 $ITEM2" || ng "MES 품목 준비" "생성 실패"
+
+# 8-1. 제품 생성 (Engineer)
+PROD=$(plm_post "$PLM_ENGINEER_TOKEN" "$PLM/products" "{
+  \"productCode\":\"$ITEM2\",\"productName\":\"C3 관통 검증 제품\",
+  \"productType\":\"PRODUCT\",\"baseUom\":\"EA\",\"plantCode\":\"P1\"}")
+PROD_ID=$(printf '%s' "$PROD" | jget id)
+if [ -n "${PROD_ID:-}" ]; then
+  ok "8-1 PLM 제품 생성 (Engineer) $ITEM2"
+else
+  ng "8-1 PLM 제품 생성" "응답=$(printf '%s' "$PROD" | head -c 300)"
+fi
+
+# 8-2. Revision 생성 (Engineer). effectiveFrom은 release 전제조건이라 여기서 채운다.
+REV=$(plm_post "$PLM_ENGINEER_TOKEN" "$PLM/products/$PROD_ID/revisions" "{
+  \"revisionCode\":\"C\",\"spec\":\"C3 무우회 관통 검증\",
+  \"drawingNo\":\"DWG-C\",\"effectiveFrom\":\"2026-09-01\"}")
+REV_ID=$(printf '%s' "$REV" | jget id)
+[ -n "${REV_ID:-}" ] && ok "8-2 Revision C 생성 (Engineer)" \
+  || ng "8-2 Revision 생성" "응답=$(printf '%s' "$REV" | head -c 300)"
+
+# 8-3. submit (Engineer). DRAFT → IN_REVIEW
+SUB=$(plm_post "$PLM_ENGINEER_TOKEN" "$PLM/revisions/$REV_ID/submit" '{}')
+SUB_ST=$(printf '%s' "$SUB" | jget status)
+[ "$SUB_ST" = "IN_REVIEW" ] && ok "8-3 submit (Engineer) → IN_REVIEW" \
+  || ng "8-3 submit" "status=$SUB_ST 응답=$(printf '%s' "$SUB" | head -c 200)"
+
+# 8-4. SoD 음성 검증. 작성자가 자기 Revision을 review하면 403이어야 한다.
+SOD=$(plm_post_code "$PLM_ENGINEER_TOKEN" "$PLM/revisions/$REV_ID/review" '{"comment":"SoD 위반 시도"}')
+[ "$SOD" = "403" ] && ok "8-4 SoD 차단 확인 — 작성자 자기검토 403" \
+  || ng "8-4 SoD 차단" "403이어야 한다. 실제=$SOD"
+
+# 8-5. review (Reviewer)
+RVW=$(plm_post "$PLM_REVIEWER_TOKEN" "$PLM/revisions/$REV_ID/review" '{"comment":"검토 완료. 도면 DWG-C 확인"}')
+RVW_BY=$(printf '%s' "$RVW" | jget reviewedBy)
+[ -n "${RVW_BY:-}" ] && ok "8-5 review (Reviewer) reviewedBy=$RVW_BY" \
+  || ng "8-5 review" "응답=$(printf '%s' "$RVW" | head -c 300)"
+
+# 8-6. release (Approver). 이 호출이 Outbox 이벤트를 발생시킨다 — 유일한 정당 트리거다.
+REL=$(plm_post "$PLM_APPROVER_TOKEN" "$PLM/revisions/$REV_ID/release" '{"comment":"승인 릴리즈"}')
+REL_ST=$(printf '%s' "$REL" | jget status)
+[ "$REL_ST" = "RELEASED" ] && ok "8-6 release (Approver) → RELEASED" \
+  || ng "8-6 release" "status=$REL_ST 응답=$(printf '%s' "$REL" | head -c 300)"
+
+# 8-7. Outbox에 업무 트리거로 적재됐는지 확인한다. 읽기만 한다(쓰기 금지).
+PLM_DB="${POSTGRES_DB:-axedp}"
+REL_EVT=$(ax_psql_trim "$PLM_DB" "select id from plm.outbox
+  where type='com.ax.plm.revision.released.v1'
+    and payload->'data'->>'productCode'='$ITEM2' order by time desc limit 1;")
+[ -n "$REL_EVT" ] && ok "8-7 PLM Outbox 적재 (업무 릴리즈가 트리거) $REL_EVT" \
+  || ng "8-7 Outbox 적재" "release가 이벤트를 남기지 않았다"
+
+# 8-8. 릴레이가 MES에 전달할 때까지 폴링한다. 기본 주기 2초.
+MES_REV=""
+for i in $(seq 1 15); do
+  MES_REV=$(msql "select revision from \"Item\" where \"itemCode\"='$ITEM2';")
+  [ "$MES_REV" = "C" ] && break
+  sleep 2
+done
+if [ "$MES_REV" = "C" ]; then
+  ok "8-8 PLM 릴레이 → MES 품목 개정 자동 반영 (A → C)"
+  MES_DWG2=$(msql "select \"drawingNo\" from \"Item\" where \"itemCode\"='$ITEM2';")
+  [ "$MES_DWG2" = "DWG-C" ] && ok "8-9 도면번호 자동 반영" || ng "8-9 도면번호 자동 반영" "실제=$MES_DWG2"
+  INBOX_CNT=$(msql "select count(*) from \"MesInboxEvent\" where \"eventId\"='$REL_EVT';")
+  [ "${INBOX_CNT:-0}" -ge 1 ] && ok "8-10 MES Inbox 기록 (릴레이 발행 Event)" || ng "8-10 Inbox 기록" "0건"
+  PUBLISHED=$(ax_psql_trim "$PLM_DB" "select case when published_at is null then 'no' else 'yes' end from plm.outbox where id='$REL_EVT';")
+  [ "$PUBLISHED" = "yes" ] && ok "8-11 PLM Outbox publishedAt 갱신 (전달 완료)" || ng "8-11 publishedAt" "미갱신"
+else
+  ATT=$(ax_psql_trim "$PLM_DB" "select attempts from plm.outbox where id='$REL_EVT';")
+  ng "8-8 릴레이 자동 반영" "30초 내 미반영. attempts=$ATT"
+  echo "  확인. PLM 기동 시 OUTBOX_TRANSPORT=http 와"
+  echo "        OUTBOX_HTTP_REVISION_RELEASED_URL=$MES/internal/events/plm-revision-released 설정 여부"
+fi
+
+step "9. 무우회 자가 검사 (ADR-022 P-B5)"
+# 스크립트 자신이 우회 경로를 갖고 있지 않은지 검사한다. 판정의 자기 증명이다.
+SELF="$HERE/$(basename "$0")"
+BYPASS=$(grep -cE "insert into +[a-z_]+\.outbox|INSERT INTO +[a-z_]+\.outbox" "$SELF" || true)
+[ "${BYPASS:-0}" = "0" ] && ok "Outbox 직접 INSERT 0건" || ng "무우회 검사" "직접 INSERT $BYPASS건 잔존"
+DIRECT=$(grep -cE 'post +"\$MES/internal/events/plm-revision-released"' "$SELF" || true)
+# Step 2·5·6·7은 MES 수신 계약 검증 목적의 의도된 직접 호출이므로 관통이 아닌 구간 검증으로 표기한다.
+echo "  참고. MES 수신 엔드포인트 직접 호출 $DIRECT건 — Step 2·5·6·7 구간 검증용. Step 8 관통 경로에는 없다."
 
 printf '\n=== 결과 ===\n  PASS %s · FAIL %s · SKIP %s\n' "$PASS" "$FAIL" "$SKIP"
 printf '  품목 %s · 작업지시 %s · %s · Event %s\n' "${ITEM_CODE:-}" "${WO1_ID:-}" "${WO2_ID:-}" "${EVT_ID:-}"
-if [ "$FAIL" = 0 ]; then
-  echo "  C3 Design-to-Release MES 수신 구간 검증 성공"
-  [ "$SKIP" -gt 0 ] && echo "  PLM 자동 릴레이(W3-2) 완료 후 재실행하면 전 구간 관통 판정이 된다"
+if [ "$FAIL" = 0 ] && [ "$SKIP" = 0 ]; then
+  echo "  C3 Design-to-Release 무우회 관통 성공 (ADR-022 P-B5 충족)"
+  echo "  다음. P-B6 제3자 재현 — 작성자가 아닌 주체가 이 스크립트를 수정 없이 1회 실행해야 100% 확정이다."
+  echo "        재현 결과는 AX-PLM/domains/core/ 에 실행 주체·일시·PASS/FAIL/SKIP으로 기록한다."
+elif [ "$SKIP" -gt 0 ]; then
+  echo "  SKIP $SKIP건. ADR-022 P-B6에 따라 SKIP은 PASS로 집계하지 않는다. 관통 미판정이다."
 else
   echo "  실패 항목을 확인한다"
 fi
