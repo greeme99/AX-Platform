@@ -49,13 +49,35 @@ model Item {
   deletedAt     DateTime? @map("deleted_at")
   version       Int       @default(1)
 
+  // ADR-023 W-2 원천 상관키. MDM은 자기 id(uuidv7)를 유지하고 PLM UUID를 여기에 보존한다.
+  // 유니크 제약 ux_items_source(source_system, source_ref_id) WHERE source_ref_id IS NOT NULL 은
+  // 부분 인덱스라 Prisma로 표현할 수 없다. db/migrations/003_mdm_plm_delegation.sql 이 정본이다.
+  sourceSystem   String  @default("MANUAL") @map("source_system") @db.VarChar(20)
+  sourceRefId    String? @map("source_ref_id") @db.VarChar(64)
+  sourceRevision String? @map("source_revision") @db.VarChar(20)
+
   uom           Uom       @relation(fields: [baseUom], references: [code])
   boms          Bom[]
   usedInLines   BomLine[] @relation("ComponentItem")
 
   @@index([itemType])
   @@index([companyCode, plantCode])
+  @@index([sourceSystem, sourceRefId])
   @@map("items")
+  @@schema("mdm")
+}
+
+/// Idempotency-Key 응답 저장소 (문서 23 §2.2). 인메모리 Map에서 승격했다.
+model IdempotencyRecord {
+  key         String   @id @db.VarChar(128)
+  endpoint    String   @db.VarChar(200)
+  requestHash String   @map("request_hash") @db.VarChar(64)
+  statusCode  Int      @map("status_code") @db.SmallInt
+  response    Json
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("idempotency_record")
   @@schema("mdm")
 }
 

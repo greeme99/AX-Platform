@@ -3,9 +3,11 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
-import { AxTokenError, createVerifier, hasRoleAtLeast } from '@ax/auth';
+import { AxTokenError, createVerifier, hasRole, hasRoleAtLeast } from '@ax/auth';
+import type { AxRole } from '@ax/auth';
 import type { AxJwtClaims } from '@ax/auth';
 import { IS_PUBLIC_KEY } from './public.decorator';
+import { ALLOW_ROLES_KEY } from './allow-roles.decorator';
 
 const WRITE_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
@@ -47,6 +49,18 @@ export class AxJwtGuard implements CanActivate {
       throw new UnauthorizedException(`토큰 검증 실패(${code})`);
     }
     req.axClaims = claims;
+
+    // @AllowRoles(...)가 선언된 핸들러는 기본 mdm RBAC 대신 명시 목록으로 판정한다 (ADR-023 W-5).
+    const allowed = this.reflector.getAllAndOverride<string[]>(ALLOW_ROLES_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (allowed?.length) {
+      if (!allowed.some((role) => hasRole(claims, role as AxRole))) {
+        throw new ForbiddenException(`허용 역할이 아닙니다(${allowed.join(', ')} 중 하나 필요)`);
+      }
+      return true;
+    }
 
     if (WRITE_METHODS.has(req.method) && !hasRoleAtLeast(claims, 'mdm', 'operator')) {
       throw new ForbiddenException('mdm 쓰기 권한이 없습니다(operator 이상 필요)');
