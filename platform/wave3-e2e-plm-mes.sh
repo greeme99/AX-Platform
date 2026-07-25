@@ -373,10 +373,10 @@ step "9. 무우회 자가 검사 (ADR-022 P-B5)"
 # 스크립트 자신이 우회 경로를 갖고 있지 않은지 검사한다. 판정의 자기 증명이다.
 SELF="$HERE/$(basename "$0")"
 BYPASS=$(grep -cE "insert into +[a-z_]+\.outbox|INSERT INTO +[a-z_]+\.outbox" "$SELF" || true)
-[ "${BYPASS:-0}" = "0" ] && ok "Outbox 직접 INSERT 0건" || ng "무우회 검사" "직접 INSERT $BYPASS건 잔존"
+[ "${BYPASS:-0}" = "0" ] && ok "Outbox 직접 INSERT 0건" || ng "무우회 검사" "직접 INSERT ${BYPASS}건 잔존"
 DIRECT=$(grep -cE 'post +"\$MES/internal/events/plm-revision-released"' "$SELF" || true)
 # Step 2·5·6·7은 MES 수신 계약 검증 목적의 의도된 직접 호출이므로 관통이 아닌 구간 검증으로 표기한다.
-echo "  참고. MES 수신 엔드포인트 직접 호출 $DIRECT건 — Step 2·5·6·7 구간 검증용. Step 8 관통 경로에는 없다."
+echo "  참고. MES 수신 엔드포인트 직접 호출 ${DIRECT}건 — Step 2·5·6·7 구간 검증용. Step 8 관통 경로에는 없다."
 
 printf '\n=== 결과 ===\n  PASS %s · FAIL %s · SKIP %s\n' "$PASS" "$FAIL" "$SKIP"
 printf '  품목 %s · 작업지시 %s · %s · Event %s\n' "${ITEM_CODE:-}" "${WO1_ID:-}" "${WO2_ID:-}" "${EVT_ID:-}"
@@ -385,7 +385,7 @@ if [ "$FAIL" = 0 ] && [ "$SKIP" = 0 ]; then
   echo "  다음. P-B6 제3자 재현 — 작성자가 아닌 주체가 이 스크립트를 수정 없이 1회 실행해야 100% 확정이다."
   echo "        재현 결과는 AX-PLM/domains/core/ 에 실행 주체·일시·PASS/FAIL/SKIP으로 기록한다."
 elif [ "$SKIP" -gt 0 ]; then
-  echo "  SKIP $SKIP건. ADR-022 P-B6에 따라 SKIP은 PASS로 집계하지 않는다. 관통 미판정이다."
+  echo "  SKIP ${SKIP}건. ADR-022 P-B6에 따라 SKIP은 PASS로 집계하지 않는다. 관통 미판정이다."
 else
   echo "  실패 항목을 확인한다"
 fi

@@ -215,7 +215,7 @@ step "7. 무우회 자가 검사 (ADR-022 P-B5)"
 SELF="$HERE/$(basename "$0")"
 # §5 관통 경로에 직접 POST가 없어야 한다. §6은 구간 검증이므로 허용한다.
 BLOCK5=$(awk '/^step "5\./{f=1} /^step "6\./{f=0} f' "$SELF" | grep -cE 'post +"\$PP/internal/events' || true)
-[ "${BLOCK5:-0}" = "0" ] && ok "관통 경로(§5)에 직접 POST 0건" || ng "무우회 검사" "§5에 직접 POST $BLOCK5건 잔존"
+[ "${BLOCK5:-0}" = "0" ] && ok "관통 경로(§5)에 직접 POST 0건" || ng "무우회 검사" "§5에 직접 POST ${BLOCK5}건 잔존"
 
 printf '\n=== 결과 ===\n'
 printf '  관통 판정   PASS %s · FAIL %s\n' "$PASS" "$FAIL"

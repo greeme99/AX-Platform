@@ -348,7 +348,7 @@ UNIQ=$(printf '%s\n' $SUBS | sort -u | grep -c . || true)
 if [ "${UNIQ:-0}" = "3" ]; then
   ok "SoD 전제 충족 — 3 actor의 sub가 서로 다르다"
 else
-  ng "SoD 전제" "고유 sub $UNIQ개 (3 필요)"
+  ng "SoD 전제" "고유 sub ${UNIQ}개 (3 필요)"
 fi
 
 step "9. 결과"
