@@ -12,8 +12,10 @@ export class ItemProjectionController {
 
   @Post('item-projection')
   @HttpCode(200)
-  // W-5. PLM 업무 역할 또는 MDM 운영 역할만 호출한다. 인증 자체는 우회하지 않는다.
-  @AllowRoles('plm:engineer', 'plm:reviewer', 'plm:approver', 'plm:admin', 'mdm:operator', 'mdm:admin')
+  // W-5. PLM 업무 역할·MDM 운영 역할·PLM 릴레이 서비스계정만 호출한다. 인증 자체는 우회하지 않는다.
+  // svc:plm-relay 는 이 라우트 전용 최소권한 역할이다(문서 27). 일반 mdm 쓰기 가드(operator 이상)는
+  // 통과하지 못하므로 릴레이가 POST /items 등 다른 MDM 쓰기 엔드포인트를 호출하면 403이 난다.
+  @AllowRoles('svc:plm-relay', 'plm:engineer', 'plm:reviewer', 'plm:approver', 'plm:admin', 'mdm:operator', 'mdm:admin')
   project(@Req() request: AuthedRequest, @Body() dto: ItemProjectionDto): Promise<ItemProjectionResult> {
     // 회사 경계는 토큰 클레임을 신뢰한다. dual 모드(dev)는 클레임이 없어 검사를 건너뛴다.
     return this.service.project(dto, request.axClaims?.companyCode);
