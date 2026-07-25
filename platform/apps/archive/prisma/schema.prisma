@@ -2,6 +2,10 @@
 // ADR-024, 문서 26 §3. append-only — Prisma로도 update/delete를 쓰지 않는다.
 generator client {
   provider = "prisma-client-js"
+  // 앱 전용 출력. 기본 경로는 pnpm 스토어의 @prisma/client 한 곳을 모든 앱이 공유해
+  // 마지막에 generate한 앱의 모델만 남는다(동시 기동 시 런타임 붕괴).
+  // plm·crm·qms와 동일한 앱별 격리 규약을 따른다.
+  output   = "../node_modules/.prisma-archive/client"
 }
 
 datasource db {

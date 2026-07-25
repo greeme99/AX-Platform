@@ -5,7 +5,7 @@
 //   - 멱등은 event_id(PK)로. 같은 id 재전송은 삽입 충돌(P2002)로 흡수한다 — 별도 멱등 테이블 불필요.
 //   - 타입 필터·스키마 검증을 하지 않는다. 미등록 타입도 그대로 보관한다(장애 시 원문 유실 방지).
 import { Injectable, Logger } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../../node_modules/.prisma-archive/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ArchiveEventDto, type ArchiveResult } from './dto/archive-event.dto';
 import { QueryEventsDto } from './dto/query-events.query';
