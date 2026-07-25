@@ -412,10 +412,11 @@ else
     [ -n "$SRC_REV" ] && dok "V-4 source_revision 기록 ($SRC_REV)" || dng "V-4 source_revision" "미기록"
     # V-6 발행자 단일: MDM Outbox에 com.ax.mdm.item.* 존재
     MDM_EVT=$(ax_psql_trim "$MDM_DB" "select count(*) from mdm.outbox where type like 'com.ax.mdm.item.%' and payload->'data'->>'itemCode'='$ITEM2';")
-    [ "${MDM_EVT:-0}" -ge 1 ] 2>/dev/null && dok "V-6 MDM이 com.ax.mdm.item.* 발행 ($MDM_EVT건)" || dng "V-6 MDM 발행" "0건"
+    # 주의. bash 3.2(macOS)는 "$VAR건"처럼 뒤에 멀티바이트가 붙으면 변수명을 오인해 unbound가 난다. 반드시 ${VAR}.
+    [ "${MDM_EVT:-0}" -ge 1 ] 2>/dev/null && dok "V-6 MDM이 com.ax.mdm.item.* 발행 (${MDM_EVT}건)" || dng "V-6 MDM 발행" "0건"
     # V-6 역: PLM Outbox에 com.ax.mdm.* 0건 (PLM은 자기 이벤트만 발행)
     PLM_MDM_EVT=$(ax_psql_trim "$MDM_DB" "select count(*) from plm.outbox where type like 'com.ax.mdm.%';")
-    [ "${PLM_MDM_EVT:-0}" = "0" ] && dok "V-6 PLM Outbox에 com.ax.mdm.* 0건 (발행자 단일)" || dng "V-6 발행자 단일" "PLM이 mdm 이벤트 $PLM_MDM_EVT건 발행 — ADR-020 b안 위반"
+    [ "${PLM_MDM_EVT:-0}" = "0" ] && dok "V-6 PLM Outbox에 com.ax.mdm.* 0건 (발행자 단일)" || dng "V-6 발행자 단일" "PLM이 mdm 이벤트 ${PLM_MDM_EVT}건 발행 — ADR-020 b안 위반"
     # V-5 역방향 상관: PLM Product.legacyMdmItemId = MDM item id
     MDM_ID=$(ax_psql_trim "$MDM_DB" "select id from mdm.items where item_code='$ITEM2';")
     PLM_LEGACY=$(ax_psql_trim "$MDM_DB" "select legacy_mdm_item_id from plm.products where id='$PROD_ID';" 2>/dev/null)
