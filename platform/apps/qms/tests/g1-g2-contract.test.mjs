@@ -1,0 +1,8 @@
+// QMS G1·G2의 플랫폼 경계와 32개 공개 Operation 연결을 정적으로 검증한다.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+const root = new URL("../", import.meta.url); const read = (p) => readFile(new URL(p, root), "utf8");
+test("QMS Prisma client and schema are isolated", async () => { const schema = await read("prisma/schema.prisma"); assert.match(schema, /schemas\s+= \["qms"\]/); assert.match(schema, /\.prisma-qms\/client/); for (const model of ["Outbox", "ProcessedEvent", "IdempotencyRecord", "AuditLog", "InspectionSpecification", "InspectionLot", "Measurement", "Nonconformance", "Capa", "CapaAction"]) assert.match(schema, new RegExp(`model ${model}`)); });
+test("platform boundaries are explicit", async () => { const app = await read("src/app.module.ts"); const auth = await read("src/auth/qms-auth.ts"); const common = await read("src/common/platform.ts"); assert.match(app, /QmsAuthGuard/); assert.match(app, /IdempotencyInterceptor/); assert.match(auth, /companyCode/); assert.match(common, /application\/problem\+json/); assert.match(common, /waiting for the approved broker adapter/); });
+test("all approved OpenAPI operation routes are represented", async () => { const controller = await read("src/quality/quality.controller.ts"); const decorators = [...controller.matchAll(/@(Get|Post|Patch)\("([^"]+)"\)/g)]; assert.equal(decorators.length, 32); assert.match(controller, /inspection-specifications/); assert.match(controller, /inspection-lots/); assert.match(controller, /nonconformances/); assert.match(controller, /capas/); assert.match(controller, /quality-cases/); });

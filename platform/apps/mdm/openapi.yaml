@@ -1,0 +1,411 @@
+# MDM 서비스 API 계약 (ADR-004 준수 — OpenAPI 3.1, URI 버저닝, Problem Details, Idempotency-Key)
+openapi: 3.1.0
+info:
+  title: AX MDM Service API
+  version: 1.0.0
+  description: >
+    품목·BOM·거래처 마스터의 과도기 SSOT API (07_MDM_모델설계서 Approved 2026-07-17).
+    쓰기 API는 Idempotency-Key 헤더가 필수다. 인증은 OIDC Bearer JWT (ADR-006).
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+
+paths:
+  /items:
+    get:
+      summary: 품목 목록 조회
+      operationId: listItems
+      parameters:
+        - { name: itemType, in: query, schema: { $ref: "#/components/schemas/ItemType" } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/MasterStatus" } }
+        - { name: q, in: query, description: 코드·명칭 검색어, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, size, total]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Item" } }
+                  page: { type: integer }
+                  size: { type: integer }
+                  total: { type: integer }
+    post:
+      summary: 품목 생성 (DRAFT 상태로 생성, 승인 워크플로 Q4)
+      operationId: createItem
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ItemCreate" }
+      responses:
+        "201":
+          description: 생성됨
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
+        "409":
+          description: 중복 (Q1 규칙 — 동일 코드 또는 유사 품목 존재)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /items/{id}:
+    get:
+      summary: 품목 단건 조회
+      operationId: getItem
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
+        default:
+          $ref: "#/components/responses/Error"
+    patch:
+      summary: 품목 수정 (상태 전이 포함 — ACTIVE 전환은 Data Owner 권한 필요)
+      operationId: updateItem
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ItemUpdate" }
+      responses:
+        "200":
+          description: 수정됨
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /items/{id}/boms:
+    get:
+      summary: 품목의 BOM 버전 목록
+      operationId: listItemBoms
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Bom" }
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      summary: BOM 버전 생성 (DRAFT)
+      operationId: createBom
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BomCreate" }
+      responses:
+        "201":
+          description: 생성됨
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bom" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /boms/{id}/release:
+    post:
+      summary: BOM 버전 릴리스 (ACTIVE 전환 + bom.released Event 발행)
+      operationId: releaseBom
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: 릴리스됨
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bom" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /partners:
+    get:
+      summary: 거래처 목록 조회
+      operationId: listPartners
+      parameters:
+        - { name: role, in: query, schema: { $ref: "#/components/schemas/PartnerRole" } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/MasterStatus" } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, size, total]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Partner" } }
+                  page: { type: integer }
+                  size: { type: integer }
+                  total: { type: integer }
+    post:
+      summary: 거래처 생성 (biz_reg_no 중복 검출 Q1)
+      operationId: createPartner
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PartnerCreate" }
+      responses:
+        "201":
+          description: 생성됨
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Partner" }
+        "409":
+          description: 중복 사업자등록번호
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /partners/{id}:
+    get:
+      summary: 거래처 단건 조회
+      operationId: getPartner
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Partner" }
+        default:
+          $ref: "#/components/responses/Error"
+    patch:
+      summary: 거래처 수정 (역할 추가·비활성 포함)
+      operationId: updatePartner
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PartnerUpdate" }
+      responses:
+        "200":
+          description: 수정됨
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Partner" }
+        default:
+          $ref: "#/components/responses/Error"
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: 쓰기 재시도 멱등성 보장 키 (ADR-004)
+      schema: { type: string, maxLength: 64 }
+
+  responses:
+    Error:
+      description: RFC 9457 Problem Details 표준 오류
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details (ADR-004 표준 Error Model)
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+    ItemType:
+      type: string
+      enum: [PRODUCT, SEMI_PRODUCT, RAW_MATERIAL, COMPONENT, CONSUMABLE]
+
+    MasterStatus:
+      type: string
+      enum: [DRAFT, ACTIVE, INACTIVE, OBSOLETE]
+
+    PartnerRole:
+      type: string
+      enum: [CUSTOMER, VENDOR]
+
+    Item:
+      type: object
+      required: [id, itemCode, itemName, itemType, baseUom, revision, status, companyCode]
+      properties:
+        id: { type: string, format: uuid }
+        itemCode: { type: string, maxLength: 50 }
+        itemName: { type: string, maxLength: 200 }
+        itemNameEn: { type: string, maxLength: 200 }
+        itemType: { $ref: "#/components/schemas/ItemType" }
+        itemGroup: { type: string, maxLength: 50 }
+        baseUom: { type: string, maxLength: 10 }
+        spec: { type: string, maxLength: 500 }
+        revision: { type: string, maxLength: 20 }
+        drawingNo: { type: string, maxLength: 100 }
+        status: { $ref: "#/components/schemas/MasterStatus" }
+        companyCode: { type: string, maxLength: 10 }
+        plantCode: { type: string, maxLength: 10 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ItemCreate:
+      type: object
+      required: [itemName, itemType, baseUom, companyCode]
+      description: itemCode 미지정 시 code_rules 패턴으로 자동 채번한다.
+      properties:
+        itemCode: { type: string, maxLength: 50 }
+        itemName: { type: string, maxLength: 200 }
+        itemNameEn: { type: string, maxLength: 200 }
+        itemType: { $ref: "#/components/schemas/ItemType" }
+        itemGroup: { type: string, maxLength: 50 }
+        baseUom: { type: string, maxLength: 10 }
+        spec: { type: string, maxLength: 500 }
+        drawingNo: { type: string, maxLength: 100 }
+        companyCode: { type: string, maxLength: 10 }
+        plantCode: { type: string, maxLength: 10 }
+
+    ItemUpdate:
+      type: object
+      description: 부분 수정. status 전이는 Q4 승인 워크플로를 따른다.
+      properties:
+        itemName: { type: string, maxLength: 200 }
+        itemNameEn: { type: string, maxLength: 200 }
+        itemGroup: { type: string, maxLength: 50 }
+        spec: { type: string, maxLength: 500 }
+        drawingNo: { type: string, maxLength: 100 }
+        status: { $ref: "#/components/schemas/MasterStatus" }
+        plantCode: { type: string, maxLength: 10 }
+
+    BomLine:
+      type: object
+      required: [sequence, componentItemId, quantity]
+      properties:
+        sequence: { type: integer, minimum: 1 }
+        componentItemId: { type: string, format: uuid }
+        quantity: { type: string, description: "Decimal 문자열 (정밀도 15,6)" }
+        scrapRate: { type: string, description: "Decimal 문자열 (정밀도 5,4)", default: "0" }
+        note: { type: string, maxLength: 500 }
+
+    Bom:
+      type: object
+      required: [id, parentItemId, bomType, version, effectiveFrom, status, lines]
+      properties:
+        id: { type: string, format: uuid }
+        parentItemId: { type: string, format: uuid }
+        bomType: { type: string, enum: [EBOM] }
+        version: { type: string, maxLength: 20 }
+        effectiveFrom: { type: string, format: date }
+        effectiveTo: { type: string, format: date }
+        status: { $ref: "#/components/schemas/MasterStatus" }
+        lines: { type: array, items: { $ref: "#/components/schemas/BomLine" } }
+
+    BomCreate:
+      type: object
+      required: [version, effectiveFrom, lines]
+      properties:
+        version: { type: string, maxLength: 20 }
+        effectiveFrom: { type: string, format: date }
+        effectiveTo: { type: string, format: date }
+        lines:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/BomLine" }
+
+    PartnerRoleDetail:
+      type: object
+      required: [role, isActive]
+      properties:
+        role: { $ref: "#/components/schemas/PartnerRole" }
+        paymentTerm: { type: string, maxLength: 50 }
+        currency: { type: string, maxLength: 3 }
+        isActive: { type: boolean }
+
+    Partner:
+      type: object
+      required: [id, partnerCode, partnerName, countryCode, status, companyCode, roles]
+      properties:
+        id: { type: string, format: uuid }
+        partnerCode: { type: string, maxLength: 50 }
+        partnerName: { type: string, maxLength: 200 }
+        bizRegNo: { type: string, maxLength: 20 }
+        countryCode: { type: string, maxLength: 2 }
+        contact: { type: string, maxLength: 200 }
+        status: { $ref: "#/components/schemas/MasterStatus" }
+        companyCode: { type: string, maxLength: 10 }
+        roles: { type: array, items: { $ref: "#/components/schemas/PartnerRoleDetail" } }
+
+    PartnerCreate:
+      type: object
+      required: [partnerName, companyCode, roles]
+      description: partnerCode 미지정 시 자동 채번한다.
+      properties:
+        partnerCode: { type: string, maxLength: 50 }
+        partnerName: { type: string, maxLength: 200 }
+        bizRegNo: { type: string, maxLength: 20 }
+        countryCode: { type: string, maxLength: 2, default: KR }
+        contact: { type: string, maxLength: 200 }
+        companyCode: { type: string, maxLength: 10 }
+        roles:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/PartnerRoleDetail" }
+
+    PartnerUpdate:
+      type: object
+      properties:
+        partnerName: { type: string, maxLength: 200 }
+        bizRegNo: { type: string, maxLength: 20 }
+        countryCode: { type: string, maxLength: 2 }
+        contact: { type: string, maxLength: 200 }
+        status: { $ref: "#/components/schemas/MasterStatus" }
+        roles: { type: array, items: { $ref: "#/components/schemas/PartnerRoleDetail" } }

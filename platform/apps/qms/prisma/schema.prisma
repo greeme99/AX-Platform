@@ -1,0 +1,285 @@
+// AX-QMS 공통 인프라와 Quality-to-Resolution 원본 모델을 정의한다.
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma-qms/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["qms"]
+}
+
+model Outbox {
+  id String @id @db.Uuid
+  type String @db.VarChar(200)
+  source String @db.VarChar(100)
+  time DateTime @db.Timestamptz(3)
+  payload Json
+  attempts Int @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  @@index([publishedAt, createdAt])
+  @@map("outbox")
+  @@schema("qms")
+}
+
+model ProcessedEvent {
+  eventId String @id @map("event_id") @db.Uuid
+  eventType String @map("event_type") @db.VarChar(200)
+  eventSource String @map("event_source") @db.VarChar(100)
+  businessKey String @map("business_key") @db.VarChar(200)
+  payloadHash String @map("payload_hash") @db.VarChar(64)
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(3)
+  @@index([eventType, processedAt])
+  @@map("processed_events")
+  @@schema("qms")
+}
+
+model IdempotencyRecord {
+  scope String @id @db.VarChar(700)
+  requestHash String @map("request_hash") @db.VarChar(64)
+  state String @default("PENDING") @db.VarChar(20)
+  statusCode Int? @map("status_code")
+  response Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  @@index([expiresAt])
+  @@map("idempotency_records")
+  @@schema("qms")
+}
+
+model AuditLog {
+  id String @id @db.Uuid
+  actorId String @map("actor_id") @db.VarChar(100)
+  roles Json
+  action String @db.VarChar(100)
+  resource String @db.VarChar(100)
+  resourceId String? @map("resource_id") @db.VarChar(100)
+  companyCode String @map("company_code") @db.VarChar(32)
+  reason String? @db.VarChar(2000)
+  before Json?
+  after Json?
+  traceId String? @map("trace_id") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, resource, resourceId, createdAt])
+  @@map("audit_logs")
+  @@schema("qms")
+}
+
+enum SpecificationStatus {
+  DRAFT
+  IN_REVIEW
+  ACTIVE
+  SUPERSEDED
+  OBSOLETE
+  @@schema("qms")
+}
+enum InspectionType {
+  INCOMING
+  IN_PROCESS
+  FINAL
+  OUTGOING
+  CUSTOMER_RETURN
+  @@schema("qms")
+}
+enum LotStatus {
+  PLANNED
+  READY
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  @@schema("qms")
+}
+enum QualityDecision {
+  PENDING
+  PASS
+  FAIL
+  CONDITIONAL_ACCEPT
+  @@schema("qms")
+}
+enum NonconformanceStatus {
+  OPEN
+  CONTAINED
+  UNDER_ANALYSIS
+  DISPOSITIONED
+  CLOSED
+  @@schema("qms")
+}
+enum Severity {
+  MINOR
+  MAJOR
+  CRITICAL
+  @@schema("qms")
+}
+enum ExecutionStatus {
+  NOT_REQUIRED
+  PENDING
+  COMPLETED
+  FAILED
+  @@schema("qms")
+}
+enum CapaStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  IN_PROGRESS
+  EFFECTIVENESS_REVIEW
+  CLOSED
+  @@schema("qms")
+}
+enum EffectivenessResult {
+  PENDING
+  EFFECTIVE
+  NOT_EFFECTIVE
+  @@schema("qms")
+}
+enum ActionStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  @@schema("qms")
+}
+
+model InspectionSpecification {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  code String @db.VarChar(64)
+  revision String @db.VarChar(32)
+  inspectionType InspectionType @map("inspection_type")
+  productId String? @map("product_id") @db.Uuid
+  productRevisionId String? @map("product_revision_id") @db.Uuid
+  operationId String? @map("operation_id") @db.VarChar(128)
+  partnerId String? @map("partner_id") @db.VarChar(128)
+  effectiveFrom DateTime @map("effective_from") @db.Date
+  effectiveTo DateTime? @map("effective_to") @db.Date
+  samplingPlanCode String? @map("sampling_plan_code") @db.VarChar(64)
+  characteristics Json
+  status SpecificationStatus @default(DRAFT)
+  createdBy String @map("created_by") @db.VarChar(100)
+  reviewedBy String? @map("reviewed_by") @db.VarChar(100)
+  approvedBy String? @map("approved_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lots InspectionLot[]
+  @@unique([companyCode, code, revision])
+  @@index([companyCode, status, productId])
+  @@map("inspection_specifications")
+  @@schema("qms")
+}
+
+model InspectionLot {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  specificationId String @map("specification_id") @db.Uuid
+  specificationRevision String @map("specification_revision") @db.VarChar(32)
+  specificationSnapshot Json @map("specification_snapshot")
+  inspectionType InspectionType @map("inspection_type")
+  productId String @map("product_id") @db.Uuid
+  productRevisionId String? @map("product_revision_id") @db.Uuid
+  lotNo String? @map("lot_no") @db.VarChar(128)
+  serialNo String? @map("serial_no") @db.VarChar(128)
+  quantity Decimal? @db.Decimal(18,6)
+  sourceReference Json @map("source_reference")
+  additionalReferences Json? @map("additional_references")
+  status LotStatus @default(READY)
+  decision QualityDecision @default(PENDING)
+  conditionalAcceptanceReason String? @map("conditional_acceptance_reason") @db.VarChar(2000)
+  approvedExceptionReference Json? @map("approved_exception_reference")
+  nonconformanceId String? @map("nonconformance_id") @db.Uuid
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  specification InspectionSpecification @relation(fields: [specificationId], references: [id])
+  measurements Measurement[]
+  @@index([companyCode, status, productId])
+  @@map("inspection_lots")
+  @@schema("qms")
+}
+
+model Measurement {
+  id String @id @db.Uuid
+  inspectionLotId String @map("inspection_lot_id") @db.Uuid
+  characteristicCode String @map("characteristic_code") @db.VarChar(64)
+  numericValue Decimal? @map("numeric_value") @db.Decimal(24,10)
+  textValue String? @map("text_value") @db.VarChar(1000)
+  booleanValue Boolean? @map("boolean_value")
+  measuredAt DateTime @map("measured_at") @db.Timestamptz(3)
+  measuredBy String @map("measured_by") @db.VarChar(100)
+  correctsMeasurementId String? @map("corrects_measurement_id") @db.Uuid
+  correctionReason String? @map("correction_reason") @db.VarChar(1000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  inspectionLot InspectionLot @relation(fields: [inspectionLotId], references: [id])
+  @@index([inspectionLotId, characteristicCode, createdAt])
+  @@map("measurements")
+  @@schema("qms")
+}
+
+model Nonconformance {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  sourceType String @map("source_type") @db.VarChar(32)
+  severity Severity
+  description String @db.VarChar(4000)
+  inspectionLotId String? @map("inspection_lot_id") @db.Uuid
+  affectedReference Json @map("affected_reference")
+  additionalReferences Json? @map("additional_references")
+  status NonconformanceStatus @default(OPEN)
+  containment Json?
+  analysis Json?
+  disposition Json?
+  executionStatus ExecutionStatus @default(NOT_REQUIRED) @map("execution_status")
+  requestId String? @map("request_id") @db.Uuid
+  capaId String? @map("capa_id") @db.Uuid
+  raisedBy String @map("raised_by") @db.VarChar(100)
+  approvedBy String? @map("approved_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([companyCode, status, severity])
+  @@map("nonconformances")
+  @@schema("qms")
+}
+
+model Capa {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  title String @db.VarChar(300)
+  sourceReference Json @map("source_reference")
+  rootCause String? @map("root_cause") @db.VarChar(4000)
+  effectivenessCriteria String? @map("effectiveness_criteria") @db.VarChar(2000)
+  observationDays Int? @map("observation_days")
+  dueDate DateTime @map("due_date") @db.Date
+  status CapaStatus @default(DRAFT)
+  effectivenessResult EffectivenessResult @default(PENDING) @map("effectiveness_result")
+  effectivenessReview Json? @map("effectiveness_review")
+  createdBy String @map("created_by") @db.VarChar(100)
+  approvedBy String? @map("approved_by") @db.VarChar(100)
+  effectivenessReviewedBy String? @map("effectiveness_reviewed_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  actions CapaAction[]
+  @@index([companyCode, status, dueDate])
+  @@map("capas")
+  @@schema("qms")
+}
+
+model CapaAction {
+  id String @id @db.Uuid
+  capaId String @map("capa_id") @db.Uuid
+  actionType String @map("action_type") @db.VarChar(20)
+  description String @db.VarChar(2000)
+  ownerId String @map("owner_id") @db.VarChar(128)
+  dueDate DateTime @map("due_date") @db.Date
+  status ActionStatus @default(OPEN)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  completedBy String? @map("completed_by") @db.VarChar(100)
+  evidenceUri String? @map("evidence_uri") @db.VarChar(2000)
+  capa Capa @relation(fields: [capaId], references: [id], onDelete: Cascade)
+  @@index([capaId, status])
+  @@map("capa_actions")
+  @@schema("qms")
+}

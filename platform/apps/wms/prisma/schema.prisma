@@ -1,0 +1,314 @@
+// AX-WMS G1 인프라 스키마. 도메인 Aggregate는 승인된 G2 수직기능에서 추가한다.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["wms"]
+}
+
+model Outbox {
+  id          String    @id @db.Uuid
+  type        String    @db.VarChar(200)
+  source      String    @db.VarChar(100)
+  time        DateTime
+  payload     Json
+  attempts    Int       @default(0)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  publishedAt DateTime? @map("published_at")
+
+  @@index([publishedAt, createdAt])
+  @@map("outbox")
+  @@schema("wms")
+}
+
+model ProcessedEvent {
+  eventId     String   @id @map("event_id") @db.Uuid
+  eventType   String   @map("event_type") @db.VarChar(200)
+  eventSource String   @map("event_source") @db.VarChar(100)
+  businessKey String   @map("business_key") @db.VarChar(200)
+  payloadHash String   @map("payload_hash") @db.VarChar(64)
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  @@index([eventType, processedAt])
+  @@map("processed_events")
+  @@schema("wms")
+}
+
+model IdempotencyRecord {
+  scope       String   @id @db.VarChar(700)
+  requestHash String   @map("request_hash") @db.VarChar(64)
+  state       String   @default("PENDING") @db.VarChar(20)
+  statusCode  Int?     @map("status_code")
+  response    Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+  expiresAt   DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("idempotency_records")
+  @@schema("wms")
+}
+
+model AuditLog {
+  id         String   @id @db.Uuid
+  actorId    String   @map("actor_id") @db.VarChar(100)
+  action     String   @db.VarChar(100)
+  resource   String   @db.VarChar(100)
+  resourceId String?  @map("resource_id") @db.VarChar(100)
+  companyCode String  @map("company_code") @db.VarChar(10)
+  detail     Json?
+  traceId    String?  @map("trace_id") @db.VarChar(100)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([resource, resourceId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+  @@schema("wms")
+}
+
+model OutboundOrder {
+  id                    String              @id @db.Uuid
+  shipmentInstructionId String              @unique @map("shipment_instruction_id") @db.Uuid
+  shipmentInstructionNo String              @map("shipment_instruction_no") @db.VarChar(50)
+  sourceVersion         Int                 @map("source_version")
+  companyCode           String              @map("company_code") @db.VarChar(10)
+  warehouseCode         String              @map("warehouse_code") @db.VarChar(30)
+  salesOrderId          String              @map("sales_order_id") @db.Uuid
+  requestedShipAt       DateTime            @map("requested_ship_at")
+  status                String              @default("RECEIVED") @db.VarChar(30)
+  createdAt             DateTime            @default(now()) @map("created_at")
+  updatedAt             DateTime?           @map("updated_at")
+  lines                 OutboundOrderLine[]
+
+  @@index([companyCode, warehouseCode, status])
+  @@index([shipmentInstructionNo])
+  @@map("outbound_orders")
+  @@schema("wms")
+}
+
+model OutboundOrderLine {
+  id               String        @id @db.Uuid
+  outboundOrderId  String        @map("outbound_order_id") @db.Uuid
+  sourceLineId     String        @map("source_line_id") @db.Uuid
+  salesOrderLineId String        @map("sales_order_line_id") @db.Uuid
+  itemId           String        @map("item_id") @db.Uuid
+  instructedQty    Decimal       @map("instructed_qty") @db.Decimal(15, 3)
+  allocatedQty     Decimal       @default(0) @map("allocated_qty") @db.Decimal(15, 3)
+  pickedQty        Decimal       @default(0) @map("picked_qty") @db.Decimal(15, 3)
+  issuedQty        Decimal       @default(0) @map("issued_qty") @db.Decimal(15, 3)
+  uom              String        @db.VarChar(10)
+  lotPolicy        String        @default("NONE") @map("lot_policy") @db.VarChar(10)
+  outboundOrder    OutboundOrder @relation(fields: [outboundOrderId], references: [id], onDelete: Cascade)
+  allocations      StockAllocation[]
+
+  @@unique([outboundOrderId, sourceLineId])
+  @@index([itemId])
+  @@map("outbound_order_lines")
+  @@schema("wms")
+}
+
+model Warehouse {
+  id          String         @id @db.Uuid
+  code        String         @db.VarChar(30)
+  name        String         @db.VarChar(120)
+  companyCode String         @map("company_code") @db.VarChar(10)
+  status      String         @default("ACTIVE") @db.VarChar(20)
+  createdAt   DateTime       @default(now()) @map("created_at")
+  locations   Location[]
+  balances    StockBalance[]
+  receipts    GoodsReceipt[]
+  cycleCounts CycleCount[]
+  adjustments StockAdjustment[]
+
+  @@unique([companyCode, code])
+  @@map("warehouses")
+  @@schema("wms")
+}
+
+model Location {
+  id          String             @id @db.Uuid
+  warehouseId String             @map("warehouse_id") @db.Uuid
+  code        String             @db.VarChar(50)
+  type        String             @db.VarChar(20)
+  status      String             @default("AVAILABLE") @db.VarChar(20)
+  createdAt   DateTime           @default(now()) @map("created_at")
+  warehouse   Warehouse          @relation(fields: [warehouseId], references: [id])
+  balances    StockBalance[]
+  receiptLines GoodsReceiptLine[]
+  cycleCounts  CycleCount[]
+  adjustments  StockAdjustment[]
+
+  @@unique([warehouseId, code])
+  @@map("locations")
+  @@schema("wms")
+}
+
+model GoodsReceipt {
+  id            String             @id @db.Uuid
+  receiptNo     String             @unique @map("receipt_no") @db.VarChar(50)
+  warehouseId   String             @map("warehouse_id") @db.Uuid
+  companyCode   String             @map("company_code") @db.VarChar(10)
+  referenceType String             @map("reference_type") @db.VarChar(30)
+  referenceNo   String             @map("reference_no") @db.VarChar(100)
+  status        String             @default("DRAFT") @db.VarChar(20)
+  createdAt     DateTime           @default(now()) @map("created_at")
+  confirmedAt   DateTime?          @map("confirmed_at")
+  warehouse     Warehouse          @relation(fields: [warehouseId], references: [id])
+  lines         GoodsReceiptLine[]
+
+  @@index([companyCode, status])
+  @@map("goods_receipts")
+  @@schema("wms")
+}
+
+model GoodsReceiptLine {
+  id             String       @id @db.Uuid
+  goodsReceiptId String       @map("goods_receipt_id") @db.Uuid
+  locationId     String       @map("location_id") @db.Uuid
+  itemId         String       @map("item_id") @db.Uuid
+  quantity       Decimal      @db.Decimal(15, 3)
+  uom            String       @db.VarChar(10)
+  lotNo          String       @default("") @map("lot_no") @db.VarChar(80)
+  receipt        GoodsReceipt @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  location       Location     @relation(fields: [locationId], references: [id])
+
+  @@map("goods_receipt_lines")
+  @@schema("wms")
+}
+
+model StockBalance {
+  id           String            @id @db.Uuid
+  warehouseId  String            @map("warehouse_id") @db.Uuid
+  locationId   String            @map("location_id") @db.Uuid
+  itemId       String            @map("item_id") @db.Uuid
+  lotNo        String            @default("") @map("lot_no") @db.VarChar(80)
+  uom          String            @db.VarChar(10)
+  onHand       Decimal           @default(0) @map("on_hand") @db.Decimal(15, 3)
+  allocated    Decimal           @default(0) @db.Decimal(15, 3)
+  hold         Decimal           @default(0) @db.Decimal(15, 3)
+  version      Int               @default(1)
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  warehouse    Warehouse         @relation(fields: [warehouseId], references: [id])
+  location     Location          @relation(fields: [locationId], references: [id])
+  allocations  StockAllocation[]
+
+  @@unique([warehouseId, locationId, itemId, lotNo, uom])
+  @@index([itemId, uom])
+  @@map("stock_balances")
+  @@schema("wms")
+}
+
+model StockLedgerEntry {
+  id              String   @id @db.Uuid
+  warehouseId     String   @map("warehouse_id") @db.Uuid
+  locationId      String   @map("location_id") @db.Uuid
+  itemId          String   @map("item_id") @db.Uuid
+  lotNo           String   @default("") @map("lot_no") @db.VarChar(80)
+  uom             String   @db.VarChar(10)
+  movementType    String   @map("movement_type") @db.VarChar(30)
+  quantity        Decimal  @db.Decimal(15, 3)
+  balanceAfter    Decimal  @map("balance_after") @db.Decimal(15, 3)
+  referenceType   String   @map("reference_type") @db.VarChar(30)
+  referenceId     String   @map("reference_id") @db.Uuid
+  referenceLineId String?  @map("reference_line_id") @db.Uuid
+  occurredAt      DateTime @default(now()) @map("occurred_at")
+
+  @@index([warehouseId, locationId, itemId, occurredAt])
+  @@map("stock_ledger_entries")
+  @@schema("wms")
+}
+
+model StockAllocation {
+  id             String            @id @db.Uuid
+  outboundLineId String            @map("outbound_line_id") @db.Uuid
+  stockBalanceId String            @map("stock_balance_id") @db.Uuid
+  quantity       Decimal           @db.Decimal(15, 3)
+  pickedQty      Decimal           @default(0) @map("picked_qty") @db.Decimal(15, 3)
+  issuedQty      Decimal           @default(0) @map("issued_qty") @db.Decimal(15, 3)
+  status         String            @default("ACTIVE") @db.VarChar(20)
+  createdAt      DateTime          @default(now()) @map("created_at")
+  outboundLine   OutboundOrderLine @relation(fields: [outboundLineId], references: [id], onDelete: Cascade)
+  stockBalance   StockBalance      @relation(fields: [stockBalanceId], references: [id])
+
+  @@unique([outboundLineId, stockBalanceId])
+  @@map("stock_allocations")
+  @@schema("wms")
+}
+
+model ItemReference {
+  itemId          String   @id @map("item_id") @db.Uuid
+  itemCode        String   @map("item_code") @db.VarChar(50)
+  itemName        String   @map("item_name") @db.VarChar(200)
+  baseUom         String   @map("base_uom") @db.VarChar(10)
+  status          String   @db.VarChar(20)
+  companyCode     String   @map("company_code") @db.VarChar(10)
+  revision        String   @db.VarChar(20)
+  sourceUpdatedAt DateTime @map("source_updated_at")
+
+  @@index([companyCode, status])
+  @@map("item_references")
+  @@schema("wms")
+}
+
+model CycleCount {
+  id          String            @id @db.Uuid
+  countNo     String            @unique @map("count_no") @db.VarChar(50)
+  warehouseId String            @map("warehouse_id") @db.Uuid
+  locationId  String            @map("location_id") @db.Uuid
+  companyCode String            @map("company_code") @db.VarChar(10)
+  status      String            @default("COUNTED") @db.VarChar(20)
+  countedAt   DateTime          @map("counted_at")
+  createdBy   String            @map("created_by") @db.VarChar(100)
+  approvedBy  String?           @map("approved_by") @db.VarChar(100)
+  approvedAt  DateTime?         @map("approved_at")
+  postedAt    DateTime?         @map("posted_at")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  warehouse   Warehouse         @relation(fields: [warehouseId], references: [id])
+  location    Location          @relation(fields: [locationId], references: [id])
+  lines       CycleCountLine[]
+  adjustments StockAdjustment[]
+
+  @@index([companyCode, status, countedAt])
+  @@map("cycle_counts")
+  @@schema("wms")
+}
+
+model CycleCountLine {
+  id           String     @id @db.Uuid
+  cycleCountId String     @map("cycle_count_id") @db.Uuid
+  itemId       String     @map("item_id") @db.Uuid
+  lotNo        String     @default("") @map("lot_no") @db.VarChar(80)
+  uom          String     @db.VarChar(10)
+  systemQty    Decimal    @map("system_qty") @db.Decimal(15, 3)
+  countedQty   Decimal    @map("counted_qty") @db.Decimal(15, 3)
+  cycleCount   CycleCount @relation(fields: [cycleCountId], references: [id], onDelete: Cascade)
+
+  @@unique([cycleCountId, itemId, lotNo, uom])
+  @@map("cycle_count_lines")
+  @@schema("wms")
+}
+
+model StockAdjustment {
+  id           String      @id @db.Uuid
+  warehouseId  String      @map("warehouse_id") @db.Uuid
+  locationId   String      @map("location_id") @db.Uuid
+  itemId       String      @map("item_id") @db.Uuid
+  lotNo        String      @default("") @map("lot_no") @db.VarChar(80)
+  uom          String      @db.VarChar(10)
+  delta        Decimal     @db.Decimal(15, 3)
+  qtyBefore    Decimal     @map("qty_before") @db.Decimal(15, 3)
+  qtyAfter     Decimal     @map("qty_after") @db.Decimal(15, 3)
+  reason       String      @db.VarChar(500)
+  cycleCountId String?     @map("cycle_count_id") @db.Uuid
+  approvedBy   String      @map("approved_by") @db.VarChar(100)
+  postedAt     DateTime    @default(now()) @map("posted_at")
+  warehouse    Warehouse   @relation(fields: [warehouseId], references: [id])
+  location     Location    @relation(fields: [locationId], references: [id])
+  cycleCount   CycleCount? @relation(fields: [cycleCountId], references: [id])
+
+  @@index([warehouseId, locationId, itemId, postedAt])
+  @@map("stock_adjustments")
+  @@schema("wms")
+}

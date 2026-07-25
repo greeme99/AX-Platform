@@ -1,0 +1,19 @@
+# Keycloak dev 환경 (08_IAM_SSO_설계서 §2, WP2). 개발 전용 — 운영 배포 금지 (start-dev 모드, HTTP).
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: ax-keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin  # dev 전용. 운영은 Secret 관리로 대체
+      KC_HTTP_PORT: "8081"
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./realm-export:/opt/keycloak/data/import:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8081 && echo -e 'GET /realms/ax-enterprise HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && cat <&3 | head -1 | grep -q 200"]
+      interval: 10s
+      timeout: 5s
+      retries: 12

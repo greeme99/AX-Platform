@@ -1,0 +1,135 @@
+{
+  "realm": "ax-enterprise",
+  "enabled": true,
+  "displayName": "AX Enterprise Digital Platform",
+  "registrationAllowed": false,
+  "loginTheme": "keycloak",
+  "sslRequired": "none",
+  "accessTokenLifespan": 900,
+  "ssoSessionIdleTimeout": 28800,
+  "roles": {
+    "realm": [
+      { "name": "platform:admin", "description": "플랫폼 운영 (IAM·Gateway·공통 패키지)" },
+      { "name": "platform:auditor", "description": "전 도메인 읽기 + 감사 로그" },
+      { "name": "platform:executive", "description": "EIS·KPI 전사 조회" },
+      { "name": "mes:viewer", "description": "MES 조회" },
+      { "name": "mes:operator", "description": "MES 거래 생성·수정" },
+      { "name": "mes:supervisor", "description": "MES 승인·상태 전이" },
+      { "name": "mes:admin", "description": "MES 도메인 설정" },
+      { "name": "mdm:viewer", "description": "MDM 조회" },
+      { "name": "mdm:operator", "description": "MDM DRAFT 생성" },
+      { "name": "mdm:supervisor", "description": "MDM 승인 (Q4)" },
+      { "name": "mdm:admin", "description": "MDM 채번·코드 관리" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "ax-mes-web",
+      "name": "AX MES Portal (Web)",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "redirectUris": ["http://localhost:3000/*"],
+      "webOrigins": ["http://localhost:3000"],
+      "defaultClientScopes": ["ax-claims", "profile", "email", "basic"]
+    },
+    {
+      "clientId": "ax-mes-api",
+      "name": "AX MES API (Service)",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "secret": "dev-only-secret-change-me",
+      "defaultClientScopes": ["ax-claims", "profile", "email", "basic"]
+    }
+  ],
+  "clientScopes": [
+    {
+      "name": "ax-claims",
+      "description": "AX 표준 클레임 (08 문서 §3)",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true" },
+      "protocolMappers": [
+        {
+          "name": "company_code",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "company_code",
+            "claim.name": "company_code",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "true"
+          }
+        },
+        {
+          "name": "plant_codes",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "plant_codes",
+            "claim.name": "plant_codes",
+            "jsonType.label": "JSON",
+            "multivalued": "true",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "sensitivity_clearance",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "sensitivity_clearance",
+            "claim.name": "sensitivity_clearance",
+            "jsonType.label": "int",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "dev.admin",
+      "enabled": true,
+      "firstName": "개발",
+      "lastName": "관리자",
+      "email": "dev.admin@ax.local",
+      "credentials": [{ "type": "password", "value": "devadmin123!", "temporary": true }],
+      "realmRoles": ["platform:admin", "mes:admin", "mdm:admin"],
+      "attributes": {
+        "company_code": ["1000"],
+        "plant_codes": ["P100"],
+        "sensitivity_clearance": ["3"]
+      }
+    },
+    {
+      "username": "dev.operator",
+      "enabled": true,
+      "firstName": "현장",
+      "lastName": "작업자",
+      "email": "dev.operator@ax.local",
+      "credentials": [{ "type": "password", "value": "devoper123!", "temporary": true }],
+      "realmRoles": ["mes:operator"],
+      "attributes": {
+        "company_code": ["1000"],
+        "plant_codes": ["P100"],
+        "sensitivity_clearance": ["1"]
+      }
+    }
+  ]
+}

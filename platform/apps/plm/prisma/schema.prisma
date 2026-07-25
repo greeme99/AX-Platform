@@ -1,0 +1,217 @@
+// AX-PLM 공통 인프라와 Product·Revision·EBOM 원본 모델을 정의한다.
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma-plm/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["plm"]
+}
+
+model Outbox {
+  id          String    @id @db.Uuid
+  type        String    @db.VarChar(200)
+  source      String    @db.VarChar(100)
+  time        DateTime  @db.Timestamptz(3)
+  payload     Json
+  attempts    Int       @default(0)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+
+  @@index([publishedAt, createdAt])
+  @@map("outbox")
+  @@schema("plm")
+}
+
+model ProcessedEvent {
+  eventId     String   @id @map("event_id") @db.Uuid
+  eventType   String   @map("event_type") @db.VarChar(200)
+  eventSource String   @map("event_source") @db.VarChar(100)
+  businessKey String   @map("business_key") @db.VarChar(200)
+  payloadHash String   @map("payload_hash") @db.VarChar(64)
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(3)
+
+  @@index([eventType, processedAt])
+  @@map("processed_events")
+  @@schema("plm")
+}
+
+model IdempotencyRecord {
+  scope       String   @id @db.VarChar(700)
+  requestHash String   @map("request_hash") @db.VarChar(64)
+  state       String   @default("PENDING") @db.VarChar(20)
+  statusCode  Int?     @map("status_code")
+  response    Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("idempotency_records")
+  @@schema("plm")
+}
+
+model AuditLog {
+  id          String   @id @db.Uuid
+  actorId     String   @map("actor_id") @db.VarChar(100)
+  roles       Json
+  action      String   @db.VarChar(100)
+  resource    String   @db.VarChar(100)
+  resourceId  String?  @map("resource_id") @db.VarChar(100)
+  companyCode String   @map("company_code") @db.VarChar(10)
+  reason      String?  @db.VarChar(500)
+  before      Json?
+  after       Json?
+  traceId     String?  @map("trace_id") @db.VarChar(100)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([resource, resourceId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+  @@schema("plm")
+}
+
+enum ProductType {
+  PRODUCT
+  SEMI_PRODUCT
+  RAW_MATERIAL
+  COMPONENT
+  CONSUMABLE
+
+  @@schema("plm")
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  OBSOLETE
+
+  @@schema("plm")
+}
+
+enum RevisionStatus {
+  DRAFT
+  IN_REVIEW
+  RELEASED
+  SUPERSEDED
+  CANCELLED
+
+  @@schema("plm")
+}
+
+enum StructureStatus {
+  DRAFT
+  IN_REVIEW
+  RELEASED
+  SUPERSEDED
+
+  @@schema("plm")
+}
+
+model Product {
+  id                String         @id @db.Uuid
+  companyCode       String         @map("company_code") @db.VarChar(10)
+  productCode       String         @map("product_code") @db.VarChar(50)
+  productName       String         @map("product_name") @db.VarChar(200)
+  productNameEn     String?        @map("product_name_en") @db.VarChar(200)
+  productType       ProductType    @map("product_type")
+  productGroup      String?        @map("product_group") @db.VarChar(50)
+  baseUom           String         @map("base_uom") @db.VarChar(10)
+  status            ProductStatus  @default(DRAFT)
+  plantCode         String?        @map("plant_code") @db.VarChar(10)
+  currentRevisionId String?        @map("current_revision_id") @db.Uuid
+  version           Int            @default(1)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime?      @map("updated_at") @db.Timestamptz(3)
+  revisions         ItemRevision[]
+  componentLines    ProductStructureLine[] @relation("ComponentProductLines")
+
+  @@unique([companyCode, productCode])
+  @@index([companyCode, status, productType])
+  @@map("products")
+  @@schema("plm")
+}
+
+model ItemRevision {
+  id                   String         @id @db.Uuid
+  productId            String         @map("product_id") @db.Uuid
+  revisionCode         String         @map("revision_code") @db.VarChar(20)
+  spec                 String?        @db.VarChar(2000)
+  drawingNo            String?        @map("drawing_no") @db.VarChar(100)
+  status               RevisionStatus @default(DRAFT)
+  effectiveFrom        DateTime?      @map("effective_from") @db.Date
+  effectiveTo          DateTime?      @map("effective_to") @db.Date
+  createdBy            String         @map("created_by") @db.VarChar(100)
+  submittedBy          String?        @map("submitted_by") @db.VarChar(100)
+  submittedAt          DateTime?      @map("submitted_at") @db.Timestamptz(3)
+  reviewedBy           String?        @map("reviewed_by") @db.VarChar(100)
+  reviewedAt           DateTime?      @map("reviewed_at") @db.Timestamptz(3)
+  reviewComment        String?        @map("review_comment") @db.VarChar(2000)
+  releasedAt           DateTime?      @map("released_at") @db.Timestamptz(3)
+  releasedBy           String?        @map("released_by") @db.VarChar(100)
+  supersedesRevisionId String?        @map("supersedes_revision_id") @db.Uuid
+  changeId             String?        @map("change_id") @db.Uuid
+  version              Int            @default(1)
+  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime?      @map("updated_at") @db.Timestamptz(3)
+  product              Product        @relation(fields: [productId], references: [id])
+  structures           ProductStructure[]     @relation("ParentRevisionStructures")
+  componentLines       ProductStructureLine[] @relation("ComponentRevisionLines")
+
+  @@unique([productId, revisionCode])
+  @@index([productId, status])
+  @@map("item_revisions")
+  @@schema("plm")
+}
+
+model ProductStructure {
+  id                  String                 @id @db.Uuid
+  parentRevisionId    String                 @map("parent_revision_id") @db.Uuid
+  structureVersion    String                 @map("structure_version") @db.VarChar(20)
+  status              StructureStatus        @default(DRAFT)
+  effectiveFrom       DateTime               @map("effective_from") @db.Date
+  effectiveTo         DateTime?              @map("effective_to") @db.Date
+  legacyMdmBomId      String?                @map("legacy_mdm_bom_id") @db.Uuid
+  createdBy           String                 @map("created_by") @db.VarChar(100)
+  submittedBy         String?                @map("submitted_by") @db.VarChar(100)
+  submittedAt         DateTime?              @map("submitted_at") @db.Timestamptz(3)
+  reviewedBy          String?                @map("reviewed_by") @db.VarChar(100)
+  reviewedAt          DateTime?              @map("reviewed_at") @db.Timestamptz(3)
+  reviewComment       String?                @map("review_comment") @db.VarChar(2000)
+  releasedBy          String?                @map("released_by") @db.VarChar(100)
+  releasedAt          DateTime?              @map("released_at") @db.Timestamptz(3)
+  previousStructureId String?                @map("previous_structure_id") @db.Uuid
+  version             Int                    @default(1)
+  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime?              @map("updated_at") @db.Timestamptz(3)
+  parentRevision      ItemRevision           @relation("ParentRevisionStructures", fields: [parentRevisionId], references: [id])
+  lines               ProductStructureLine[]
+  previousStructure   ProductStructure?      @relation("StructureSupersession", fields: [previousStructureId], references: [id])
+  supersededBy        ProductStructure[]      @relation("StructureSupersession")
+
+  @@unique([parentRevisionId, structureVersion])
+  @@index([parentRevisionId, status])
+  @@map("product_structures")
+  @@schema("plm")
+}
+
+model ProductStructureLine {
+  id                  String           @id @db.Uuid
+  structureId         String           @map("structure_id") @db.Uuid
+  sequence            Int
+  componentProductId  String           @map("component_product_id") @db.Uuid
+  componentRevisionId String?          @map("component_revision_id") @db.Uuid
+  quantity            Decimal          @db.Decimal(15, 6)
+  scrapRate           Decimal          @default(0) @map("scrap_rate") @db.Decimal(5, 4)
+  note                String?          @db.VarChar(500)
+  structure           ProductStructure @relation(fields: [structureId], references: [id], onDelete: Cascade)
+  componentProduct    Product          @relation("ComponentProductLines", fields: [componentProductId], references: [id])
+  componentRevision   ItemRevision?    @relation("ComponentRevisionLines", fields: [componentRevisionId], references: [id])
+
+  @@unique([structureId, sequence])
+  @@index([componentProductId])
+  @@map("product_structure_lines")
+  @@schema("plm")
+}

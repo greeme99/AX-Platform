@@ -1,0 +1,23 @@
+# 개발용 PostgreSQL (Order-to-Cash 브링업, 13 런북 §2). 운영 아님.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ax-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-greeme}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-moon4606}
+      POSTGRES_DB: ${POSTGRES_DB:-axedp}
+    ports:
+      # 5432는 호스트 네이티브 Postgres가 정본이다. 컨테이너는 보조로 15432를 쓴다.
+      # 같은 포트를 둘이 점유하면 접속 대상이 조용히 갈린다(2026-07-21 사고 3건).
+      - "15432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-greeme} -d ${POSTGRES_DB:-axedp}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - ax-pgdata:/var/lib/postgresql/data
+
+volumes:
+  ax-pgdata:

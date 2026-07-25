@@ -1,0 +1,227 @@
+// ERP Core Prisma 스키마 — 거래처·수주 + Outbox. ERP가 거래처·원장·주문관리 Owner(ADR-007·015).
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["erp"]
+}
+
+model CodeRule {
+  entity  String @id @db.VarChar(30)
+  pattern String @db.VarChar(100)
+  lastSeq BigInt @default(0) @map("last_seq")
+
+  @@map("code_rules")
+  @@schema("erp")
+}
+
+// 고객 마스터 — ERP 소유(신용·등급·결제조건). 기본 식별은 MDM 거래처 참조(ADR-007).
+model Customer {
+  id           String    @id @db.Uuid
+  customerCode String    @unique @map("customer_code") @db.VarChar(50)
+  customerName String    @map("customer_name") @db.VarChar(200)
+  mdmPartnerId String?   @map("mdm_partner_id") @db.Uuid
+  countryCode  String    @default("KR") @map("country_code") @db.VarChar(2)
+  currency     String    @default("KRW") @db.VarChar(3)
+  paymentTerm  String?   @map("payment_term") @db.VarChar(50)
+  creditLimit  Decimal   @default(0) @map("credit_limit") @db.Decimal(18, 2)
+  grade        String?   @db.VarChar(10)
+  status       String    @default("ACTIVE") @db.VarChar(20)
+  companyCode  String    @map("company_code") @db.VarChar(10)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime? @map("updated_at")
+
+  salesOrders  SalesOrder[]
+
+  @@map("customers")
+  @@schema("erp")
+}
+
+// 수주 Header — Order-to-Cash 진입(ADR-015).
+model SalesOrder {
+  id                  String    @id @db.Uuid
+  orderNo             String    @unique @map("order_no") @db.VarChar(50)
+  customerId          String    @map("customer_id") @db.Uuid
+  customerPoNo        String?   @map("customer_po_no") @db.VarChar(50)
+  companyCode         String    @map("company_code") @db.VarChar(10)
+  currency            String    @default("KRW") @db.VarChar(3)
+  status              String    @default("DRAFT") @db.VarChar(20)
+  requestedDeliveryAt DateTime? @map("requested_delivery_at")
+  orderedAt           DateTime? @map("ordered_at")
+  version             Int       @default(1)
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime? @map("updated_at")
+
+  customer             Customer              @relation(fields: [customerId], references: [id])
+  lines                SalesOrderLine[]
+  shipmentInstructions ShipmentInstruction[]
+
+  @@unique([customerId, customerPoNo])
+  @@index([status])
+  @@map("sales_orders")
+  @@schema("erp")
+}
+
+model SalesOrderLine {
+  id                  String    @id @db.Uuid
+  salesOrderId        String    @map("sales_order_id") @db.Uuid
+  lineNo              Int       @map("line_no")
+  itemId              String    @map("item_id") @db.Uuid
+  quantity            Decimal   @db.Decimal(15, 3)
+  uom                 String    @db.VarChar(10)
+  unitPrice           Decimal   @default(0) @map("unit_price") @db.Decimal(18, 4)
+  requestedDeliveryAt DateTime? @map("requested_delivery_at")
+  shipInstructedQty   Decimal   @default(0) @map("ship_instructed_qty") @db.Decimal(15, 3)
+  issuedQty           Decimal   @default(0) @map("issued_qty") @db.Decimal(15, 3)
+
+  salesOrder          SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+
+  @@unique([salesOrderId, lineNo])
+  @@map("sales_order_lines")
+  @@schema("erp")
+}
+
+// 출하지시(ERP 소유, fulfillment 모듈) — WMS로 발행한 지시의 ERP 원본. WMS OutboundOrder는 이 지시의 실행 Projection이다(ADR-016).
+model ShipmentInstruction {
+  id              String    @id @db.Uuid
+  instructionNo   String    @unique @map("instruction_no") @db.VarChar(50)
+  salesOrderId    String    @map("sales_order_id") @db.Uuid
+  warehouseCode   String    @map("warehouse_code") @db.VarChar(30)
+  version         Int       @default(1)
+  status          String    @default("ISSUED") @db.VarChar(20)
+  requestedShipAt DateTime? @map("requested_ship_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime? @map("updated_at")
+
+  salesOrder      SalesOrder                @relation(fields: [salesOrderId], references: [id])
+  lines           ShipmentInstructionLine[]
+
+  @@index([salesOrderId])
+  @@map("shipment_instructions")
+  @@schema("erp")
+}
+
+model ShipmentInstructionLine {
+  id                    String  @id @db.Uuid
+  shipmentInstructionId String  @map("shipment_instruction_id") @db.Uuid
+  salesOrderLineId      String  @map("sales_order_line_id") @db.Uuid
+  itemId                String  @map("item_id") @db.Uuid
+  instructedQty         Decimal @map("instructed_qty") @db.Decimal(15, 3)
+  issuedQty             Decimal @default(0) @map("issued_qty") @db.Decimal(15, 3)
+  uom                   String  @db.VarChar(10)
+
+  shipmentInstruction   ShipmentInstruction @relation(fields: [shipmentInstructionId], references: [id], onDelete: Cascade)
+
+  @@map("shipment_instruction_lines")
+  @@schema("erp")
+}
+
+// 청구 예정 (FI) — WMS 출고완료 근거로 생성. Invoice 발행 시 BILLED로 전환(proposal §2.5).
+model BillingDue {
+  id               String   @id @db.Uuid
+  salesOrderId     String   @map("sales_order_id") @db.Uuid
+  salesOrderLineId String   @map("sales_order_line_id") @db.Uuid
+  itemId           String   @map("item_id") @db.Uuid
+  quantity         Decimal  @db.Decimal(15, 3)
+  amount           Decimal  @db.Decimal(18, 4)
+  currency         String   @db.VarChar(3)
+  status           String   @default("PENDING") @db.VarChar(20)
+  sourceEventId    String   @map("source_event_id") @db.Uuid
+  invoiceId        String?  @map("invoice_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([salesOrderId, status])
+  @@map("billing_dues")
+  @@schema("erp")
+}
+
+model Invoice {
+  id           String        @id @db.Uuid
+  invoiceNo    String        @unique @map("invoice_no") @db.VarChar(50)
+  salesOrderId String        @map("sales_order_id") @db.Uuid
+  customerId   String        @map("customer_id") @db.Uuid
+  companyCode  String        @map("company_code") @db.VarChar(10)
+  currency     String        @db.VarChar(3)
+  totalAmount  Decimal       @map("total_amount") @db.Decimal(18, 4)
+  status       String        @default("ISSUED") @db.VarChar(20)
+  issuedAt     DateTime      @map("issued_at")
+  createdAt    DateTime      @default(now()) @map("created_at")
+
+  lines        InvoiceLine[]
+
+  @@index([salesOrderId])
+  @@map("invoices")
+  @@schema("erp")
+}
+
+model InvoiceLine {
+  id               String  @id @db.Uuid
+  invoiceId        String  @map("invoice_id") @db.Uuid
+  salesOrderLineId String  @map("sales_order_line_id") @db.Uuid
+  itemId           String  @map("item_id") @db.Uuid
+  quantity         Decimal @db.Decimal(15, 3)
+  amount           Decimal @db.Decimal(18, 4)
+
+  invoice          Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@map("invoice_lines")
+  @@schema("erp")
+}
+
+// 미수금 open item (AR) — Invoice 발행 시 생성. 수금 시 PAID(후속).
+model ArEntry {
+  id         String    @id @db.Uuid
+  invoiceId  String    @map("invoice_id") @db.Uuid
+  customerId String    @map("customer_id") @db.Uuid
+  amount     Decimal   @db.Decimal(18, 4)
+  currency   String    @db.VarChar(3)
+  dueDate    DateTime? @map("due_date")
+  status     String    @default("OPEN") @db.VarChar(20)
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([customerId, status])
+  @@map("ar_entries")
+  @@schema("erp")
+}
+
+// 매출인식 — Invoice 발행 시 전액 인식(단순). 인식 기준 세분화는 후속.
+model RevenueRecognition {
+  id           String   @id @db.Uuid
+  invoiceId    String   @map("invoice_id") @db.Uuid
+  amount       Decimal  @db.Decimal(18, 4)
+  currency     String   @db.VarChar(3)
+  recognizedAt DateTime @map("recognized_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("revenue_recognitions")
+  @@schema("erp")
+}
+
+// 멱등 소비 Inbox (ADR-005) — 처리한 Event id를 기록해 중복 적용을 막는다.
+model InboxEvent {
+  eventId     String   @id @map("event_id") @db.Uuid
+  type        String   @db.VarChar(200)
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  @@map("inbox_events")
+  @@schema("erp")
+}
+
+// Transactional Outbox (ADR-005). 도메인 쓰기와 원자 적재.
+model Outbox {
+  id          String    @id @db.Uuid
+  type        String    @db.VarChar(200)
+  source      String    @db.VarChar(100)
+  time        DateTime
+  payload     Json
+  createdAt   DateTime  @default(now()) @map("created_at")
+  publishedAt DateTime? @map("published_at")
+  attempts    Int       @default(0)
+
+  @@index([publishedAt])
+  @@map("outbox")
+  @@schema("erp")
+}

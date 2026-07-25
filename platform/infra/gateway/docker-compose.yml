@@ -1,0 +1,16 @@
+# WP3 dev Gateway. Gateway(8080)만 외부 공개, MES API는 ax-edge 내부 네트워크로만 접근 → 직접 접근 차단.
+# MES API 컨테이너(mes-api)는 AX-MES 쪽 compose에서 기동하고 동일 네트워크(ax-edge)에 조인한다.
+services:
+  gateway:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - ax-edge
+
+networks:
+  ax-edge:
+    name: ax-edge
+    external: true

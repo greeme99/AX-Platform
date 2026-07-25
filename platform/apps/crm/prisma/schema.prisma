@@ -1,0 +1,446 @@
+// AX-CRM 영업·고객서비스 원본과 외부 읽기 Projection을 정의한다.
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma-crm/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["crm"]
+}
+
+enum LeadStatus {
+  NEW
+  QUALIFYING
+  QUALIFIED
+  CONVERTED
+  DISQUALIFIED
+  @@schema("crm")
+}
+
+enum ConsentStatus {
+  UNKNOWN
+  GRANTED
+  WITHDRAWN
+  @@schema("crm")
+}
+
+enum PreferredChannel {
+  EMAIL
+  PHONE
+  NONE
+  @@schema("crm")
+}
+
+enum OpportunityStage {
+  OPEN
+  DISCOVERY
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+  @@schema("crm")
+}
+
+enum OpportunityStatus {
+  OPEN
+  WON
+  LOST
+  @@schema("crm")
+}
+
+enum HandoffType {
+  QUOTATION
+  SALES_ORDER
+  @@schema("crm")
+}
+
+enum HandoffStatus {
+  NOT_REQUESTED
+  PENDING
+  ACCEPTED
+  REJECTED
+  @@schema("crm")
+}
+
+enum InteractionChannel {
+  MEETING
+  PHONE
+  EMAIL
+  NOTE
+  @@schema("crm")
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  CRITICAL
+  @@schema("crm")
+}
+
+enum ServiceRequestStatus {
+  NEW
+  TRIAGED
+  IN_PROGRESS
+  WAITING_CUSTOMER
+  RESOLVED
+  CLOSED
+  @@schema("crm")
+}
+
+enum ClaimStatus {
+  RECEIVED
+  TRIAGED
+  REFERRED_TO_QMS
+  RESPONSE_READY
+  CLOSED
+  @@schema("crm")
+}
+
+enum CommunicationStatus {
+  PENDING
+  IN_PROGRESS
+  READY
+  SENT
+  @@schema("crm")
+}
+
+enum SourceSystem {
+  CRM
+  ERP
+  QMS
+  WMS
+  @@schema("crm")
+}
+
+enum InsightType {
+  INTERACTION_SUMMARY
+  NEXT_ACTION
+  DUPLICATE_LEAD
+  @@schema("crm")
+}
+
+enum InsightStatus {
+  PROPOSED
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  @@schema("crm")
+}
+
+model Lead {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  prospectName String @map("prospect_name") @db.VarChar(200)
+  contactName String? @map("contact_name") @db.VarChar(100)
+  email String? @db.VarChar(320)
+  phone String? @db.VarChar(50)
+  source String? @db.VarChar(50)
+  status LeadStatus @default(NEW)
+  ownerId String @map("owner_id") @db.VarChar(100)
+  disqualifyReason String? @map("disqualify_reason") @db.VarChar(500)
+  convertedAt DateTime? @map("converted_at") @db.Timestamptz(3)
+  retentionUntil DateTime? @map("retention_until") @db.Date
+  legalHold Boolean @default(false) @map("legal_hold")
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  contacts Contact[]
+  opportunities Opportunity[]
+  @@index([companyCode, status, ownerId])
+  @@map("leads")
+  @@schema("crm")
+}
+
+model Contact {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  sourceLeadId String? @map("source_lead_id") @db.Uuid
+  erpCustomerId String? @map("erp_customer_id") @db.Uuid
+  fullName String @map("full_name") @db.VarChar(100)
+  email String? @db.VarChar(320)
+  phone String? @db.VarChar(50)
+  preferredChannel PreferredChannel @default(NONE) @map("preferred_channel")
+  consentStatus ConsentStatus @default(UNKNOWN) @map("consent_status")
+  ownerId String @map("owner_id") @db.VarChar(100)
+  retentionUntil DateTime? @map("retention_until") @db.Date
+  legalHold Boolean @default(false) @map("legal_hold")
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  sourceLead Lead? @relation(fields: [sourceLeadId], references: [id])
+  opportunities Opportunity[]
+  interactions Interaction[]
+  serviceRequests ServiceRequest[]
+  claims CustomerClaim[]
+  @@index([companyCode, erpCustomerId])
+  @@index([companyCode, email])
+  @@map("contacts")
+  @@schema("crm")
+}
+
+model Opportunity {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  sourceLeadId String? @map("source_lead_id") @db.Uuid
+  contactId String? @map("contact_id") @db.Uuid
+  erpCustomerId String? @map("erp_customer_id") @db.Uuid
+  name String @db.VarChar(200)
+  stage OpportunityStage @default(OPEN)
+  status OpportunityStatus @default(OPEN)
+  expectedAmount Decimal @default(0) @map("expected_amount") @db.Decimal(18,4)
+  currency String @default("KRW") @db.VarChar(3)
+  probability Int @default(0)
+  expectedCloseDate DateTime? @map("expected_close_date") @db.Date
+  ownerId String @map("owner_id") @db.VarChar(100)
+  closeReason String? @map("close_reason") @db.VarChar(500)
+  handoffStatus HandoffStatus @default(NOT_REQUESTED) @map("handoff_status")
+  erpReferenceId String? @map("erp_reference_id") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  sourceLead Lead? @relation(fields: [sourceLeadId], references: [id])
+  contact Contact? @relation(fields: [contactId], references: [id])
+  interactions Interaction[]
+  handoffs ExternalHandoff[]
+  @@index([companyCode, stage, ownerId])
+  @@index([companyCode, erpCustomerId])
+  @@map("opportunities")
+  @@schema("crm")
+}
+
+model ExternalHandoff {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  opportunityId String @map("opportunity_id") @db.Uuid
+  handoffType HandoffType @map("handoff_type")
+  status HandoffStatus @default(PENDING)
+  correlationId String @unique @map("correlation_id") @db.Uuid
+  externalId String? @map("external_id") @db.VarChar(100)
+  attemptCount Int @default(0) @map("attempt_count")
+  lastError String? @map("last_error") @db.VarChar(2000)
+  requestedAt DateTime @default(now()) @map("requested_at") @db.Timestamptz(3)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id])
+  @@index([companyCode, status, requestedAt])
+  @@map("external_handoffs")
+  @@schema("crm")
+}
+
+model Interaction {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  erpCustomerId String? @map("erp_customer_id") @db.Uuid
+  contactId String? @map("contact_id") @db.Uuid
+  opportunityId String? @map("opportunity_id") @db.Uuid
+  channel InteractionChannel
+  subject String @db.VarChar(200)
+  content String @db.VarChar(10000)
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(3)
+  createdBy String @map("created_by") @db.VarChar(100)
+  retentionUntil DateTime? @map("retention_until") @db.Date
+  legalHold Boolean @default(false) @map("legal_hold")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  contact Contact? @relation(fields: [contactId], references: [id])
+  opportunity Opportunity? @relation(fields: [opportunityId], references: [id])
+  @@index([companyCode, erpCustomerId, occurredAt])
+  @@index([contactId, occurredAt])
+  @@map("interactions")
+  @@schema("crm")
+}
+
+model ServiceRequest {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  erpCustomerId String @map("erp_customer_id") @db.Uuid
+  contactId String? @map("contact_id") @db.Uuid
+  title String @db.VarChar(200)
+  description String @db.VarChar(10000)
+  priority Priority @default(NORMAL)
+  status ServiceRequestStatus @default(NEW)
+  queue String @default("DEFAULT") @db.VarChar(100)
+  assigneeId String? @map("assignee_id") @db.VarChar(100)
+  responseDueAt DateTime @map("response_due_at") @db.Timestamptz(3)
+  resolutionDueAt DateTime @map("resolution_due_at") @db.Timestamptz(3)
+  resolutionCode String? @map("resolution_code") @db.VarChar(50)
+  resolutionNote String? @map("resolution_note") @db.VarChar(5000)
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(3)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(3)
+  retentionUntil DateTime? @map("retention_until") @db.Date
+  legalHold Boolean @default(false) @map("legal_hold")
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  contact Contact? @relation(fields: [contactId], references: [id])
+  slaEvents SlaEvent[]
+  @@index([companyCode, status, queue, priority])
+  @@index([companyCode, erpCustomerId])
+  @@map("service_requests")
+  @@schema("crm")
+}
+
+model SlaEvent {
+  id String @id @db.Uuid
+  serviceRequestId String @map("service_request_id") @db.Uuid
+  eventType String @map("event_type") @db.VarChar(50)
+  detail Json
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  serviceRequest ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
+  @@index([serviceRequestId, occurredAt])
+  @@map("sla_events")
+  @@schema("crm")
+}
+
+model CustomerClaim {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  erpCustomerId String @map("erp_customer_id") @db.Uuid
+  contactId String? @map("contact_id") @db.Uuid
+  productId String? @map("product_id") @db.Uuid
+  title String @db.VarChar(200)
+  description String @db.VarChar(10000)
+  severity Priority @default(NORMAL)
+  status ClaimStatus @default(RECEIVED)
+  qmsCorrelationId String? @unique @map("qms_correlation_id") @db.Uuid
+  qmsCaseId String? @map("qms_case_id") @db.Uuid
+  customerCommunicationStatus CommunicationStatus @default(PENDING) @map("customer_communication_status")
+  customerResponse String? @map("customer_response") @db.VarChar(10000)
+  retentionUntil DateTime? @map("retention_until") @db.Date
+  legalHold Boolean @default(false) @map("legal_hold")
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(3)
+  contact Contact? @relation(fields: [contactId], references: [id])
+  @@index([companyCode, status, severity])
+  @@index([companyCode, erpCustomerId])
+  @@map("customer_claims")
+  @@schema("crm")
+}
+
+model AccountProjection {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  erpCustomerId String @map("erp_customer_id") @db.Uuid
+  customerCode String? @map("customer_code") @db.VarChar(50)
+  customerName String? @map("customer_name") @db.VarChar(200)
+  status String? @db.VarChar(30)
+  sourceVersion Int? @map("source_version")
+  lastEventAt DateTime @map("last_event_at") @db.Timestamptz(3)
+  @@unique([companyCode, erpCustomerId])
+  @@map("account_projections")
+  @@schema("crm")
+}
+
+model ExternalReferenceProjection {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  sourceSystem SourceSystem @map("source_system")
+  referenceType String @map("reference_type") @db.VarChar(100)
+  referenceId String @map("reference_id") @db.VarChar(100)
+  erpCustomerId String @map("erp_customer_id") @db.Uuid
+  sourceVersion Int? @map("source_version")
+  lastEventAt DateTime @map("last_event_at") @db.Timestamptz(3)
+  @@unique([companyCode, sourceSystem, referenceType, referenceId])
+  @@index([companyCode, erpCustomerId])
+  @@map("external_reference_projections")
+  @@schema("crm")
+}
+
+model TimelineEntry {
+  id String @id @db.Uuid
+  dedupKey String @unique @map("dedup_key") @db.VarChar(300)
+  companyCode String @map("company_code") @db.VarChar(32)
+  erpCustomerId String @map("erp_customer_id") @db.Uuid
+  sourceSystem SourceSystem @map("source_system")
+  sourceType String @map("source_type") @db.VarChar(100)
+  sourceId String @map("source_id") @db.VarChar(100)
+  sourceVersion Int? @map("source_version")
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(3)
+  summary String @db.VarChar(1000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, erpCustomerId, occurredAt])
+  @@map("timeline_entries")
+  @@schema("crm")
+}
+
+model Insight {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  insightType InsightType @map("insight_type")
+  subjectType String @map("subject_type") @db.VarChar(50)
+  subjectId String @map("subject_id") @db.Uuid
+  inputReferences Json @map("input_references")
+  content String @db.VarChar(5000)
+  confidence Decimal? @db.Decimal(5,4)
+  modelVersion String @map("model_version") @db.VarChar(100)
+  status InsightStatus @default(PROPOSED)
+  reviewedBy String? @map("reviewed_by") @db.VarChar(100)
+  reviewReason String? @map("review_reason") @db.VarChar(500)
+  generatedAt DateTime @default(now()) @map("generated_at") @db.Timestamptz(3)
+  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz(3)
+  version Int @default(1)
+  @@index([companyCode, status, insightType])
+  @@map("insights")
+  @@schema("crm")
+}
+
+model ProcessedEvent {
+  eventId String @id @map("event_id") @db.Uuid
+  eventType String @map("event_type") @db.VarChar(200)
+  eventSource String @map("event_source") @db.VarChar(100)
+  businessKey String @map("business_key") @db.VarChar(200)
+  payloadHash String @map("payload_hash") @db.VarChar(64)
+  sourceVersion Int? @map("source_version")
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(3)
+  @@index([eventType, processedAt])
+  @@map("processed_events")
+  @@schema("crm")
+}
+
+model Outbox {
+  id String @id @db.Uuid
+  type String @db.VarChar(200)
+  source String @db.VarChar(100)
+  time DateTime @db.Timestamptz(3)
+  payload Json
+  attempts Int @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  @@index([publishedAt, createdAt])
+  @@map("outbox")
+  @@schema("crm")
+}
+
+model IdempotencyRecord {
+  scope String @id @db.VarChar(700)
+  requestHash String @map("request_hash") @db.VarChar(64)
+  state String @default("PENDING") @db.VarChar(20)
+  statusCode Int? @map("status_code")
+  response Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  @@index([expiresAt])
+  @@map("idempotency_records")
+  @@schema("crm")
+}
+
+model AuditLog {
+  id String @id @db.Uuid
+  actorId String @map("actor_id") @db.VarChar(100)
+  roles Json
+  action String @db.VarChar(100)
+  resource String @db.VarChar(100)
+  resourceId String? @map("resource_id") @db.VarChar(100)
+  companyCode String @map("company_code") @db.VarChar(32)
+  reason String? @db.VarChar(2000)
+  before Json?
+  after Json?
+  traceId String? @map("trace_id") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, resource, resourceId, createdAt])
+  @@map("audit_logs")
+  @@schema("crm")
+}

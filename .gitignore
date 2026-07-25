@@ -1,0 +1,52 @@
+# AX-Platform 모노레포 .gitignore
+# ADR-022 / 19 중간점검 R1 조치 (2026-07-25 D3 승인)
+# 소유자: Claude (Platform Team) — ADR-021 O-2 중앙 자산
+
+# --- 자격증명·비밀 (절대 커밋 금지) ---
+.env
+.env.*
+!.env.example
+CLAUDE.local.md
+.claude/settings.local.json
+*.pem
+*.key
+secrets/
+
+# --- 의존성 ---
+node_modules/
+.pnpm-store/
+.yarn/
+__pycache__/
+.venv/
+venv/
+
+# --- 빌드 산출물 ---
+dist/
+build/
+out/
+.next/
+.turbo/
+*.tsbuildinfo
+generated/
+prisma/generated/
+
+# --- 로컬 DB·데이터 ---
+*.sqlite
+*.sqlite3
+*.db
+pgdata/
+
+# --- 로그·임시·OS ---
+*.log
+npm-debug.log*
+pnpm-debug.log*
+tmp/
+.tmp/
+coverage/
+.DS_Store
+Thumbs.db
+
+# --- 에디터 ---
+.idea/
+.vscode/*
+!.vscode/extensions.json

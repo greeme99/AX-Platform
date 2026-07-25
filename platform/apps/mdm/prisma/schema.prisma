@@ -1,0 +1,155 @@
+// MDM Prisma 스키마. DB는 db/migrations/001_mdm_init.sql로 생성되므로 컬럼을 그대로 매핑한다(varchar+check는 String, 값 검증은 DTO).
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["mdm"]
+}
+
+model Uom {
+  code     String @id @db.VarChar(10)
+  name     String @db.VarChar(50)
+  category String @db.VarChar(20)
+  items    Item[]
+
+  @@map("uoms")
+  @@schema("mdm")
+}
+
+model CodeRule {
+  entity  String @id @db.VarChar(20)
+  pattern String @db.VarChar(100)
+  lastSeq BigInt @default(0) @map("last_seq")
+
+  @@map("code_rules")
+  @@schema("mdm")
+}
+
+model Item {
+  id            String    @id @db.Uuid
+  itemCode      String    @unique @map("item_code") @db.VarChar(50)
+  itemName      String    @map("item_name") @db.VarChar(200)
+  itemNameEn    String?   @map("item_name_en") @db.VarChar(200)
+  itemType      String    @map("item_type") @db.VarChar(20)
+  itemGroup     String?   @map("item_group") @db.VarChar(50)
+  baseUom       String    @map("base_uom") @db.VarChar(10)
+  spec          String?   @db.VarChar(500)
+  revision      String    @default("A") @db.VarChar(20)
+  drawingNo     String?   @map("drawing_no") @db.VarChar(100)
+  status        String    @default("DRAFT") @db.VarChar(20)
+  companyCode   String    @map("company_code") @db.VarChar(10)
+  plantCode     String?   @map("plant_code") @db.VarChar(10)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  createdBy     String?   @map("created_by") @db.VarChar(50)
+  updatedAt     DateTime? @map("updated_at")
+  updatedBy     String?   @map("updated_by") @db.VarChar(50)
+  deletedAt     DateTime? @map("deleted_at")
+  version       Int       @default(1)
+
+  uom           Uom       @relation(fields: [baseUom], references: [code])
+  boms          Bom[]
+  usedInLines   BomLine[] @relation("ComponentItem")
+
+  @@index([itemType])
+  @@index([companyCode, plantCode])
+  @@map("items")
+  @@schema("mdm")
+}
+
+model Bom {
+  id           String    @id @db.Uuid
+  parentItemId String    @map("parent_item_id") @db.Uuid
+  bomType      String    @default("EBOM") @map("bom_type") @db.VarChar(20)
+  version      String    @default("1") @db.VarChar(20)
+  effectiveFrom DateTime @map("effective_from") @db.Date
+  effectiveTo  DateTime? @map("effective_to") @db.Date
+  status       String    @default("DRAFT") @db.VarChar(20)
+  companyCode  String    @map("company_code") @db.VarChar(10)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  createdBy    String?   @map("created_by") @db.VarChar(50)
+  updatedAt    DateTime? @map("updated_at")
+  updatedBy    String?   @map("updated_by") @db.VarChar(50)
+  deletedAt    DateTime? @map("deleted_at")
+  versionNo    Int       @default(1) @map("version_no")
+
+  parentItem   Item      @relation(fields: [parentItemId], references: [id])
+  lines        BomLine[]
+
+  @@unique([parentItemId, bomType, version])
+  @@map("boms")
+  @@schema("mdm")
+}
+
+model BomLine {
+  id              String  @id @db.Uuid
+  bomId           String  @map("bom_id") @db.Uuid
+  sequence        Int
+  componentItemId String  @map("component_item_id") @db.Uuid
+  quantity        Decimal @db.Decimal(15, 6)
+  scrapRate       Decimal @default(0) @map("scrap_rate") @db.Decimal(5, 4)
+  note            String? @db.VarChar(500)
+
+  bom             Bom     @relation(fields: [bomId], references: [id], onDelete: Cascade)
+  component       Item    @relation("ComponentItem", fields: [componentItemId], references: [id])
+
+  @@unique([bomId, sequence])
+  @@index([componentItemId])
+  @@map("bom_lines")
+  @@schema("mdm")
+}
+
+model Partner {
+  id          String        @id @db.Uuid
+  partnerCode String        @unique @map("partner_code") @db.VarChar(50)
+  partnerName String        @map("partner_name") @db.VarChar(200)
+  bizRegNo    String?       @map("biz_reg_no") @db.VarChar(20)
+  countryCode String        @default("KR") @map("country_code") @db.VarChar(2)
+  contact     String?       @db.VarChar(200)
+  status      String        @default("DRAFT") @db.VarChar(20)
+  companyCode String        @map("company_code") @db.VarChar(10)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  createdBy   String?       @map("created_by") @db.VarChar(50)
+  updatedAt   DateTime?     @map("updated_at")
+  updatedBy   String?       @map("updated_by") @db.VarChar(50)
+  deletedAt   DateTime?     @map("deleted_at")
+  version     Int           @default(1)
+
+  roles       PartnerRole[]
+
+  @@map("partners")
+  @@schema("mdm")
+}
+
+model PartnerRole {
+  id          String  @id @db.Uuid
+  partnerId   String  @map("partner_id") @db.Uuid
+  role        String  @db.VarChar(20)
+  paymentTerm String? @map("payment_term") @db.VarChar(50)
+  currency    String? @db.VarChar(3)
+  isActive    Boolean @default(true) @map("is_active")
+
+  partner     Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@unique([partnerId, role])
+  @@map("partner_roles")
+  @@schema("mdm")
+}
+
+// Transactional Outbox — 도메인 트랜잭션과 원자적으로 Event를 적재하고, 릴레이가 브로커로 발행한다(ADR-005 at-least-once).
+model Outbox {
+  id          String    @id @db.Uuid
+  type        String    @db.VarChar(200)
+  source      String    @db.VarChar(100)
+  time        DateTime
+  payload     Json
+  createdAt   DateTime  @default(now()) @map("created_at")
+  publishedAt DateTime? @map("published_at")
+  attempts    Int       @default(0)
+
+  @@index([publishedAt])
+  @@map("outbox")
+  @@schema("mdm")
+}

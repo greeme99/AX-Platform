@@ -1,0 +1,81 @@
+// RFC 9457, 멱등성, 감사와 CRM Event Outbox 공통 인프라를 제공한다.
+import { createHash } from "node:crypto";
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Injectable, Logger } from "@nestjs/common";
+import type { CallHandler, ExecutionContext, NestInterceptor } from "@nestjs/common";
+import type { Request, Response } from "express";
+import { catchError, from, mergeMap, Observable, of, throwError } from "rxjs";
+import { v7 as uuidv7 } from "uuid";
+import { Prisma } from "../../node_modules/.prisma-crm/client";
+import type { AuthenticatedRequest, ActorContext } from "../auth/crm-auth";
+import { loadAppConfig } from "../config/app-config";
+import { PrismaService } from "../prisma/prisma";
+
+export class ProblemException extends Error {
+  constructor(public readonly problem: { type: string; title: string; status: number; detail?: string }) { super(problem.detail ?? problem.title); }
+}
+export const problem = (status: number, title: string, detail?: string) => new ProblemException({ type: `https://ax.example/problems/crm-${status}`, title, status, detail });
+
+@Catch()
+export class ProblemDetailsFilter implements ExceptionFilter {
+  catch(error: unknown, host: ArgumentsHost) {
+    const http = host.switchToHttp(); const req = http.getRequest<Request>(); const res = http.getResponse<Response>();
+    if (error instanceof ProblemException) return res.status(error.problem.status).type("application/problem+json").json({ ...error.problem, instance: req.originalUrl });
+    if (error instanceof HttpException) {
+      const status = error.getStatus(); const body = error.getResponse();
+      const message = typeof body === "string" ? body : (body as { message?: string | string[] }).message;
+      return res.status(status).type("application/problem+json").json({ type: `https://ax.example/problems/http-${status}`, title: HttpStatus[status], status, detail: Array.isArray(message) ? message.join(", ") : message, instance: req.originalUrl });
+    }
+    return res.status(500).type("application/problem+json").json({ type: "https://ax.example/problems/internal-error", title: "Internal Server Error", status: 500, instance: req.originalUrl });
+  }
+}
+
+export function parseVersion(raw?: string) {
+  const version = Number(raw);
+  if (!raw || !Number.isInteger(version) || version < 1) throw problem(400, "Invalid If-Match-Version", "If-Match-Version must be a positive integer");
+  return version;
+}
+
+@Injectable()
+export class IdempotencyInterceptor implements NestInterceptor {
+  constructor(private readonly prisma: PrismaService) {}
+  async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
+    const req = context.switchToHttp().getRequest<AuthenticatedRequest & Request>();
+    if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method) || req.originalUrl.includes("/internal/")) return next.handle();
+    const key = req.header("Idempotency-Key")?.trim();
+    if (!key || key.length > 200) throw problem(400, "Idempotency-Key required");
+    const scope = `${req.claims?.companyCode ?? "dual-mode"}:${req.method}:${req.originalUrl}:${key}`;
+    const requestHash = createHash("sha256").update(JSON.stringify({ body: req.body ?? null, version: req.header("If-Match-Version") ?? null })).digest("hex");
+    const existing = await this.prisma.idempotencyRecord.findUnique({ where: { scope } });
+    if (existing && existing.requestHash !== requestHash) throw problem(409, "Idempotency conflict");
+    if (existing?.state === "COMPLETED") { context.switchToHttp().getResponse<Response>().status(existing.statusCode ?? 200); return of(existing.response); }
+    if (existing) throw problem(409, "Request in progress");
+    await this.prisma.idempotencyRecord.create({ data: { scope, requestHash, expiresAt: new Date(Date.now() + 900_000) } }).catch(() => { throw problem(409, "Request in progress"); });
+    return next.handle().pipe(
+      mergeMap(async (body: unknown) => {
+        const statusCode = context.switchToHttp().getResponse<Response>().statusCode;
+        await this.prisma.idempotencyRecord.update({ where: { scope }, data: { state: "COMPLETED", statusCode, response: JSON.parse(JSON.stringify(body ?? null)) as Prisma.InputJsonValue, expiresAt: new Date(Date.now() + 86_400_000) } });
+        return body;
+      }),
+      catchError((error: unknown) => from(this.prisma.idempotencyRecord.deleteMany({ where: { scope, state: "PENDING" } })).pipe(mergeMap(() => throwError(() => error)))),
+    );
+  }
+}
+
+@Injectable()
+export class PlatformService {
+  private readonly logger = new Logger(PlatformService.name);
+  private readonly config = loadAppConfig();
+  constructor(private readonly prisma: PrismaService) {}
+  audit(actor: ActorContext, action: string, resource: string, resourceId: string, reason?: string, tx: Prisma.TransactionClient | PrismaService = this.prisma) {
+    return tx.auditLog.create({ data: { id: uuidv7(), actorId: actor.actorId, roles: actor.roles, action, resource, resourceId, companyCode: actor.companyCode, reason, traceId: actor.traceId } });
+  }
+  event(type: string, data: object, tx: Prisma.TransactionClient | PrismaService = this.prisma) {
+    const id = uuidv7(); const time = new Date();
+    return tx.outbox.create({ data: { id, type, source: "/domains/crm", time, payload: { specversion: "1.0", id, source: "/domains/crm", type, time: time.toISOString(), datacontenttype: "application/json", data } } });
+  }
+  async outboxStatus() {
+    const pending = await this.prisma.outbox.count({ where: { publishedAt: null } });
+    if (pending) this.logger.warn(`${pending} CRM events are waiting in ${this.config.outboxTransport} mode`);
+    return { transport: this.config.outboxTransport, pending, liveExternalDelivery: false };
+  }
+}
