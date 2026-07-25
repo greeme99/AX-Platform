@@ -1,0 +1,29 @@
+// Event Archive Prisma 스키마. DB는 db/migrations/001_archive_init.sql로 생성되므로 컬럼을 그대로 매핑한다.
+// ADR-024, 문서 26 §3. append-only — Prisma로도 update/delete를 쓰지 않는다.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["archive"]
+}
+
+/// 전사 이벤트 원문 보관. event_id(CloudEvent id)가 멱등 PK다.
+model EventLog {
+  eventId       String   @id @map("event_id") @db.Uuid
+  type          String   @db.VarChar(200)
+  source        String   @db.VarChar(100)
+  eventTime     DateTime @map("event_time") @db.Timestamptz(6)
+  subject       String?  @db.VarChar(200)
+  payload       Json
+  schemaVersion String?  @map("schema_version") @db.VarChar(20)
+  receivedAt    DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+
+  @@index([type, eventTime(sort: Desc)])
+  @@index([eventTime(sort: Desc)])
+  @@index([source, eventTime(sort: Desc)])
+  @@map("event_log")
+  @@schema("archive")
+}
