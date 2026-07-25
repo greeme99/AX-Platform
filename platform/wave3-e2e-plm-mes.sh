@@ -28,6 +28,10 @@ PG_PORT="${MES_PG_PORT:-5432}"
 RUN=$(date +%s)
 
 PASS=0; FAIL=0; SKIP=0
+# 위임(D-PLM-01) 전용 카운터. C3 관통 판정(PASS/FAIL/SKIP)과 분리한다 — 문서 23 §5.
+DPASS=0; DFAIL=0
+dok() { DPASS=$((DPASS+1)); printf '  D-PASS  %s\n' "$1"; }
+dng() { DFAIL=$((DFAIL+1)); printf '  D-FAIL  %s :: %s\n' "$1" "$2"; }
 ok()   { PASS=$((PASS+1)); printf '  PASS  %s\n' "$1"; }
 ng()   { FAIL=$((FAIL+1)); printf '  FAIL  %s :: %s\n' "$1" "$2"; }
 skip() { SKIP=$((SKIP+1)); printf '  SKIP  %s :: %s\n' "$1" "$2"; }
@@ -378,8 +382,61 @@ DIRECT=$(grep -cE 'post +"\$MES/internal/events/plm-revision-released"' "$SELF" 
 # Step 2·5·6·7은 MES 수신 계약 검증 목적의 의도된 직접 호출이므로 관통이 아닌 구간 검증으로 표기한다.
 echo "  참고. MES 수신 엔드포인트 직접 호출 ${DIRECT}건 — Step 2·5·6·7 구간 검증용. Step 8 관통 경로에는 없다."
 
+step "10. PLM→MDM 위임 투영 검증 (D-PLM-01 · ADR-023 V-1~V-8)"
+# ⚠ C3 관통 판정과 분리된 별도 인수 기준이다(문서 23 §5). C3의 PASS/FAIL/SKIP에 집계하지 않는다.
+# 기본 OFF. Codex가 R-2(PLM 릴레이 2-대상)를 배선하고 MDM 마이그레이션이 적용된 뒤 활성한다.
+#   활성:  CHECK_MDM_PROJECTION=1 ./wave3-e2e-plm-mes.sh
+# 시작점은 Step 8의 업무 릴리즈(무우회)다. 그 release가 PLM 릴레이를 통해 MDM 위임까지 닿았는지 확인한다.
+if [ "${CHECK_MDM_PROJECTION:-0}" != "1" ]; then
+  echo "  건너뜀 — CHECK_MDM_PROJECTION=1 로 활성한다 (R-2 배선 + MDM 마이그레이션 적용 후). C3 판정과 무관."
+else
+  MDM_DB="${POSTGRES_DB:-axedp}"
+  # V-1 신규 투영: Step 8 release 결과가 릴레이로 MDM에 투영됐는지 폴링한다.
+  MDM_REV=""
+  for i in $(seq 1 15); do
+    MDM_REV=$(ax_psql_trim "$MDM_DB" "select revision from mdm.items where item_code='$ITEM2';")
+    [ -n "$MDM_REV" ] && break
+    sleep 2
+  done
+  if [ -z "$MDM_REV" ]; then
+    dng "V-1 MDM 투영" "release가 MDM에 반영되지 않았다. PLM 릴레이가 OUTBOX_HTTP_MDM_ITEM_PROJECTION_URL로 보내는지, MDM 마이그레이션 적용 여부를 확인한다"
+  else
+    dok "V-1 MDM 투영 반영 (item_code=$ITEM2, revision=$MDM_REV)"
+    # V-2 원천 상관키 보존: source_system=PLM, source_ref_id=PLM Product.id
+    SRC_SYS=$(ax_psql_trim "$MDM_DB" "select source_system from mdm.items where item_code='$ITEM2';")
+    SRC_REF=$(ax_psql_trim "$MDM_DB" "select source_ref_id from mdm.items where item_code='$ITEM2';")
+    [ "$SRC_SYS" = "PLM" ] && dok "V-2 source_system=PLM" || dng "V-2 source_system" "실제=$SRC_SYS"
+    [ "$SRC_REF" = "$PROD_ID" ] && dok "V-2 source_ref_id=PLM Product.id 보존" || dng "V-2 source_ref_id" "실제=$SRC_REF 기대=$PROD_ID"
+    # V-4 단조 검사 근거: source_revision이 반영 개정과 일치
+    SRC_REV=$(ax_psql_trim "$MDM_DB" "select source_revision from mdm.items where item_code='$ITEM2';")
+    [ -n "$SRC_REV" ] && dok "V-4 source_revision 기록 ($SRC_REV)" || dng "V-4 source_revision" "미기록"
+    # V-6 발행자 단일: MDM Outbox에 com.ax.mdm.item.* 존재
+    MDM_EVT=$(ax_psql_trim "$MDM_DB" "select count(*) from mdm.outbox where type like 'com.ax.mdm.item.%' and payload->'data'->>'itemCode'='$ITEM2';")
+    [ "${MDM_EVT:-0}" -ge 1 ] 2>/dev/null && dok "V-6 MDM이 com.ax.mdm.item.* 발행 ($MDM_EVT건)" || dng "V-6 MDM 발행" "0건"
+    # V-6 역: PLM Outbox에 com.ax.mdm.* 0건 (PLM은 자기 이벤트만 발행)
+    PLM_MDM_EVT=$(ax_psql_trim "$MDM_DB" "select count(*) from plm.outbox where type like 'com.ax.mdm.%';")
+    [ "${PLM_MDM_EVT:-0}" = "0" ] && dok "V-6 PLM Outbox에 com.ax.mdm.* 0건 (발행자 단일)" || dng "V-6 발행자 단일" "PLM이 mdm 이벤트 $PLM_MDM_EVT건 발행 — ADR-020 b안 위반"
+    # V-5 역방향 상관: PLM Product.legacyMdmItemId = MDM item id
+    MDM_ID=$(ax_psql_trim "$MDM_DB" "select id from mdm.items where item_code='$ITEM2';")
+    PLM_LEGACY=$(ax_psql_trim "$MDM_DB" "select legacy_mdm_item_id from plm.products where id='$PROD_ID';" 2>/dev/null)
+    if [ -n "$PLM_LEGACY" ]; then
+      [ "$PLM_LEGACY" = "$MDM_ID" ] && dok "V-5 역방향 상관 (PLM.legacyMdmItemId=MDM.id)" || dng "V-5 역방향 상관" "PLM=$PLM_LEGACY MDM=$MDM_ID"
+    else
+      echo "  D-INFO  V-5 legacyMdmItemId 미기록 — R-2-3(응답 mdmItemId 기록) 확인. 컬럼명이 다르면 이 검사는 조정한다."
+    fi
+  fi
+  # V-8 무우회 자가검사: 이 스크립트가 mdm.items에 직접 INSERT하지 않는다
+  SELF10="$HERE/$(basename "$0")"
+  MDMBYPASS=$(grep -cE "insert into +mdm\.items|INSERT INTO +mdm\.items" "$SELF10" || true)
+  [ "${MDMBYPASS:-0}" = "0" ] && dok "V-8 mdm.items 직접 INSERT 0건" || dng "V-8 무우회" "직접 INSERT ${MDMBYPASS}건"
+  printf '  --- 위임(D-PLM-01) 결과: D-PASS %s · D-FAIL %s ---\n' "$DPASS" "$DFAIL"
+fi
+
 printf '\n=== 결과 ===\n  PASS %s · FAIL %s · SKIP %s\n' "$PASS" "$FAIL" "$SKIP"
 printf '  품목 %s · 작업지시 %s · %s · Event %s\n' "${ITEM_CODE:-}" "${WO1_ID:-}" "${WO2_ID:-}" "${EVT_ID:-}"
+if [ "${CHECK_MDM_PROJECTION:-0}" = "1" ]; then
+  printf '  위임(D-PLM-01)  D-PASS %s · D-FAIL %s  (C3 관통과 별도 판정)\n' "$DPASS" "$DFAIL"
+fi
 if [ "$FAIL" = 0 ] && [ "$SKIP" = 0 ]; then
   echo "  C3 Design-to-Release 무우회 관통 성공 (ADR-022 P-B5 충족)"
   echo "  다음. P-B6 제3자 재현 — 작성자가 아닌 주체가 이 스크립트를 수정 없이 1회 실행해야 100% 확정이다."
