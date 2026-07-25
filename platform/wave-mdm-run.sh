@@ -71,7 +71,7 @@ echo "  DB     $AX_PG_HOST:$AX_PG_PORT/$DB_NAME (schema mdm)"
 echo "  PORT   $PORT"
 echo "  AUTH   $AUTH_MODE (issuer $AX_OIDC_ISSUER)"
 echo "  위임   POST /api/v1/internal/plm/item-projection"
-echo "  Health GET  /api/v1/health/ready"
+echo "  Health GET  /api/v1/health   (준비성: /api/v1/health/ready)"
 echo "  중지는 Ctrl+C"
 echo
 cd "$MDM_APP"
