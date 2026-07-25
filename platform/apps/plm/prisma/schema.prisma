@@ -11,14 +11,18 @@ datasource db {
 }
 
 model Outbox {
-  id          String    @id @db.Uuid
-  type        String    @db.VarChar(200)
-  source      String    @db.VarChar(100)
-  time        DateTime  @db.Timestamptz(3)
-  payload     Json
-  attempts    Int       @default(0)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  id                       String    @id @db.Uuid
+  type                     String    @db.VarChar(200)
+  source                   String    @db.VarChar(100)
+  time                     DateTime  @db.Timestamptz(3)
+  payload                  Json
+  attempts                 Int       @default(0)
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  publishedAt              DateTime? @map("published_at") @db.Timestamptz(3)
+  mesDeliveredAt           DateTime? @map("mes_delivered_at") @db.Timestamptz(3)
+  mdmProjectionDeliveredAt DateTime? @map("mdm_projection_delivered_at") @db.Timestamptz(3)
+  failedAt                 DateTime? @map("failed_at") @db.Timestamptz(3)
+  failureReason            String?   @map("failure_reason") @db.VarChar(500)
 
   @@index([publishedAt, createdAt])
   @@map("outbox")
@@ -122,6 +126,7 @@ model Product {
   status            ProductStatus  @default(DRAFT)
   plantCode         String?        @map("plant_code") @db.VarChar(10)
   currentRevisionId String?        @map("current_revision_id") @db.Uuid
+  legacyMdmItemId   String?        @map("legacy_mdm_item_id") @db.Uuid
   version           Int            @default(1)
   createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime?      @map("updated_at") @db.Timestamptz(3)

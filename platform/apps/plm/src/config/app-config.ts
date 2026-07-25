@@ -9,6 +9,10 @@ export interface AppConfig {
   outboxRelayIntervalMs: number;
   outboxTransport: "log" | "http";
   outboxHttpRevisionReleasedUrl?: string;
+  outboxHttpMdmItemProjectionUrl?: string;
+  mdmRelayTokenUrl?: string;
+  mdmRelayClientId?: string;
+  mdmRelayClientSecret?: string;
 }
 
 function positiveInteger(raw: string | undefined, fallback: number, name: string): number {
@@ -28,8 +32,14 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (outboxTransport === "http" && !env.OUTBOX_HTTP_REVISION_RELEASED_URL) {
     throw new Error("OUTBOX_HTTP_REVISION_RELEASED_URL is required for HTTP transport");
   }
-  if (env.NODE_ENV === "production" && outboxTransport === "http") {
-    throw new Error("Dev HTTP Outbox transport is forbidden in production");
+  const mdmRelay = {
+    url: env.OUTBOX_HTTP_MDM_ITEM_PROJECTION_URL,
+    tokenUrl: env.MDM_RELAY_TOKEN_URL,
+    clientId: env.MDM_RELAY_CLIENT_ID,
+    clientSecret: env.MDM_RELAY_CLIENT_SECRET,
+  };
+  if (env.NODE_ENV === "production" && Object.values(mdmRelay).some((value) => !value)) {
+    throw new Error("MDM relay configuration is required in production");
   }
 
   const oidcIssuer = env.OIDC_ISSUER ?? "http://localhost:8081/realms/ax-enterprise";
@@ -43,5 +53,9 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     outboxRelayIntervalMs: positiveInteger(env.OUTBOX_RELAY_INTERVAL_MS, 2000, "OUTBOX_RELAY_INTERVAL_MS"),
     outboxTransport,
     outboxHttpRevisionReleasedUrl: env.OUTBOX_HTTP_REVISION_RELEASED_URL,
+    outboxHttpMdmItemProjectionUrl: mdmRelay.url,
+    mdmRelayTokenUrl: mdmRelay.tokenUrl,
+    mdmRelayClientId: mdmRelay.clientId,
+    mdmRelayClientSecret: mdmRelay.clientSecret,
   };
 }

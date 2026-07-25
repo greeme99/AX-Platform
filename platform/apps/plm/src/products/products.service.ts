@@ -52,7 +52,7 @@ export class ProductsService {
       return await this.prisma.$transaction(async (tx) => {
         const product = await tx.product.create({
           data: {
-            id: dto.legacyMdmItemId ?? uuidv7(),
+            id: uuidv7(),
             companyCode: context.companyCode,
             productCode: dto.productCode,
             productName: dto.productName,
@@ -61,6 +61,7 @@ export class ProductsService {
             productGroup: dto.productGroup,
             baseUom: dto.baseUom,
             plantCode: dto.plantCode,
+            legacyMdmItemId: dto.legacyMdmItemId,
           },
         });
         await this.audit.record({

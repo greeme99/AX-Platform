@@ -52,7 +52,7 @@ test("OIDC production safety and PLM role boundary are explicit", async () => {
   const config = await read("src/config/app-config.ts");
   const guard = await read("src/auth/plm-auth.guard.ts");
   assert.match(config, /AUTH_MODE=dual is forbidden in production/);
-  assert.match(config, /Dev HTTP Outbox transport is forbidden in production/);
+  assert.match(config, /MDM relay configuration is required in production/);
   assert.match(guard, /hasRoleAtLeast\(request\.claims, "plm", minimum\)/);
 });
 

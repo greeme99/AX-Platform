@@ -1,17 +1,42 @@
-// PLM Revision Released Event를 개발 HTTP로 전달하고 그 외 Event는 Broker 승인 전 pending으로 유지한다.
-import { PLM_EVENT_TYPES } from "@ax/event-schema";
+// PLM Revision Released Outbox를 MES와 MDM 위임 대상으로 분리 전달한다.
+import { PLM_EVENT_TYPES, type PlmRevisionReleasedPayload } from "@ax/event-schema";
 import { Injectable, Logger } from "@nestjs/common";
 import type { Outbox } from "../../node_modules/.prisma-plm/client";
-import { loadAppConfig } from "../config/app-config";
+import { loadAppConfig, type AppConfig } from "../config/app-config";
 import { PrismaService } from "../prisma/prisma.service";
+
+interface RevisionReleasedEnvelope {
+  id: string;
+  data: PlmRevisionReleasedPayload;
+}
+
+interface MdmItemProjectionResult {
+  mdmItemId: string;
+}
+
+interface MdmRelayConfig {
+  url: string;
+  tokenUrl: string;
+  clientId: string;
+  clientSecret: string;
+}
+
+class RelayHttpError extends Error {
+  constructor(message: string, readonly terminal: boolean) {
+    super(message);
+  }
+}
 
 @Injectable()
 export class OutboxRelay {
   private readonly logger = new Logger(OutboxRelay.name);
   private readonly config = loadAppConfig();
+  private readonly mdmRelay = this.mdmRelayConfig(this.config);
   private running = false;
   private lastPendingCount = -1;
   private lastWarningAt = 0;
+  private warnedMdmRelayDisabled = false;
+  private accessToken?: { value: string; expiresAt: number };
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -20,7 +45,7 @@ export class OutboxRelay {
     this.running = true;
     try {
       if (this.config.outboxTransport === "log") {
-        const pending = await this.prisma.outbox.count({ where: { publishedAt: null } });
+        const pending = await this.prisma.outbox.count({ where: { publishedAt: null, failedAt: null } });
         if (pending > 0 && (pending !== this.lastPendingCount || Date.now() - this.lastWarningAt >= 60_000)) {
           this.logger.warn(`${pending} outbox events are waiting for the approved broker adapter`);
           this.lastWarningAt = Date.now();
@@ -29,8 +54,12 @@ export class OutboxRelay {
         return 0;
       }
 
+      if (!this.mdmRelay && !this.warnedMdmRelayDisabled) {
+        this.logger.warn("MDM item projection relay is disabled because its URL or service-account configuration is missing");
+        this.warnedMdmRelayDisabled = true;
+      }
       const pending = await this.prisma.outbox.findMany({
-        where: { publishedAt: null, type: PLM_EVENT_TYPES.REVISION_RELEASED },
+        where: { publishedAt: null, failedAt: null, type: PLM_EVENT_TYPES.REVISION_RELEASED },
         orderBy: { createdAt: "asc" },
         take: 100,
       });
@@ -46,38 +75,201 @@ export class OutboxRelay {
 
   private async deliverRevisionReleased(event: Outbox): Promise<boolean> {
     try {
-      const response = await fetch(this.config.outboxHttpRevisionReleasedUrl!, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-AX-Relay": "plm-dev-http" },
-        body: JSON.stringify(event.payload),
-        signal: AbortSignal.timeout(5000),
-      });
-      if (!response.ok) throw new Error(`MES consumer returned HTTP ${response.status}`);
-      await this.prisma.outbox.updateMany({
-        where: { id: event.id, publishedAt: null },
-        data: { publishedAt: new Date() },
-      });
-      this.logger.log(`Delivered ${event.type} id=${event.id}`);
+      if (!this.mdmRelay) {
+        await this.deliverMes(event);
+        await this.markPublished(event.id);
+        this.logger.log(`Delivered ${event.type} id=${event.id}`);
+        return true;
+      }
+
+      if (!event.mesDeliveredAt) {
+        await this.deliverMes(event);
+        await this.prisma.outbox.updateMany({
+          where: { id: event.id, mesDeliveredAt: null, failedAt: null },
+          data: { mesDeliveredAt: new Date() },
+        });
+      }
+      if (!event.mdmProjectionDeliveredAt) {
+        await this.deliverMdmProjection(event);
+        await this.prisma.outbox.updateMany({
+          where: { id: event.id, mdmProjectionDeliveredAt: null, failedAt: null },
+          data: { mdmProjectionDeliveredAt: new Date() },
+        });
+      }
+      await this.markPublished(event.id);
+      this.logger.log(`Delivered ${event.type} to MES and MDM id=${event.id}`);
       return true;
     } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      if (error instanceof RelayHttpError && error.terminal) {
+        await this.prisma.outbox.updateMany({
+          where: { id: event.id, publishedAt: null, failedAt: null },
+          data: { failedAt: new Date(), failureReason: detail.slice(0, 500) },
+        });
+        this.logger.error(`Delivery stopped id=${event.id}: ${detail}`);
+        return false;
+      }
       await this.prisma.outbox.update({
         where: { id: event.id },
         data: { attempts: { increment: 1 } },
       });
-      this.logger.error(`Delivery failed id=${event.id}: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.error(`Delivery failed id=${event.id}: ${detail}`);
       return false;
     }
   }
 
+  private async deliverMes(event: Outbox): Promise<void> {
+    const response = await fetch(this.config.outboxHttpRevisionReleasedUrl!, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-AX-Relay": "plm-dev-http" },
+      body: JSON.stringify(event.payload),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) throw new RelayHttpError(`MES consumer returned HTTP ${response.status}`, false);
+  }
+
+  private async deliverMdmProjection(event: Outbox): Promise<void> {
+    const envelope = this.revisionReleasedEnvelope(event);
+    const [product, revision] = await Promise.all([
+      this.prisma.product.findUnique({ where: { id: envelope.data.productId } }),
+      this.prisma.itemRevision.findUnique({ where: { id: envelope.data.revisionId } }),
+    ]);
+    if (!product || !revision || revision.productId !== product.id) {
+      throw new RelayHttpError("MDM projection source Product or Revision is unavailable", true);
+    }
+
+    const token = await this.getAccessToken();
+    const response = await fetch(this.mdmRelay!.url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+        "Idempotency-Key": event.id,
+        "X-Trace-Id": event.id,
+        "X-AX-Relay": "plm-mdm-delegation",
+      },
+      body: JSON.stringify({
+        sourceSystem: "PLM",
+        sourceRefId: product.id,
+        productCode: product.productCode,
+        productName: product.productName,
+        productNameEn: product.productNameEn ?? undefined,
+        itemType: product.productType,
+        itemGroup: product.productGroup ?? undefined,
+        baseUom: product.baseUom,
+        spec: revision.spec ?? undefined,
+        revisionCode: revision.revisionCode,
+        drawingNo: revision.drawingNo ?? undefined,
+        effectiveFrom: envelope.data.effectiveFrom,
+        companyCode: product.companyCode,
+        plantCode: product.plantCode ?? undefined,
+        revisionId: revision.id,
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) {
+      throw new RelayHttpError(`MDM item projection returned HTTP ${response.status}`, response.status >= 400 && response.status < 500);
+    }
+    const result = await response.json() as unknown;
+    if (!this.isProjectionResult(result)) throw new RelayHttpError("MDM item projection response is missing mdmItemId", false);
+    await this.prisma.product.updateMany({
+      where: { id: product.id },
+      data: { legacyMdmItemId: result.mdmItemId },
+    });
+  }
+
+  private async getAccessToken(): Promise<string> {
+    if (this.accessToken && this.accessToken.expiresAt > Date.now()) return this.accessToken.value;
+    const relay = this.mdmRelay!;
+    const response = await fetch(relay.tokenUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "client_credentials",
+        client_id: relay.clientId,
+        client_secret: relay.clientSecret,
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) {
+      throw new RelayHttpError(`MDM relay token endpoint returned HTTP ${response.status}`, response.status >= 400 && response.status < 500);
+    }
+    const body = await response.json() as unknown;
+    if (!this.isAccessToken(body)) throw new RelayHttpError("MDM relay token response is missing access_token", false);
+    const expiresAt = this.tokenCacheExpiry(body.access_token);
+    if (expiresAt > Date.now()) this.accessToken = { value: body.access_token, expiresAt };
+    return body.access_token;
+  }
+
+  private revisionReleasedEnvelope(event: Outbox): RevisionReleasedEnvelope {
+    const payload = event.payload as unknown;
+    if (!this.isRevisionReleasedEnvelope(payload)) {
+      throw new RelayHttpError("Revision Released Outbox payload is invalid for MDM projection", true);
+    }
+    return payload;
+  }
+
+  private async markPublished(id: string): Promise<void> {
+    await this.prisma.outbox.updateMany({
+      where: { id, publishedAt: null, failedAt: null },
+      data: { publishedAt: new Date() },
+    });
+  }
+
+  private mdmRelayConfig(config: AppConfig): MdmRelayConfig | undefined {
+    if (!config.outboxHttpMdmItemProjectionUrl || !config.mdmRelayTokenUrl || !config.mdmRelayClientId || !config.mdmRelayClientSecret) {
+      return undefined;
+    }
+    return {
+      url: config.outboxHttpMdmItemProjectionUrl,
+      tokenUrl: config.mdmRelayTokenUrl,
+      clientId: config.mdmRelayClientId,
+      clientSecret: config.mdmRelayClientSecret,
+    };
+  }
+
+  private tokenCacheExpiry(token: string): number {
+    try {
+      const payload = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as { exp?: unknown };
+      return typeof payload.exp === "number" ? payload.exp * 1000 - 30_000 : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  private isRevisionReleasedEnvelope(value: unknown): value is RevisionReleasedEnvelope {
+    if (!this.isRecord(value) || !this.isRecord(value.data)) return false;
+    const data = value.data;
+    return typeof value.id === "string"
+      && typeof data.productId === "string"
+      && typeof data.revisionId === "string"
+      && typeof data.effectiveFrom === "string";
+  }
+
+  private isProjectionResult(value: unknown): value is MdmItemProjectionResult {
+    return this.isRecord(value) && typeof value.mdmItemId === "string";
+  }
+
+  private isAccessToken(value: unknown): value is { access_token: string } {
+    return this.isRecord(value) && typeof value.access_token === "string";
+  }
+
+  private isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null;
+  }
+
   async getStatus() {
-    const [pending, oldest, attempts] = await Promise.all([
-      this.prisma.outbox.count({ where: { publishedAt: null } }),
-      this.prisma.outbox.findFirst({ where: { publishedAt: null }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
-      this.prisma.outbox.aggregate({ where: { publishedAt: null }, _max: { attempts: true } }),
+    const pendingWhere = { publishedAt: null, failedAt: null };
+    const [pending, oldest, attempts, terminalFailures] = await Promise.all([
+      this.prisma.outbox.count({ where: pendingWhere }),
+      this.prisma.outbox.findFirst({ where: pendingWhere, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
+      this.prisma.outbox.aggregate({ where: pendingWhere, _max: { attempts: true } }),
+      this.prisma.outbox.count({ where: { failedAt: { not: null } } }),
     ]);
     return {
       transport: this.config.outboxTransport,
       pending,
+      terminalFailures,
       oldestCreatedAt: oldest?.createdAt.toISOString(),
       maxAttempts: attempts._max.attempts ?? 0,
     };

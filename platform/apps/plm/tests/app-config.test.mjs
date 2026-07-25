@@ -23,11 +23,21 @@ test("accepts the approved development HTTP Outbox transport", () => {
   assert.equal(config.outboxHttpRevisionReleasedUrl, "http://localhost:4000/api/internal/events/plm-revision-released");
 });
 
-test("requires a target URL and forbids development HTTP in production", () => {
+test("requires a MES target URL and production MDM relay service-account configuration", () => {
   assert.throws(() => loadAppConfig({ OUTBOX_TRANSPORT: "http" }), /OUTBOX_HTTP_REVISION_RELEASED_URL/);
   assert.throws(() => loadAppConfig({
     NODE_ENV: "production",
     OUTBOX_TRANSPORT: "http",
     OUTBOX_HTTP_REVISION_RELEASED_URL: "http://localhost:4000/api/internal/events/plm-revision-released",
-  }), /forbidden in production/);
+  }), /MDM relay configuration/);
+  const config = loadAppConfig({
+    NODE_ENV: "production",
+    OUTBOX_TRANSPORT: "http",
+    OUTBOX_HTTP_REVISION_RELEASED_URL: "http://localhost:4000/api/internal/events/plm-revision-released",
+    OUTBOX_HTTP_MDM_ITEM_PROJECTION_URL: "http://localhost:4010/api/v1/internal/plm/item-projection",
+    MDM_RELAY_TOKEN_URL: "http://localhost:8081/realms/ax-enterprise/protocol/openid-connect/token",
+    MDM_RELAY_CLIENT_ID: "svc-plm-relay",
+    MDM_RELAY_CLIENT_SECRET: "test-secret",
+  });
+  assert.equal(config.mdmRelayClientId, "svc-plm-relay");
 });
