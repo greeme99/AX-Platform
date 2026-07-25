@@ -3,6 +3,11 @@
 # 근거. 19 중간점검 §7-5, ADR-022 P-B5, 18 런북 §1-2, 08_IAM_SSO_설계서 §3·§4.2
 # 소유자. Claude (Platform Team) — ADR-021 O-2 중앙 자산
 #
+# v3 (2026-07-25) — 사용자 재실행에서 access token에 sub가 빠지는 4번째 KC24 함정을 추가 해소.
+#   증상. grant는 성공하고 roles·company_code는 나오는데 sub=None → PLM이 401.
+#   원인. KC 24+ 는 sub를 basic 클라이언트 스코프 매퍼로 옮겼는데 API로 만든 클라이언트엔 미부착.
+#   조치. §5에 sub 매퍼(user.attribute=id → claim sub)를 직접 추가했다.
+#
 # v2 (2026-07-25) — Codex 2026-07-25 16:41 재현에서 드러난 시드 결함 3건을 해소했다.
 #   증상. Direct Access Grant 3건이 invalid_grant "Account is not fully set up",
 #         관리자 API상 계정은 enabled·requiredActions=[] 인데 attributes가 비어 있었다.
@@ -172,6 +177,15 @@ add_mapper() { # $1=name $2=json
     *)   ng "매퍼 $1" "HTTP $CODE" ;;
   esac
 }
+
+# sub. Keycloak 24+ 는 sub를 basic 클라이언트 스코프의 매퍼로 옮겼다. API로 만든 클라이언트는
+# basic 스코프가 안 붙어 access token에 sub가 빠진다. @ax/auth parseClaims는 sub 부재 시
+# INVALID_CLAIMS라 PLM이 모든 요청을 401로 막는다. 사용자 id 속성을 sub로 직접 매핑해 복원한다.
+add_mapper "sub" '{
+  "name":"ax-sub","protocol":"openid-connect",
+  "protocolMapper":"oidc-usermodel-property-mapper",
+  "config":{"user.attribute":"id","claim.name":"sub","jsonType.label":"String",
+            "access.token.claim":"true","id.token.claim":"true","userinfo.token.claim":"true"}}'
 
 add_mapper "roles" '{
   "name":"ax-roles","protocol":"openid-connect",
