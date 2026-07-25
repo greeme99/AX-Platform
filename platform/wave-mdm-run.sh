@@ -36,10 +36,18 @@ else
   echo "  생성 완료"
 fi
 
-step "1. mdm 마이그레이션 적용 (전건 멱등)"
-# 001 스키마·002 outbox·003 위임(source_* 컬럼·ux_items_source·idempotency_record) 순서 적용.
-# ax_psql은 오류를 숨기므로 여기서는 psql -f로 직접 적용해 오류를 노출한다.
-apply_sql() { # $1=파일
+step "1. mdm 마이그레이션 적용 (원장 기반 1회성)"
+# 원시 SQL 마이그레이션(001/002/003)은 IF NOT EXISTS가 아니어서 재적용 시 실패한다.
+# mdm.schema_migrations 원장으로 적용 여부를 추적해 각 파일을 최대 1회만 적용한다(부팅 멱등).
+psql_run() { # stdin=SQL, ON_ERROR_STOP
+  if command -v psql >/dev/null 2>&1; then
+    PGPASSWORD="$AX_PG_PASS" psql -h "$AX_PG_HOST" -p "$AX_PG_PORT" -U "$AX_PG_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -tA
+  else
+    PGPASSWORD="$AX_PG_PASS" docker run --rm -i -e PGPASSWORD="$AX_PG_PASS" postgres:16-alpine \
+      psql -h host.docker.internal -p "$AX_PG_PORT" -U "$AX_PG_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -tA
+  fi
+}
+apply_sql_file() { # $1=파일
   local f="$1"
   [ -f "$f" ] || { echo "  마이그레이션 파일 없음: $f"; exit 1; }
   if command -v psql >/dev/null 2>&1; then
@@ -49,12 +57,19 @@ apply_sql() { # $1=파일
       psql -h host.docker.internal -p "$AX_PG_PORT" -U "$AX_PG_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 < "$f"
   fi
 }
+# 원장 준비(스키마는 001이 만들지만, 원장은 그보다 먼저 존재해야 하므로 public에 둔다).
+echo "create table if not exists public.mdm_schema_migrations (filename text primary key, applied_at timestamptz not null default now());" | psql_run >/dev/null
 for m in 001_mdm_init.sql 002_mdm_outbox.sql 003_mdm_plm_delegation.sql; do
   f="$MDM_APP/db/migrations/$m"
-  if [ -f "$f" ]; then
-    echo "  적용 $m"
-    apply_sql "$f" >/dev/null
+  [ -f "$f" ] || continue
+  done_flag=$(printf "select 1 from public.mdm_schema_migrations where filename='%s';" "$m" | psql_run)
+  if [ "$done_flag" = "1" ]; then
+    echo "  건너뜀 $m (원장 기적용)"
+    continue
   fi
+  echo "  적용 $m"
+  apply_sql_file "$f" >/dev/null
+  printf "insert into public.mdm_schema_migrations(filename) values('%s') on conflict do nothing;" "$m" | psql_run >/dev/null
 done
 # 위임 산출물 확인
 HAS_SRC=$(ax_psql_trim "$DB_NAME" "select count(*) from information_schema.columns where table_schema='mdm' and table_name='items' and column_name='source_ref_id';")
