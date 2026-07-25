@@ -13,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EventPublisher } from '../common/event-publisher';
 import { ProblemException } from '../common/problem';
 import { ItemProjectionDto, type ItemProjectionResult, type ProjectionAction } from './dto/item-projection.dto';
+import { compareRevisionCode } from './revision-order';
 
 const PROBLEM_BASE = 'https://ax.example/problems';
 
@@ -96,7 +97,7 @@ export class ItemProjectionService {
   ): Promise<ItemProjectionResult> {
     // W-3 단조 검사. 이미 더 나중 개정이 반영돼 있으면 재처리를 무시한다.
     const applied = current.sourceRevision ?? current.revision;
-    const order = this.compareRevision(dto.revisionCode, applied);
+    const order = compareRevisionCode(dto.revisionCode, applied);
     if (order < 0) {
       return this.result(current, false, 'NOOP_STALE', null, null);
     }
@@ -142,22 +143,6 @@ export class ItemProjectionService {
   private changed(current: Item, next: Record<string, unknown>): boolean {
     const keys = Object.keys(next) as Array<keyof Item>;
     return keys.some((k) => (current[k] ?? null) !== ((next as Record<string, unknown>)[k as string] ?? null));
-  }
-
-  /**
-   * 개정코드 비교. PLM 개정은 A→B→C 사전순이 관례지만 숫자 개정(1,2,10)도 허용한다.
-   * 숫자면 수치로, 아니면 길이 우선 사전순으로 비교한다. 같으면 0, 요청이 과거면 음수.
-   */
-  private compareRevision(requested: string, applied: string | null): number {
-    if (!applied) return 1;
-    const a = requested.trim().toUpperCase();
-    const b = applied.trim().toUpperCase();
-    if (a === b) return 0;
-    const na = Number(a);
-    const nb = Number(b);
-    if (Number.isFinite(na) && Number.isFinite(nb)) return na === nb ? 0 : na > nb ? 1 : -1;
-    if (a.length !== b.length) return a.length > b.length ? 1 : -1;
-    return a > b ? 1 : -1;
   }
 
   /** W-4. 투영 결과 이벤트는 MDM만 발행한다. */

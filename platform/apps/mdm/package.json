@@ -5,6 +5,7 @@
   "description": "MDM 과도기 SSOT 서비스 (품목·BOM·거래처) — ADR-002/004/005/007",
   "scripts": {
     "build": "nest build",
+    "test": "nest build && node --test tests/*.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prisma:validate": "prisma validate",
     "prisma:generate": "prisma generate",

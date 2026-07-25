@@ -7,11 +7,11 @@ import type { SalesOrder, SalesOrderLine } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodeNumberingService } from '../common/code-numbering.service';
 import { EventPublisher } from '../common/event-publisher';
-import { ProblemException } from '../common/problem';
 import { AVAILABILITY_PORT } from '../order-promise/availability.port';
 import type { AvailabilityPort } from '../order-promise/availability.port';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto';
 import { ConfirmSalesOrderDto } from './dto/confirm-sales-order.dto';
+import { assertConfirmable, assertCancellable } from './sales-order-policy';
 
 type SalesOrderWithLines = SalesOrder & { lines: SalesOrderLine[] };
 
@@ -75,9 +75,7 @@ export class SalesOrdersService {
   // 확정 — DRAFT만 허용. 확정 트랜잭션에서 sales-order.confirmed와 shipment-instruction.issued를 원자 발행(Outbox).
   async confirm(id: string, dto: ConfirmSalesOrderDto): Promise<SalesOrderWithLines> {
     const order = await this.get(id);
-    if (order.status !== 'DRAFT') {
-      throw new ProblemException({ status: 409, title: 'Invalid state', detail: `DRAFT만 확정할 수 있습니다(현재 ${order.status})` });
-    }
+    assertConfirmable(order.status);
     const shipAt = dto.requestedShipAt ?? new Date().toISOString();
     // 납기약속(ATP/CTP) — 확정 전 가용성 조회. 약속 수량만 출하지시하고 부족분은 Back Order로 남긴다(proposal §2.2).
     const promised = await this.availability.check(
@@ -152,9 +150,7 @@ export class SalesOrdersService {
   // 취소 — DRAFT만 직접 취소. 확정 후에는 보상 흐름 필요(V2, proposal §2.3).
   async cancel(id: string): Promise<SalesOrderWithLines> {
     const order = await this.get(id);
-    if (order.status !== 'DRAFT') {
-      throw new ProblemException({ status: 409, title: 'Invalid state', detail: `확정 후 취소는 보상 흐름이 필요합니다(현재 ${order.status})` });
-    }
+    assertCancellable(order.status);
     return this.prisma.$transaction(async (tx) => {
       const cancelled = await tx.salesOrder.update({
         where: { id },
