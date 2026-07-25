@@ -158,3 +158,26 @@ test("R-2 records MDM 4xx as a terminal failure without incrementing attempts", 
     globalThis.fetch = previousFetch;
   }
 });
+
+test("R-2 retries an MDM 5xx without recording a terminal failure", async () => {
+  const restore = setEnvironment(relayEnvironment());
+  const previousFetch = globalThis.fetch;
+  const current = freshEvent();
+  const prisma = prismaFor(current);
+  try {
+    const { OutboxRelay } = await import("../dist/common/outbox-relay.service.js");
+    const relay = new OutboxRelay(prisma);
+    globalThis.fetch = async (url) => {
+      if (url === "http://keycloak.test/token") return { ok: true, json: async () => ({ access_token: token() }) };
+      if (url === "http://mes.test/revision-released") return { ok: true, status: 200 };
+      return { ok: false, status: 503 };
+    };
+
+    assert.equal(await relay.flushBatch(), 0);
+    assert.equal(current.failedAt, null);
+    assert.equal(current.attempts, 1);
+  } finally {
+    restore();
+    globalThis.fetch = previousFetch;
+  }
+});
