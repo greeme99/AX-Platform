@@ -116,7 +116,7 @@ test("ERP shipment goods issue always returns the source line correlation", asyn
 });
 
 test("stock allocation never exceeds remaining or available quantity", async () => {
-  const { Prisma } = await import("../node_modules/.prisma-wms/client");
+  const { Prisma } = await import("../node_modules/.prisma-wms/client/index.js");
   const { availableQuantity, allocationQuantity } = await import("../dist/outbound/allocation-policy.js");
   const d = (value) => new Prisma.Decimal(value);
   assert.equal(availableQuantity(d("10"), d("3"), d("2")).toString(), "5");
@@ -186,6 +186,31 @@ test("dev HTTP Outbox Relay marks only successful delivery and is forbidden in p
   const { loadAppConfig } = await import("../dist/config/app-config.js");
   assert.throws(() => loadAppConfig({ NODE_ENV: "production", AUTH_MODE: "oidc", OUTBOX_TRANSPORT: "http", OUTBOX_HTTP_GOODS_ISSUE_URL: "http://erp/internal" }), /forbidden in production/);
   assert.throws(() => loadAppConfig({ AUTH_MODE: "dual", OUTBOX_TRANSPORT: "http" }), /OUTBOX_HTTP_GOODS_ISSUE_URL/);
+  assert.throws(() => loadAppConfig({ NODE_ENV: "production", AUTH_MODE: "oidc", OUTBOX_TRANSPORT: "log" }), /ARCHIVE_URL/);
+});
+
+test("Event Archive retry never changes WMS business delivery state", async () => {
+  const previousUrl = process.env.ARCHIVE_URL;
+  const previousFetch = globalThis.fetch;
+  process.env.ARCHIVE_URL = "http://127.0.0.1:4050/api/v1/internal/events/archive";
+  const event = { id: "0190f5f8-7c20-7000-8000-000000000102", payload: { id: "0190f5f8-7c20-7000-8000-000000000102" }, archivedAt: null, createdAt: new Date() };
+  const updates = [];
+  const prisma = { outbox: { findMany: async () => [event], updateMany: async (input) => { updates.push(input); return { count: 1 }; } } };
+  try {
+    const { OutboxRelay } = await import("../dist/common/outbox-relay.service.js");
+    const relay = new OutboxRelay(prisma);
+    globalThis.fetch = async () => ({ ok: false, status: 503 });
+    assert.equal(await relay.flushArchiveBatch(), 0);
+    assert.equal(updates.length, 0);
+    globalThis.fetch = async () => ({ ok: true, status: 200 });
+    assert.equal(await relay.flushArchiveBatch(), 1);
+    assert.deepEqual(Object.keys(updates[0].data), ["archivedAt"]);
+    assert.deepEqual(updates[0].where, { id: event.id, archivedAt: null });
+  } finally {
+    if (previousUrl === undefined) delete process.env.ARCHIVE_URL;
+    else process.env.ARCHIVE_URL = previousUrl;
+    globalThis.fetch = previousFetch;
+  }
 });
 
 test("dev HTTP Outbox Relay retries failures and publishes only a successful retry", async () => {

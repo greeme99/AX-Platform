@@ -2,6 +2,7 @@
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { CrmAuthGuard } from "./auth/crm-auth";
+import { ArchiveRelay } from "./common/archive-relay.service";
 import { IdempotencyInterceptor, PlatformService, ProblemDetailsFilter } from "./common/platform";
 import { CrmController } from "./crm/crm.controller";
 import { CrmService } from "./crm/crm.service";
@@ -13,6 +14,6 @@ import { PrismaModule } from "./prisma/prisma";
 @Module({
   imports: [PrismaModule],
   controllers: [HealthController, CrmController, IntegrationController],
-  providers: [PlatformService, CrmService, IntegrationService, { provide: APP_GUARD, useClass: CrmAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
+  providers: [ArchiveRelay, PlatformService, CrmService, IntegrationService, { provide: APP_GUARD, useClass: CrmAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
 })
 export class AppModule {}

@@ -11,6 +11,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env) {
   if (!("log shadow".split(" ") as string[]).includes(outboxTransport)) throw new Error("OUTBOX_TRANSPORT must be log or shadow before broker approval");
   if (!("disabled mock".split(" ") as string[]).includes(aiMode)) throw new Error("AI_MODE must be disabled or mock before AI Platform approval");
   if (env.NODE_ENV === "production" && authMode === "dual") throw new Error("AUTH_MODE=dual is forbidden in production");
+  if (env.NODE_ENV === "production" && !env.ARCHIVE_URL) throw new Error("ARCHIVE_URL is required in production");
   const positive = (raw: string | undefined, fallback: number, name: string) => {
     const value = raw === undefined ? fallback : Number(raw);
     if (!Number.isInteger(value) || value <= 0) throw new Error(`${name} must be a positive integer`);
@@ -23,6 +24,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env) {
     oidcAudience: env.OIDC_AUDIENCE,
     outboxTransport,
     aiMode,
+    archiveUrl: env.ARCHIVE_URL,
     outboxRelayIntervalMs: positive(env.OUTBOX_RELAY_INTERVAL_MS, 2000, "OUTBOX_RELAY_INTERVAL_MS"),
   };
 }

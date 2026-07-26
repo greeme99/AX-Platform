@@ -9,6 +9,7 @@ export interface AppConfig {
   outboxRelayIntervalMs: number;
   outboxTransport: "log" | "http";
   outboxHttpGoodsIssueUrl?: string;
+  archiveUrl?: string;
 }
 
 function positiveInteger(raw: string | undefined, fallback: number, name: string): number {
@@ -27,6 +28,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (outboxTransport !== "log" && outboxTransport !== "http") throw new Error("OUTBOX_TRANSPORT must be log or http");
   if (outboxTransport === "http" && !env.OUTBOX_HTTP_GOODS_ISSUE_URL) throw new Error("OUTBOX_HTTP_GOODS_ISSUE_URL is required for HTTP transport");
   if (env.NODE_ENV === "production" && outboxTransport === "http") throw new Error("Dev HTTP Outbox transport is forbidden in production");
+  if (env.NODE_ENV === "production" && !env.ARCHIVE_URL) throw new Error("ARCHIVE_URL is required in production");
 
   const oidcIssuer = env.OIDC_ISSUER ?? "http://localhost:8081/realms/ax-enterprise";
   if (authMode === "oidc" && !oidcIssuer) throw new Error("OIDC_ISSUER is required in oidc mode");
@@ -39,5 +41,6 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     outboxRelayIntervalMs: positiveInteger(env.OUTBOX_RELAY_INTERVAL_MS, 2000, "OUTBOX_RELAY_INTERVAL_MS"),
     outboxTransport,
     outboxHttpGoodsIssueUrl: env.OUTBOX_HTTP_GOODS_ISSUE_URL,
+    archiveUrl: env.ARCHIVE_URL,
   };
 }

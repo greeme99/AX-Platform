@@ -19,7 +19,9 @@ model Outbox {
   attempts Int @default(0)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
   @@index([publishedAt, createdAt])
+  @@index([archivedAt, createdAt])
   @@map("outbox")
   @@schema("qms")
 }

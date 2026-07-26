@@ -2,6 +2,7 @@
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { QmsAuthGuard } from "./auth/qms-auth";
+import { ArchiveRelay } from "./common/archive-relay.service";
 import { IdempotencyInterceptor, PlatformService, ProblemDetailsFilter } from "./common/platform";
 import { HealthController } from "./health.controller";
 import { PrismaModule } from "./prisma/prisma";
@@ -10,6 +11,6 @@ import { QualityService } from "./quality/quality.service";
 
 @Module({
   imports: [PrismaModule], controllers: [HealthController, QualityController],
-  providers: [PlatformService, QualityService, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
+  providers: [ArchiveRelay, PlatformService, QualityService, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
 })
 export class AppModule {}

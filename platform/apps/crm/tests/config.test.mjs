@@ -4,6 +4,7 @@ import test from "node:test";
 import { loadAppConfig } from "../dist/config/app-config.js";
 
 test("production forbids dual authentication", () => assert.throws(() => loadAppConfig({ NODE_ENV: "production", AUTH_MODE: "dual" }), /forbidden/));
+test("production requires an Event Archive URL", () => assert.throws(() => loadAppConfig({ NODE_ENV: "production", AUTH_MODE: "oidc" }), /ARCHIVE_URL/));
 test("unapproved live broker and AI modes are rejected", () => {
   assert.throws(() => loadAppConfig({ OUTBOX_TRANSPORT: "kafka" }), /log or shadow/);
   assert.throws(() => loadAppConfig({ AI_MODE: "live" }), /disabled or mock/);

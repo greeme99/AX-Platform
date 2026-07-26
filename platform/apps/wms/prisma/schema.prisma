@@ -21,8 +21,10 @@ model Outbox {
   attempts    Int       @default(0)
   createdAt   DateTime  @default(now()) @map("created_at")
   publishedAt DateTime? @map("published_at")
+  archivedAt  DateTime? @map("archived_at")
 
   @@index([publishedAt, createdAt])
+  @@index([archivedAt, createdAt])
   @@map("outbox")
   @@schema("wms")
 }
