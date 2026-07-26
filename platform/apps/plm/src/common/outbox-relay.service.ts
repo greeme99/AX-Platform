@@ -1,4 +1,4 @@
-// PLM Revision Released Outbox를 MES와 MDM 위임 대상으로 분리 전달한다.
+// PLM Outbox를 업무 대상과 비소비 Event Archive로 독립 전달한다.
 import { PLM_EVENT_TYPES, type PlmRevisionReleasedPayload } from "@ax/event-schema";
 import { Injectable, Logger } from "@nestjs/common";
 import type { Outbox } from "../../node_modules/.prisma-plm/client";
@@ -16,9 +16,18 @@ interface MdmItemProjectionResult {
 
 interface MdmRelayConfig {
   url: string;
+  credentials: ServiceTokenConfig;
+}
+
+interface ServiceTokenConfig {
   tokenUrl: string;
   clientId: string;
   clientSecret: string;
+}
+
+interface ArchiveRelayConfig {
+  url: string;
+  credentials: ServiceTokenConfig;
 }
 
 class RelayHttpError extends Error {
@@ -31,11 +40,14 @@ class RelayHttpError extends Error {
 export class OutboxRelay {
   private readonly logger = new Logger(OutboxRelay.name);
   private readonly config = loadAppConfig();
-  private readonly mdmRelay = this.mdmRelayConfig(this.config);
+  private readonly serviceToken = this.serviceTokenConfig(this.config);
+  private readonly mdmRelay = this.mdmRelayConfig(this.config, this.serviceToken);
+  private readonly archiveRelay = this.archiveRelayConfig(this.config, this.serviceToken);
   private running = false;
   private lastPendingCount = -1;
   private lastWarningAt = 0;
   private warnedMdmRelayDisabled = false;
+  private warnedArchiveRelayDisabled = false;
   private accessToken?: { value: string; expiresAt: number };
 
   constructor(private readonly prisma: PrismaService) {}
@@ -44,6 +56,7 @@ export class OutboxRelay {
     if (this.running) return 0;
     this.running = true;
     try {
+      let delivered = 0;
       if (this.config.outboxTransport === "log") {
         const pending = await this.prisma.outbox.count({ where: { publishedAt: null, failedAt: null } });
         if (pending > 0 && (pending !== this.lastPendingCount || Date.now() - this.lastWarningAt >= 60_000)) {
@@ -51,22 +64,21 @@ export class OutboxRelay {
           this.lastWarningAt = Date.now();
         }
         this.lastPendingCount = pending;
-        return 0;
+      } else {
+        if (!this.mdmRelay && !this.warnedMdmRelayDisabled) {
+          this.logger.warn("MDM item projection relay is disabled because its URL or service-account configuration is missing");
+          this.warnedMdmRelayDisabled = true;
+        }
+        const pending = await this.prisma.outbox.findMany({
+          where: { publishedAt: null, failedAt: null, type: PLM_EVENT_TYPES.REVISION_RELEASED },
+          orderBy: { createdAt: "asc" },
+          take: 100,
+        });
+        for (const event of pending) {
+          if (await this.deliverRevisionReleased(event)) delivered += 1;
+        }
       }
-
-      if (!this.mdmRelay && !this.warnedMdmRelayDisabled) {
-        this.logger.warn("MDM item projection relay is disabled because its URL or service-account configuration is missing");
-        this.warnedMdmRelayDisabled = true;
-      }
-      const pending = await this.prisma.outbox.findMany({
-        where: { publishedAt: null, failedAt: null, type: PLM_EVENT_TYPES.REVISION_RELEASED },
-        orderBy: { createdAt: "asc" },
-        take: 100,
-      });
-      let delivered = 0;
-      for (const event of pending) {
-        if (await this.deliverRevisionReleased(event)) delivered += 1;
-      }
+      await this.archiveBatch();
       return delivered;
     } finally {
       this.running = false;
@@ -138,7 +150,7 @@ export class OutboxRelay {
       throw new RelayHttpError("MDM projection source Product or Revision is unavailable", true);
     }
 
-    const token = await this.getAccessToken();
+    const token = await this.getAccessToken(this.mdmRelay!.credentials);
     const response = await fetch(this.mdmRelay!.url, {
       method: "POST",
       headers: {
@@ -178,16 +190,60 @@ export class OutboxRelay {
     });
   }
 
-  private async getAccessToken(): Promise<string> {
+  private async archiveBatch(): Promise<void> {
+    if (!this.archiveRelay) {
+      if (!this.warnedArchiveRelayDisabled) {
+        this.logger.warn("Event Archive relay is disabled because ARCHIVE_URL or service-account configuration is missing");
+        this.warnedArchiveRelayDisabled = true;
+      }
+      return;
+    }
+    const pending = await this.prisma.outbox.findMany({
+      where: { archivedAt: null },
+      orderBy: { createdAt: "asc" },
+      take: 100,
+    });
+    for (const event of pending) {
+      await this.archiveEvent(event);
+    }
+  }
+
+  private async archiveEvent(event: Outbox): Promise<void> {
+    try {
+      const archive = this.archiveRelay!;
+      const token = await this.getAccessToken(archive.credentials);
+      const response = await fetch(archive.url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          "X-Trace-Id": event.id,
+          "X-AX-Relay": "plm-event-archive",
+        },
+        body: JSON.stringify(event.payload),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) throw new Error(`Event Archive returned HTTP ${response.status}`);
+      await this.prisma.outbox.updateMany({
+        where: { id: event.id, archivedAt: null },
+        data: { archivedAt: new Date() },
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      // P-B9. Archive는 업무 소비자가 아니므로 실패를 attempts·publishedAt에 기록하지 않는다.
+      this.logger.error(`Archive delivery failed id=${event.id}: ${detail}`);
+    }
+  }
+
+  private async getAccessToken(credentials: ServiceTokenConfig): Promise<string> {
     if (this.accessToken && this.accessToken.expiresAt > Date.now()) return this.accessToken.value;
-    const relay = this.mdmRelay!;
-    const response = await fetch(relay.tokenUrl, {
+    const response = await fetch(credentials.tokenUrl, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "client_credentials",
-        client_id: relay.clientId,
-        client_secret: relay.clientSecret,
+        client_id: credentials.clientId,
+        client_secret: credentials.clientSecret,
       }),
       signal: AbortSignal.timeout(5000),
     });
@@ -216,16 +272,25 @@ export class OutboxRelay {
     });
   }
 
-  private mdmRelayConfig(config: AppConfig): MdmRelayConfig | undefined {
-    if (!config.outboxHttpMdmItemProjectionUrl || !config.mdmRelayTokenUrl || !config.mdmRelayClientId || !config.mdmRelayClientSecret) {
+  private serviceTokenConfig(config: AppConfig): ServiceTokenConfig | undefined {
+    if (!config.mdmRelayTokenUrl || !config.mdmRelayClientId || !config.mdmRelayClientSecret) {
       return undefined;
     }
     return {
-      url: config.outboxHttpMdmItemProjectionUrl,
       tokenUrl: config.mdmRelayTokenUrl,
       clientId: config.mdmRelayClientId,
       clientSecret: config.mdmRelayClientSecret,
     };
+  }
+
+  private mdmRelayConfig(config: AppConfig, credentials: ServiceTokenConfig | undefined): MdmRelayConfig | undefined {
+    if (!config.outboxHttpMdmItemProjectionUrl || !credentials) return undefined;
+    return { url: config.outboxHttpMdmItemProjectionUrl, credentials };
+  }
+
+  private archiveRelayConfig(config: AppConfig, credentials: ServiceTokenConfig | undefined): ArchiveRelayConfig | undefined {
+    if (!config.archiveUrl || !credentials) return undefined;
+    return { url: config.archiveUrl, credentials };
   }
 
   private tokenCacheExpiry(token: string): number {
@@ -260,16 +325,18 @@ export class OutboxRelay {
 
   async getStatus() {
     const pendingWhere = { publishedAt: null, failedAt: null };
-    const [pending, oldest, attempts, terminalFailures] = await Promise.all([
+    const [pending, oldest, attempts, terminalFailures, archivePending] = await Promise.all([
       this.prisma.outbox.count({ where: pendingWhere }),
       this.prisma.outbox.findFirst({ where: pendingWhere, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
       this.prisma.outbox.aggregate({ where: pendingWhere, _max: { attempts: true } }),
       this.prisma.outbox.count({ where: { failedAt: { not: null } } }),
+      this.prisma.outbox.count({ where: { archivedAt: null } }),
     ]);
     return {
       transport: this.config.outboxTransport,
       pending,
       terminalFailures,
+      archivePending,
       oldestCreatedAt: oldest?.createdAt.toISOString(),
       maxAttempts: attempts._max.attempts ?? 0,
     };

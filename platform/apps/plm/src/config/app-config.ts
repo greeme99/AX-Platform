@@ -13,6 +13,7 @@ export interface AppConfig {
   mdmRelayTokenUrl?: string;
   mdmRelayClientId?: string;
   mdmRelayClientSecret?: string;
+  archiveUrl?: string;
 }
 
 function positiveInteger(raw: string | undefined, fallback: number, name: string): number {
@@ -41,6 +42,9 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (env.NODE_ENV === "production" && Object.values(mdmRelay).some((value) => !value)) {
     throw new Error("MDM relay configuration is required in production");
   }
+  if (env.NODE_ENV === "production" && !env.ARCHIVE_URL) {
+    throw new Error("ARCHIVE_URL is required in production");
+  }
 
   const oidcIssuer = env.OIDC_ISSUER ?? "http://localhost:8081/realms/ax-enterprise";
   if (authMode === "oidc" && !oidcIssuer) throw new Error("OIDC_ISSUER is required in oidc mode");
@@ -57,5 +61,6 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mdmRelayTokenUrl: mdmRelay.tokenUrl,
     mdmRelayClientId: mdmRelay.clientId,
     mdmRelayClientSecret: mdmRelay.clientSecret,
+    archiveUrl: env.ARCHIVE_URL,
   };
 }

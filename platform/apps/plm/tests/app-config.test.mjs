@@ -38,6 +38,8 @@ test("requires a MES target URL and production MDM relay service-account configu
     MDM_RELAY_TOKEN_URL: "http://localhost:8081/realms/ax-enterprise/protocol/openid-connect/token",
     MDM_RELAY_CLIENT_ID: "svc-plm-relay",
     MDM_RELAY_CLIENT_SECRET: "test-secret",
+    ARCHIVE_URL: "http://localhost:4050/api/v1/internal/events/archive",
   });
   assert.equal(config.mdmRelayClientId, "svc-plm-relay");
+  assert.equal(config.archiveUrl, "http://localhost:4050/api/v1/internal/events/archive");
 });

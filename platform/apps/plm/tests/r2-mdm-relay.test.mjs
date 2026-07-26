@@ -17,6 +17,7 @@ const event = {
   mesDeliveredAt: null,
   mdmProjectionDeliveredAt: null,
   failedAt: null,
+  archivedAt: null,
   createdAt: new Date("2026-07-26T00:00:00.000Z"),
 };
 
@@ -35,7 +36,8 @@ function setEnvironment(values) {
   const previous = {};
   for (const [key, value] of Object.entries(values)) {
     previous[key] = process.env[key];
-    process.env[key] = value;
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
   }
   return () => {
     for (const [key, value] of Object.entries(previous)) {
@@ -176,6 +178,87 @@ test("R-2 retries an MDM 5xx without recording a terminal failure", async () => 
     assert.equal(await relay.flushBatch(), 0);
     assert.equal(current.failedAt, null);
     assert.equal(current.attempts, 1);
+  } finally {
+    restore();
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test("R-6 archives an event without treating the Archive as a business consumer", async () => {
+  const restore = setEnvironment({ ...relayEnvironment(), OUTBOX_TRANSPORT: "log", ARCHIVE_URL: "http://archive.test/api/v1/internal/events/archive" });
+  const previousFetch = globalThis.fetch;
+  const current = { ...freshEvent(), type: "com.ax.plm.engineering-change.approved.v1", attempts: 3 };
+  const updates = [];
+  const prisma = {
+    outbox: {
+      count: async () => 0,
+      findMany: async () => [current],
+      updateMany: async (args) => {
+        updates.push(args);
+        Object.assign(current, args.data);
+        return { count: 1 };
+      },
+    },
+  };
+  const calls = [];
+  try {
+    const { OutboxRelay } = await import("../dist/common/outbox-relay.service.js");
+    const relay = new OutboxRelay(prisma);
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url, init });
+      if (url === "http://keycloak.test/token") return { ok: true, json: async () => ({ access_token: token() }) };
+      return { ok: true, status: 200 };
+    };
+
+    assert.equal(await relay.flushBatch(), 0);
+    assert.equal(current.archivedAt instanceof Date, true);
+    assert.equal(current.publishedAt, null);
+    assert.equal(current.attempts, 3);
+    const archiveCall = calls.find((call) => call.url === "http://archive.test/api/v1/internal/events/archive");
+    assert.deepEqual(JSON.parse(archiveCall.init.body), current.payload);
+    assert.equal(archiveCall.init.headers["Idempotency-Key"], undefined);
+    assert.equal(updates.length, 1);
+  } finally {
+    restore();
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test("R-6 leaves archivedAt pending when Archive fails without changing business delivery", async () => {
+  const restore = setEnvironment({
+    ...relayEnvironment(),
+    OUTBOX_HTTP_MDM_ITEM_PROJECTION_URL: undefined,
+    ARCHIVE_URL: "http://archive.test/api/v1/internal/events/archive",
+  });
+  const previousFetch = globalThis.fetch;
+  const current = freshEvent();
+  let attempts = 0;
+  const prisma = {
+    outbox: {
+      findMany: async (args) => args.where.archivedAt === null ? [current] : [current],
+      updateMany: async (args) => {
+        Object.assign(current, args.data);
+        return { count: 1 };
+      },
+      update: async () => {
+        attempts += 1;
+        return current;
+      },
+    },
+  };
+  try {
+    const { OutboxRelay } = await import("../dist/common/outbox-relay.service.js");
+    const relay = new OutboxRelay(prisma);
+    globalThis.fetch = async (url) => {
+      if (url === "http://mes.test/revision-released") return { ok: true, status: 200 };
+      if (url === "http://keycloak.test/token") return { ok: true, json: async () => ({ access_token: token() }) };
+      return { ok: false, status: 503 };
+    };
+
+    assert.equal(await relay.flushBatch(), 1);
+    assert.equal(current.publishedAt instanceof Date, true);
+    assert.equal(current.archivedAt, null);
+    assert.equal(attempts, 0);
   } finally {
     restore();
     globalThis.fetch = previousFetch;

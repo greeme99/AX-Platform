@@ -23,8 +23,10 @@ model Outbox {
   mdmProjectionDeliveredAt DateTime? @map("mdm_projection_delivered_at") @db.Timestamptz(3)
   failedAt                 DateTime? @map("failed_at") @db.Timestamptz(3)
   failureReason            String?   @map("failure_reason") @db.VarChar(500)
+  archivedAt               DateTime? @map("archived_at") @db.Timestamptz(3)
 
   @@index([publishedAt, createdAt])
+  @@index([archivedAt, createdAt])
   @@map("outbox")
   @@schema("plm")
 }
