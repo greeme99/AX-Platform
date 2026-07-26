@@ -172,9 +172,11 @@ model Outbox {
   payload     Json
   createdAt   DateTime  @default(now()) @map("created_at")
   publishedAt DateTime? @map("published_at")
+  archivedAt  DateTime? @map("archived_at")
   attempts    Int       @default(0)
 
   @@index([publishedAt])
+  @@index([archivedAt, createdAt])
   @@map("outbox")
   @@schema("mdm")
 }

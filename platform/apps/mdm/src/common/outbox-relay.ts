@@ -2,14 +2,24 @@
 // 과도기 브로커는 로그 스텁 — P1에 Redis Streams/NATS 발행으로 교체(소비자는 Idempotent Consumer).
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { ArchiveRelay } from './archive-relay';
 
 @Injectable()
 export class OutboxRelay {
   private readonly logger = new Logger(OutboxRelay.name);
+  private readonly archiveRelay = new ArchiveRelay('mdm');
 
   constructor(private readonly prisma: PrismaService) {}
 
   async drain(batchSize = 100): Promise<number> {
+    const published = await this.publishBatch(batchSize);
+    // 아카이브는 업무 전달과 독립이다(P-B9). 전달 결과와 무관하게 항상 수행하고,
+    // 실패해도 published 집계나 업무 상태에 영향을 주지 않는다.
+    await this.archiveBatch(batchSize);
+    return published;
+  }
+
+  private async publishBatch(batchSize: number): Promise<number> {
     const rows = await this.prisma.outbox.findMany({
       where: { publishedAt: null },
       orderBy: { createdAt: 'asc' },
@@ -30,5 +40,24 @@ export class OutboxRelay {
       }
     }
     return published;
+  }
+
+  /** 미보관 이벤트를 Event Archive로 보낸다. publishedAt 조건이 없다 — 전달 여부와 무관하게 원문을 남긴다. */
+  private async archiveBatch(batchSize: number): Promise<void> {
+    if (!this.archiveRelay.enabled) return;
+    const rows = await this.prisma.outbox.findMany({
+      where: { archivedAt: null },
+      orderBy: { createdAt: 'asc' },
+      take: batchSize,
+    });
+    for (const row of rows) {
+      const ok = await this.archiveRelay.archive({ id: row.id, payload: row.payload });
+      if (ok) {
+        await this.prisma.outbox.updateMany({
+          where: { id: row.id, archivedAt: null },
+          data: { archivedAt: new Date() },
+        });
+      }
+    }
   }
 }
