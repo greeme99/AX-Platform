@@ -2,6 +2,7 @@
 import { WMS_EVENT_TYPES } from "@ax/event-schema";
 import { Injectable, Logger } from "@nestjs/common";
 import type { Outbox } from "../../node_modules/.prisma-wms/client";
+import { ArchiveRelay } from "./archive-relay.service";
 import { loadAppConfig } from "../config/app-config";
 import { PrismaService } from "../prisma/prisma.service";
 
@@ -14,6 +15,7 @@ export class OutboxRelay {
   private lastPendingCount = -1;
   private lastWarningAt = 0;
   private lastArchiveWarningAt = 0;
+  private readonly archiveRelay = new ArchiveRelay("wms");
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -66,7 +68,7 @@ export class OutboxRelay {
 
   async flushArchiveBatch(): Promise<number> {
     if (this.archiveRunning) return 0;
-    if (!this.config.archiveUrl) {
+    if (!this.archiveRelay.enabled) {
       if (Date.now() - this.lastArchiveWarningAt >= 60_000) {
         this.logger.warn("ARCHIVE_URL is not set. Event Archive delivery is disabled.");
         this.lastArchiveWarningAt = Date.now();
@@ -81,13 +83,7 @@ export class OutboxRelay {
       let archived = 0;
       for (const event of pending) {
         try {
-          const response = await fetch(this.config.archiveUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-AX-Relay": "wms-event-archive" },
-            body: JSON.stringify(event.payload),
-            signal: AbortSignal.timeout(5000),
-          });
-          if (!response.ok) throw new Error(`Archive returned HTTP ${response.status}`);
+          if (!await this.archiveRelay.archive(event)) continue;
           await this.prisma.outbox.updateMany({ where: { id: event.id, archivedAt: null }, data: { archivedAt: new Date() } });
           archived += 1;
         } catch (error) {
