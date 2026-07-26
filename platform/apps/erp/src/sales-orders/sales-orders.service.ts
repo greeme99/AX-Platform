@@ -3,7 +3,7 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
 import { ERP_EVENT_TYPES } from '@ax/event-schema';
 import type { SalesOrderPayload, ShipmentInstructionPayload } from '@ax/event-schema';
-import type { SalesOrder, SalesOrderLine } from '@prisma/client';
+import type { SalesOrder, SalesOrderLine } from '../../node_modules/.prisma-erp/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodeNumberingService } from '../common/code-numbering.service';
 import { EventPublisher } from '../common/event-publisher';

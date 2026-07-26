@@ -1,6 +1,9 @@
 // AX-WMS G1 인프라 스키마. 도메인 Aggregate는 승인된 G2 수직기능에서 추가한다.
 generator client {
   provider = "prisma-client-js"
+  // 앱 전용 출력(D-BUILD-01). 기본 경로는 pnpm 스토어의 @prisma/client 한 곳을 전 앱이 공유해
+  // 마지막 generate 앱의 모델만 남는다 → 다중 앱 동시 기동 시 런타임 붕괴.
+  output   = "../node_modules/.prisma-wms/client"
 }
 
 datasource db {

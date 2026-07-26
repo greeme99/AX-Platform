@@ -1,6 +1,9 @@
 // MDM Prisma 스키마. DB는 db/migrations/001_mdm_init.sql로 생성되므로 컬럼을 그대로 매핑한다(varchar+check는 String, 값 검증은 DTO).
 generator client {
   provider = "prisma-client-js"
+  // 앱 전용 출력(D-BUILD-01). 기본 경로는 pnpm 스토어의 @prisma/client 한 곳을 전 앱이 공유해
+  // 마지막 generate 앱의 모델만 남는다 → 다중 앱 동시 기동 시 런타임 붕괴.
+  output   = "../node_modules/.prisma-mdm/client"
 }
 
 datasource db {

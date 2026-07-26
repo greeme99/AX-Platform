@@ -8,7 +8,7 @@ import { Injectable } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
 import { MDM_EVENT_TYPES } from '@ax/event-schema';
 import type { ItemPayload, ItemType, MasterStatus } from '@ax/event-schema';
-import type { Item, Prisma } from '@prisma/client';
+import type { Item, Prisma } from '../../node_modules/.prisma-mdm/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventPublisher } from '../common/event-publisher';
 import { ProblemException } from '../common/problem';

@@ -1,7 +1,7 @@
 // 승인 브로커 전 dev HTTP 전달과 at-least-once 재시도를 제공하는 WMS Outbox Relay다.
 import { WMS_EVENT_TYPES } from "@ax/event-schema";
 import { Injectable, Logger } from "@nestjs/common";
-import type { Outbox } from "@prisma/client";
+import type { Outbox } from "../../node_modules/.prisma-wms/client";
 import { loadAppConfig } from "../config/app-config";
 import { PrismaService } from "../prisma/prisma.service";
 

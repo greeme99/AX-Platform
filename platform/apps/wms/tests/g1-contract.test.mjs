@@ -116,7 +116,7 @@ test("ERP shipment goods issue always returns the source line correlation", asyn
 });
 
 test("stock allocation never exceeds remaining or available quantity", async () => {
-  const { Prisma } = await import("@prisma/client");
+  const { Prisma } = await import("../node_modules/.prisma-wms/client");
   const { availableQuantity, allocationQuantity } = await import("../dist/outbound/allocation-policy.js");
   const d = (value) => new Prisma.Decimal(value);
   assert.equal(availableQuantity(d("10"), d("3"), d("2")).toString(), "5");

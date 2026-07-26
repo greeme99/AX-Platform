@@ -3,7 +3,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
 import { MDM_EVENT_TYPES } from '@ax/event-schema';
 import type { BomReleasedPayload } from '@ax/event-schema';
-import type { Bom, BomLine } from '@prisma/client';
+import type { Bom, BomLine } from '../../node_modules/.prisma-mdm/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventPublisher } from '../common/event-publisher';
 import { CreateBomDto } from './dto/create-bom.dto';

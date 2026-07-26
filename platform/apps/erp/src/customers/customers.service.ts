@@ -1,7 +1,7 @@
 // 고객 도메인 서비스 — ERP 소유 고객 마스터(신용·등급). 기본 식별은 MDM 거래처 참조(ADR-007).
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
-import type { Customer } from '@prisma/client';
+import type { Customer } from '../../node_modules/.prisma-erp/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodeNumberingService } from '../common/code-numbering.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';

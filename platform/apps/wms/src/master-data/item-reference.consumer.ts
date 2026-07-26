@@ -6,7 +6,7 @@ import {
   type ItemUpdatedEvent,
 } from "@ax/event-schema";
 import { Injectable } from "@nestjs/common";
-import type { ProcessedEvent } from "@prisma/client";
+import type { ProcessedEvent } from "../../node_modules/.prisma-wms/client";
 import { createHash } from "node:crypto";
 import { validate as isUuid, v7 as uuidv7 } from "uuid";
 import { ProblemException } from "../common/problem-details";

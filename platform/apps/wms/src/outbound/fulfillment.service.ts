@@ -1,7 +1,7 @@
 // Picking과 Goods Issue를 Allocation·Balance·Ledger·Outbox에 원자 반영한다.
 import { WMS_EVENT_TYPES } from "@ax/event-schema";
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../node_modules/.prisma-wms/client";
 import { v7 as uuidv7 } from "uuid";
 import { EventPublisher } from "../common/event-publisher.service";
 import { ProblemException } from "../common/problem-details";

@@ -1,10 +1,10 @@
 // 청구(FI) 서비스 — PENDING Billing Due를 수주 라인별로 집계해 Invoice를 발행한다(proposal §2.5). AR·매출인식은 후속.
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../../node_modules/.prisma-erp/client';
 import { ERP_EVENT_TYPES } from '@ax/event-schema';
 import type { InvoicePayload } from '@ax/event-schema';
-import type { Invoice, InvoiceLine } from '@prisma/client';
+import type { Invoice, InvoiceLine } from '../../node_modules/.prisma-erp/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodeNumberingService } from '../common/code-numbering.service';
 import { EventPublisher } from '../common/event-publisher';

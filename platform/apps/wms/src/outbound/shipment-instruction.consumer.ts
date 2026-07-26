@@ -4,7 +4,7 @@ import {
   type ShipmentInstructionIssuedEvent,
 } from "@ax/event-schema";
 import { Injectable } from "@nestjs/common";
-import { Prisma, type ProcessedEvent } from "@prisma/client";
+import { Prisma, type ProcessedEvent } from "../../node_modules/.prisma-wms/client";
 import { createHash } from "node:crypto";
 import { v7 as uuidv7 } from "uuid";
 import { ProblemException } from "../common/problem-details";

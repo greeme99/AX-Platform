@@ -1,6 +1,6 @@
 // 권한·상태변경 감사기록을 WMS 스키마에 append-only로 저장한다.
 import { Injectable } from "@nestjs/common";
-import { Prisma, type AuditLog } from "@prisma/client";
+import { Prisma, type AuditLog } from "../../node_modules/.prisma-wms/client";
 import { v7 as uuidv7 } from "uuid";
 import { PrismaService } from "../prisma/prisma.service";
 

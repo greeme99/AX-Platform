@@ -1,6 +1,6 @@
 // Warehouse·Location SSOT와 재고 Balance 조회를 회사 경계 안에서 관리한다.
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../node_modules/.prisma-wms/client";
 import { v7 as uuidv7 } from "uuid";
 import { ProblemException } from "../common/problem-details";
 import { PrismaService } from "../prisma/prisma.service";

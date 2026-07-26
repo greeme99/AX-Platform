@@ -1,6 +1,6 @@
 // 가용재고를 Location 순서로 예약하고 Balance·Line·Allocation을 원자 갱신한다.
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../node_modules/.prisma-wms/client";
 import { v7 as uuidv7 } from "uuid";
 import { ProblemException } from "../common/problem-details";
 import { PrismaService } from "../prisma/prisma.service";

@@ -3,7 +3,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
 import { MDM_EVENT_TYPES } from '@ax/event-schema';
 import type { PartnerPayload, PartnerRole as PayloadRole, MasterStatus } from '@ax/event-schema';
-import type { Partner, PartnerRole } from '@prisma/client';
+import type { Partner, PartnerRole } from '../../node_modules/.prisma-mdm/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodeNumberingService } from '../common/code-numbering.service';
 import { EventPublisher } from '../common/event-publisher';

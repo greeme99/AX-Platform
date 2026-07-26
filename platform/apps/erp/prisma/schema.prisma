@@ -1,6 +1,9 @@
 // ERP Core Prisma 스키마 — 거래처·수주 + Outbox. ERP가 거래처·원장·주문관리 Owner(ADR-007·015).
 generator client {
   provider = "prisma-client-js"
+  // 앱 전용 출력(D-BUILD-01). 기본 경로는 pnpm 스토어의 @prisma/client 한 곳을 전 앱이 공유해
+  // 마지막 generate 앱의 모델만 남는다 → 다중 앱 동시 기동 시 런타임 붕괴.
+  output   = "../node_modules/.prisma-erp/client"
 }
 
 datasource db {

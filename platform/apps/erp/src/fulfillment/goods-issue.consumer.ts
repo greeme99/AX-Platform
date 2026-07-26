@@ -1,7 +1,7 @@
 // WMS 출고완료(goods-issue) 소비 — 멱등(Inbox)으로 출하지시·수주 라인 issuedQty와 상태를 갱신한다(Order-to-Cash 이행 루프, ADR-005·016).
 import { Injectable, Logger } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../../node_modules/.prisma-erp/client';
 import type { DomainEventEnvelope, GoodsIssuePayload } from '@ax/event-schema';
 import { PrismaService } from '../prisma/prisma.service';
 

@@ -1,7 +1,7 @@
 // 승인된 WMS Event만 도메인 트랜잭션 안에서 Outbox에 적재한다.
 import { type DomainEventEnvelope, type WmsEventType } from "@ax/event-schema";
 import { Injectable } from "@nestjs/common";
-import { Prisma, type Outbox } from "@prisma/client";
+import { Prisma, type Outbox } from "../../node_modules/.prisma-wms/client";
 import { v7 as uuidv7 } from "uuid";
 import { PrismaService } from "../prisma/prisma.service";
 

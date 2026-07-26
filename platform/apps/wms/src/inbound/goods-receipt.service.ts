@@ -1,7 +1,7 @@
 // 입고 Draft와 확정을 관리하고 Ledger·Balance·Outbox를 한 트랜잭션에 기록한다.
 import { WMS_EVENT_TYPES, type GoodsReceiptPayload } from "@ax/event-schema";
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../node_modules/.prisma-wms/client";
 import { v7 as uuidv7 } from "uuid";
 import { EventPublisher } from "../common/event-publisher.service";
 import { ProblemException } from "../common/problem-details";

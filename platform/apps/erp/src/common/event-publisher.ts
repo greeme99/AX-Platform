@@ -1,7 +1,7 @@
 // 도메인 Event 발행기 — 도메인 트랜잭션과 원자적으로 Outbox에 적재한다(ADR-005 at-least-once). 실제 브로커 발행은 OutboxRelay가 수행한다.
 import { Injectable } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../../node_modules/.prisma-erp/client';
 import type { DomainEventEnvelope } from '@ax/event-schema';
 
 @Injectable()

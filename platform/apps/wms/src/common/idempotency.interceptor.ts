@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import type { CallHandler, ExecutionContext, NestInterceptor } from "@nestjs/common";
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../../node_modules/.prisma-wms/client";
 import type { Request, Response } from "express";
 import { catchError, from, mergeMap, Observable, of, throwError } from "rxjs";
 import type { AuthenticatedRequest } from "../auth/wms-auth.guard";

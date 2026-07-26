@@ -1,6 +1,6 @@
 // OutboundOrder 실행 Projection 조회를 회사 경계 안에서 제공한다.
 import { Injectable } from "@nestjs/common";
-import type { OutboundOrder, OutboundOrderLine, Prisma } from "@prisma/client";
+import type { OutboundOrder, OutboundOrderLine, Prisma } from "../../node_modules/.prisma-wms/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { ProblemException } from "../common/problem-details";
 import type { ListOutboundOrdersQuery } from "./dto/list-outbound-orders.query";
