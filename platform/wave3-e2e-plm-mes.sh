@@ -425,6 +425,89 @@ else
     else
       echo "  D-INFO  V-5 legacyMdmItemId 미기록 — R-2-3(응답 mdmItemId 기록) 확인. 컬럼명이 다르면 이 검사는 조정한다."
     fi
+    # ── V-2 · V-3 · V-4 · V-7 (D-PLM-02) ────────────────────────────────
+    # 위임 계약의 멱등·재처리·단조·회사경계를 실경로로 확인한다.
+    # 여기서는 위임 엔드포인트(계약 자체)를 호출한다 — mdm.items 직접 INSERT가 아니므로 V-8과 무관하다.
+    # 대상 품목은 Step 8의 업무 릴리즈가 만든 것(무우회 시작점)을 그대로 쓴다.
+    MDM_API="${MDM_BASE:-http://localhost:4010/api/v1}"
+    if [ -z "${PLM_ENGINEER_TOKEN:-}" ]; then
+      echo "  D-INFO  V-2·V-3·V-7 생략 — PLM_ENGINEER_TOKEN 없음(Step 8 토큰 확보 실패)"
+    else
+      # 재처리 요청 본문. **원장에 실제 반영된 값 그대로** 구성해야 "동일 내용 재전송"이 성립한다.
+      # 임의 값으로 만들면 changed()가 참이 되어 UPDATED가 나오는데, 이는 제품 결함이 아니라 검사 오류다.
+      # ⚠ ax_psql_trim은 `tr -d ' '`라 공백이 든 값(품목명·규격)을 파괴한다. 여기서는 절대 쓰지 않는다.
+      #   대신 SQL이 JSON을 직접 만들고 원문 그대로 받는다.
+      PROJ_ROW=$(ax_psql "$MDM_DB" "select json_build_object('productName',item_name,'productNameEn',item_name_en,'itemType',item_type,'itemGroup',item_group,'baseUom',base_uom,'spec',spec,'drawingNo',drawing_no,'plantCode',plant_code)::text from mdm.items where item_code='$ITEM2';" | tr -d '\n')
+      proj_body() { # $1=revisionCode $2=companyCode
+        SRC_REF="$PROD_ID" ITEM_CODE="$ITEM2" REVC="$1" COMPANY="$2" ROW="$PROJ_ROW" python3 -c '
+import json, os
+row = json.loads(os.environ["ROW"]) if os.environ.get("ROW","").strip() else {}
+b = {"sourceSystem":"PLM","sourceRefId":os.environ["SRC_REF"],"productCode":os.environ["ITEM_CODE"],
+     "itemType":row.get("itemType") or "PRODUCT","baseUom":row.get("baseUom") or "EA",
+     "productName":row.get("productName") or "",
+     "revisionCode":os.environ["REVC"],"companyCode":os.environ["COMPANY"]}
+# 선택 필드는 원장에 값이 있을 때만 싣는다(빠뜨리면 null 덮어쓰기가 되어 changed()가 참이 된다)
+for k in ("productNameEn","itemGroup","spec","drawingNo","plantCode"):
+    if row.get(k): b[k] = row[k]
+print(json.dumps(b, ensure_ascii=False))'
+      }
+      proj_call() { # $1=IdempotencyKey $2=revisionCode $3=companyCode → "HTTP<code> <body>"
+        curl -s -w ' HTTPCODE:%{http_code}' -X POST "$MDM_API/internal/plm/item-projection" \
+          -H "Authorization: Bearer $PLM_ENGINEER_TOKEN" -H 'content-type: application/json' \
+          -H "Idempotency-Key: $1" -d "$(proj_body "$2" "$3")"
+      }
+      jfield() { python3 -c 'import sys,json,re
+s=sys.stdin.read(); s=re.sub(r" HTTPCODE:\d+$","",s.strip())
+try: print(json.loads(s).get(sys.argv[1],""))
+except Exception: print("")' "$1" 2>/dev/null; }
+      hcode() { printf '%s' "$1" | sed -n 's/.*HTTPCODE:\([0-9]*\)$/\1/p'; }
+
+      ITEMS_BEFORE=$(ax_psql_trim "$MDM_DB" "select count(*) from mdm.items where item_code='$ITEM2';")
+      EVT_BEFORE=$(ax_psql_trim "$MDM_DB" "select count(*) from mdm.outbox where type like 'com.ax.mdm.item.%' and payload->'data'->>'itemCode'='$ITEM2';")
+
+      # V-3 재처리 안전. 새 Idempotency-Key + 동일 내용 → NOOP_SAME, 이벤트 추가 없음.
+      KEY_A=$(python3 -c 'import uuid;print(uuid.uuid4())')
+      R3=$(proj_call "$KEY_A" C 1000)
+      A3=$(printf '%s' "$R3" | jfield action)
+      [ "$A3" = "NOOP_SAME" ] && dok "V-3 재처리 안전 (동일내용 재전송 → NOOP_SAME)" \
+        || dng "V-3 재처리 안전" "action=$A3 http=$(hcode "$R3")"
+
+      # V-2 멱등. 같은 Idempotency-Key 2회 → 저장 응답 재생(동일 본문), 행·이벤트 불변.
+      KEY_B=$(python3 -c 'import uuid;print(uuid.uuid4())')
+      R2a=$(proj_call "$KEY_B" C 1000); R2b=$(proj_call "$KEY_B" C 1000)
+      # 저장 응답은 JSONB로 보관돼 재생 시 키 순서가 달라진다. 문자열이 아니라 파싱해 비교한다.
+      SAME2=$(A="$(printf '%s' "$R2a" | sed 's/ HTTPCODE:[0-9]*$//')" B="$(printf '%s' "$R2b" | sed 's/ HTTPCODE:[0-9]*$//')" python3 -c '
+import json, os
+try:
+    a, b = json.loads(os.environ["A"]), json.loads(os.environ["B"])
+except Exception:
+    print("parse-error"); raise SystemExit
+print("same" if a == b and a else "diff")')
+      [ "$SAME2" = "same" ] && dok "V-2 멱등 (동일 Idempotency-Key 2회 → 저장 응답 재생, 키순서 무관 동일)" \
+        || dng "V-2 멱등" "$SAME2. http=$(hcode "$R2a")/$(hcode "$R2b")"
+
+      # V-4 단조(완전). C 반영 후 B 요청 → NOOP_STALE, 원장 개정 불변.
+      KEY_C=$(python3 -c 'import uuid;print(uuid.uuid4())')
+      R4=$(proj_call "$KEY_C" B 1000)
+      A4=$(printf '%s' "$R4" | jfield action)
+      REV_AFTER=$(ax_psql_trim "$MDM_DB" "select revision from mdm.items where item_code='$ITEM2';")
+      { [ "$A4" = "NOOP_STALE" ] && [ "$REV_AFTER" = "C" ]; } \
+        && dok "V-4 단조 검사 (C 반영 후 B 요청 → NOOP_STALE, 원장 불변)" \
+        || dng "V-4 단조 검사" "action=$A4 revision=$REV_AFTER http=$(hcode "$R4")"
+
+      # V-7 회사 경계. 토큰 클레임(1000)과 본문(2000) 불일치 → 403.
+      KEY_D=$(python3 -c 'import uuid;print(uuid.uuid4())')
+      R7=$(proj_call "$KEY_D" C 2000)
+      [ "$(hcode "$R7")" = "403" ] && dok "V-7 회사 경계 (토큰 1000 ≠ 본문 2000 → 403)" \
+        || dng "V-7 회사 경계" "http=$(hcode "$R7") (403 기대)"
+
+      # 부작용 없음 확인. 위 4건은 원장·이벤트를 늘리면 안 된다.
+      ITEMS_AFTER=$(ax_psql_trim "$MDM_DB" "select count(*) from mdm.items where item_code='$ITEM2';")
+      EVT_AFTER=$(ax_psql_trim "$MDM_DB" "select count(*) from mdm.outbox where type like 'com.ax.mdm.item.%' and payload->'data'->>'itemCode'='$ITEM2';")
+      { [ "$ITEMS_AFTER" = "$ITEMS_BEFORE" ] && [ "$EVT_AFTER" = "$EVT_BEFORE" ]; } \
+        && dok "V-2·V-3·V-4 부작용 없음 (품목 ${ITEMS_AFTER}건·이벤트 ${EVT_AFTER}건 불변)" \
+        || dng "재처리 부작용" "품목 ${ITEMS_BEFORE}→${ITEMS_AFTER} 이벤트 ${EVT_BEFORE}→${EVT_AFTER}"
+    fi
   fi
   # V-8 무우회 자가검사: 이 스크립트가 mdm.items에 직접 INSERT하지 않는다
   SELF10="$HERE/$(basename "$0")"
