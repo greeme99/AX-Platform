@@ -1,0 +1,36 @@
+<!-- AX Platform 전체 업무 시스템으로 이동하는 로컬 All-in-One 포털이다. -->
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AX Platform All-in-One</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="platform-header">
+      <div class="brand"><strong>AX Platform</strong><span>All-in-One</span></div>
+      <div class="search">⌕ 시스템, 업무, 서비스 검색</div>
+      <div class="operator">● Platform 관리자</div>
+    </header>
+    <nav class="domain-nav" aria-label="업무 도메인">
+      <a href="#overview">⌂</a><a href="http://localhost:3000/" target="_blank" rel="noreferrer">MES</a><a href="http://localhost:3001/" target="_blank" rel="noreferrer">PLM</a><a href="http://localhost:3002/" target="_blank" rel="noreferrer">WMS</a><a href="http://localhost:3004/" target="_blank" rel="noreferrer">QMS</a><a href="http://localhost:3003/" target="_blank" rel="noreferrer">CRM</a><a href="http://localhost:3006/" target="_blank" rel="noreferrer">PP/MRP</a><a href="http://localhost:8502/" target="_blank" rel="noreferrer">SCM</a><a href="http://localhost:5183/" target="_blank" rel="noreferrer">ERP</a><a href="http://localhost:3007/login.html" target="_blank" rel="noreferrer">R&amp;D</a>
+    </nav>
+    <main id="overview" class="workspace">
+      <section class="intro"><div><p>ENTERPRISE DIGITAL OPERATING SYSTEM</p><h1>AX Platform All-in-One</h1><span>업무 시스템을 선택하면 새 탭에서 해당 운영 화면이 열립니다.</span></div><div class="live"><strong>9</strong><span>업무 시스템</span></div></section>
+      <section class="kpi-grid" aria-label="운영 상태"><article><span>업무 Web</span><strong>9</strong><small>바로 열기 가능</small></article><article><span>플랫폼 API</span><strong>8</strong><small>운영 서비스 기동</small></article><article><span>인증</span><strong>OIDC</strong><small>Keycloak 8081</small></article><article><span>이벤트 보관</span><strong>Archive</strong><small>4050 수집 서비스</small></article></section>
+      <section><div class="section-heading"><div><p>BUSINESS SYSTEMS</p><h2>업무 시스템</h2></div><span>카드를 클릭해 바로 이동</span></div><div class="system-grid">
+        <a class="system-card" href="http://localhost:3000/" target="_blank" rel="noreferrer"><span class="icon">MES</span><div><h3>Manufacturing Execution</h3><p>제조 실행과 현장 운영</p></div><b>열기 →</b></a>
+        <a class="system-card" href="http://localhost:3001/" target="_blank" rel="noreferrer"><span class="icon">PLM</span><div><h3>Product Lifecycle</h3><p>제품과 Revision 관리</p></div><b>열기 →</b></a>
+        <a class="system-card" href="http://localhost:3002/" target="_blank" rel="noreferrer"><span class="icon">WMS</span><div><h3>Warehouse Management</h3><p>입고, 재고, 출고 실행</p></div><b>열기 →</b></a>
+        <a class="system-card" href="http://localhost:3004/" target="_blank" rel="noreferrer"><span class="icon">QMS</span><div><h3>Quality Management</h3><p>검사기준과 품질 운영</p></div><b>열기 →</b></a>
+        <a class="system-card" href="http://localhost:3003/" target="_blank" rel="noreferrer"><span class="icon">CRM</span><div><h3>Customer Relationship</h3><p>Lead와 고객 서비스</p></div><b>열기 →</b></a>
+        <a class="system-card" href="http://localhost:3006/" target="_blank" rel="noreferrer"><span class="icon">PP</span><div><h3>Production Planning</h3><p>MPS, MRP, 일별 계획</p></div><b>열기 →</b></a>
+        <a class="system-card" href="http://localhost:8502/" target="_blank" rel="noreferrer"><span class="icon">SCM</span><div><h3>Supply Chain Control</h3><p>수요, 공급, 구매 관제</p></div><b>열기 →</b></a>
+        <a class="system-card" href="http://localhost:5183/" target="_blank" rel="noreferrer"><span class="icon">ERP</span><div><h3>Enterprise Resource</h3><p>통합 업무와 재무 운영</p></div><b>열기 →</b></a>
+        <a class="system-card" href="http://localhost:3007/login.html" target="_blank" rel="noreferrer"><span class="icon">R&amp;D</span><div><h3>Research &amp; Development</h3><p>과제, 문서, 시험, 승인</p></div><b>열기 →</b></a>
+      </div></section>
+      <section class="service-panel"><div class="section-heading"><div><p>PLATFORM SERVICES</p><h2>운영 서비스</h2></div><span>관측용 Ready endpoint</span></div><div class="service-links"><a href="http://localhost:4010/health/ready" target="_blank" rel="noreferrer">MDM 4010</a><a href="http://localhost:4020/health/ready" target="_blank" rel="noreferrer">ERP API 4020</a><a href="http://localhost:4030/health/ready" target="_blank" rel="noreferrer">WMS API 4030</a><a href="http://localhost:4040/health/ready" target="_blank" rel="noreferrer">PLM API 4040</a><a href="http://localhost:4050/health/ready" target="_blank" rel="noreferrer">Archive 4050</a><a href="http://localhost:4060/health/ready" target="_blank" rel="noreferrer">CRM API 4060</a><a href="http://localhost:4070/health/ready" target="_blank" rel="noreferrer">QMS API 4070</a><a href="http://localhost:8081/" target="_blank" rel="noreferrer">Keycloak 8081</a></div></section>
+    </main>
+  </body>
+</html>
