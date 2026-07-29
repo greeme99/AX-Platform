@@ -1,6 +1,7 @@
 // QMS 핵심 판정과 직무분리 정책의 회귀를 방지한다.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ForbiddenException } from "@nestjs/common";
 import { assertCapaReady, assertDifferentActor, decideInspection } from "../dist/quality/quality.policy.js";
 
 test("numeric inspection automatically fails outside limits", () => {
@@ -10,5 +11,5 @@ test("numeric inspection automatically fails outside limits", () => {
 test("required measurement and CAPA prerequisites are enforced", () => {
   assert.throws(() => decideInspection([{ code: "A", required: true, valueType: "BOOLEAN" }], []), /missing/);
   assert.throws(() => assertCapaReady({ rootCause: "cause" }, 1), /required/);
-  assert.throws(() => assertDifferentActor("u1", "u1", "approval"), /forbidden/);
+  assert.throws(() => assertDifferentActor("u1", "u1", "approval"), (error) => error instanceof ForbiddenException && error.getStatus() === 403 && /forbidden/.test(error.message));
 });

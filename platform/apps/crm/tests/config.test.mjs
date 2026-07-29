@@ -12,3 +12,7 @@ test("unapproved live broker and AI modes are rejected", () => {
 test("approved development defaults stay shadow and mock", () => {
   const config = loadAppConfig({ AUTH_MODE: "dual" }); assert.equal(config.outboxTransport, "shadow"); assert.equal(config.aiMode, "mock");
 });
+
+test("CRM defaults to the assigned non-conflicting port", () => {
+  assert.equal(loadAppConfig({ AUTH_MODE: "dual" }).port, 4060);
+});

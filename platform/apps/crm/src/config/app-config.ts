@@ -18,7 +18,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env) {
     return value;
   };
   return {
-    port: positive(env.PORT, 4050, "PORT"),
+    port: positive(env.PORT, 4060, "PORT"),
     authMode,
     oidcIssuer: env.OIDC_ISSUER ?? "http://localhost:8081/realms/ax-enterprise",
     oidcAudience: env.OIDC_AUDIENCE,

@@ -6,3 +6,7 @@ import { loadAppConfig } from "../dist/config/app-config.js";
 test("production requires an Event Archive URL", () => {
   assert.throws(() => loadAppConfig({ NODE_ENV: "production", AUTH_MODE: "oidc", OUTBOX_TRANSPORT: "log" }), /ARCHIVE_URL/);
 });
+
+test("QMS defaults to the assigned non-conflicting port", () => {
+  assert.equal(loadAppConfig({ AUTH_MODE: "dual", OUTBOX_TRANSPORT: "log" }).port, 4070);
+});

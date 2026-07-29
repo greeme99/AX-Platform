@@ -16,6 +16,7 @@ export const problem = (status: number, title: string, detail?: string) => new P
 
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
+  private readonly logger = new Logger(ProblemDetailsFilter.name);
   catch(error: unknown, host: ArgumentsHost) {
     const http = host.switchToHttp();
     const req = http.getRequest<Request>();
@@ -27,6 +28,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       const message = typeof body === "string" ? body : (body as { message?: string | string[] }).message;
       return res.status(status).type("application/problem+json").json({ type: `https://ax.example/problems/http-${status}`, title: HttpStatus[status], status, detail: Array.isArray(message) ? message.join(", ") : message, instance: req.originalUrl });
     }
+    this.logger.error(`Unhandled exception ${req.method} ${req.originalUrl}`, error instanceof Error ? error.stack : undefined);
     return res.status(500).type("application/problem+json").json({ type: "https://ax.example/problems/internal-error", title: "Internal Server Error", status: 500, instance: req.originalUrl });
   }
 }
