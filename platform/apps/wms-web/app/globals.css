@@ -1,0 +1,22 @@
+/* WMS Workbench의 최소 업무 화면 스타일을 정의한다. */
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: Arial, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+
+body { margin: 0; background: #020617; }
+button, input, select { font: inherit; }
+.panel { border: 1px solid #334155; border-radius: 1rem; background: #0f172a; padding: 1.5rem; box-shadow: 0 24px 56px rgb(0 0 0 / 0.22); }
+.panel h2 { margin: 0; font-size: 1.25rem; font-weight: 700; }
+.label { display: block; font-size: .875rem; font-weight: 700; color: #fef3c7; }
+.hint { margin: .45rem 0 0; color: #94a3b8; font-size: .875rem; }
+.input, .compact { min-height: 2.75rem; border: 1px solid #475569; border-radius: .625rem; background: #020617; padding: .625rem .75rem; color: #f8fafc; outline: none; }
+.compact { min-height: 2.25rem; padding: .4rem .55rem; font-size: .8rem; }
+.qty { width: 5.8rem; }
+.input:focus, .compact:focus { border-color: #34d399; box-shadow: 0 0 0 3px rgb(52 211 153 / .16); }
+.button { min-height: 2.75rem; border: 1px solid #10b981; border-radius: .625rem; background: #059669; padding: .625rem .9rem; color: white; font-weight: 700; cursor: pointer; }
+.button:hover:not(:disabled) { background: #047857; }.button.secondary { border-color: #475569; background: #1e293b; }.button.secondary:hover:not(:disabled) { background: #334155; }.button.small { min-height: 2.25rem; padding: .4rem .6rem; font-size: .8rem; }.button:disabled { cursor: not-allowed; opacity: .5; }
+.metric { border: 1px solid #334155; border-radius: .9rem; background: linear-gradient(135deg, #0f172a, #132d2c); padding: 1.25rem; }.metric span { display: block; color: #94a3b8; font-size: .825rem; }.metric strong { display: block; margin-top: .35rem; font-size: 1.75rem; color: #d1fae5; }
+.table-wrap { overflow: auto; border: 1px solid #334155; border-radius: .75rem; }table { width: 100%; border-collapse: collapse; font-size: .875rem; }th, td { padding: .7rem .8rem; border-bottom: 1px solid #1e293b; text-align: left; vertical-align: middle; white-space: nowrap; }th { background: #111c32; color: #94a3b8; font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; }tr:last-child td { border-bottom: 0; }.badge { display: inline-block; border-radius: 9999px; background: #064e3b; padding: .22rem .52rem; color: #a7f3d0; font-size: .72rem; font-weight: 700; }.empty { padding: 2rem; color: #94a3b8; text-align: center; }.inline-fields { display: flex; align-items: center; gap: .4rem; }
+@media (max-width: 760px) { .inline-fields { min-width: 24rem; } }

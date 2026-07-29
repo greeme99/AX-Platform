@@ -1,0 +1,16 @@
+// WMS Web Workbench의 공통 문서 구조와 전역 스타일을 제공한다.
+import type { Metadata } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "AX WMS Workbench",
+  description: "WMS 입고·재고·출고 업무를 위한 개발용 Web Workbench",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="ko">
+      <body>{children}</body>
+    </html>
+  );
+}
