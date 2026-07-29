@@ -1,7 +1,7 @@
 // WMS 입고·재고·출고 API를 업무 흐름으로 조작하는 개발용 Workbench 화면이다.
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 
 type Warehouse = { id: string; code: string; name: string; companyCode: string; status: string };
 type Location = { id: string; code: string; type: string; status: string; warehouse: Warehouse };
@@ -29,6 +29,14 @@ function key() {
 
 function remaining(total: string, done: string) {
   return Math.max(0, Number(total) - Number(done)).toString();
+}
+
+function PortalShell({ children }: { children: ReactNode }) {
+  return <main className="mes-shell">
+    <header className="mes-header"><div className="mes-brand"><strong>AX Platform</strong><span>WMS</span></div><div className="mes-tools"><span className="mes-search">⌕ 창고, 재고, 출하지시 검색</span><span className="mes-user">● WMS 관리자</span></div></header>
+    <nav className="mes-nav" aria-label="플랫폼 업무 메뉴"><span>⌂</span><span>MY</span><span>PLM</span><span>MES</span><span className="active">WMS</span><span>QMS</span><span>CRM</span><span>ERP</span><span>EIS</span></nav>
+    <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>WMS</strong><small>물류 및 재고 운영</small></div><section><h2>재고 관리</h2><span>• 재고 현황</span><span>• Warehouse</span><span>• Location</span></section><section><h2>입고</h2><span>• 입고 확인</span></section><section><h2>출고</h2><span>• 출고 지시</span><span>• Picking</span><span>• Goods Issue</span></section></aside><div className="mes-content">{children}</div></div>
+  </main>;
 }
 
 export function WmsWorkbench() {
@@ -193,9 +201,9 @@ export function WmsWorkbench() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 px-5 py-8 text-slate-100 sm:px-8">
+    <PortalShell>
       <div className="mx-auto max-w-7xl space-y-6">
-        <header className="rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl shadow-slate-950/40">
+        <header className="page-heading">
           <p className="text-sm font-semibold tracking-[0.22em] text-emerald-300">AX PLATFORM · WMS</p>
           <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div><h1 className="text-3xl font-bold">WMS Workbench</h1><p className="mt-2 text-slate-300">실물재고, 입고 확정, ERP 출하지시 실행을 기존 WMS API로 처리합니다.</p></div>
@@ -203,13 +211,13 @@ export function WmsWorkbench() {
           </div>
         </header>
 
-        <section className="rounded-2xl border border-amber-500/40 bg-amber-950/30 p-5">
+        <section className="token-panel">
           <label className="label" htmlFor="access-token">WMS 역할별 Keycloak Access Token</label>
           <div className="mt-2 flex flex-col gap-3 md:flex-row"><input id="access-token" className="input flex-1" onChange={(event) => saveToken(event.target.value)} placeholder="Bearer 접두어 없이 토큰만 입력" type="password" value={token} /><button className="button secondary" onClick={() => saveToken("")} type="button">세션 토큰 지우기</button></div>
           <p className="mt-2 text-sm text-amber-100/80">토큰은 이 브라우저 탭 세션에만 보관됩니다. 조회는 Viewer 이상, 입고·출고 실행은 Operator 이상 역할이 필요합니다.</p>
         </section>
 
-        <p aria-live="polite" className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-slate-200">{notice}</p>
+        <p aria-live="polite" className="notice">{notice}</p>
 
         <section className="grid gap-4 md:grid-cols-3">
           <Metric label="Warehouse" value={warehouses.length} />
@@ -246,7 +254,7 @@ export function WmsWorkbench() {
           {selectedOrder ? <div className="mt-5 space-y-4"><div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-950/60 p-4"><p><strong>{selectedOrder.shipmentInstructionNo}</strong> · {selectedOrder.warehouseCode} · <Status value={selectedOrder.status} /></p><button className="button" disabled={selectedOrder.status !== "RECEIVED" || busy} onClick={allocate} type="button">Operator로 재고 할당</button></div><div className="table-wrap"><table><thead><tr><th>품목</th><th>지시</th><th>할당</th><th>Picking</th><th>출고</th><th>Picking 위치·수량</th><th>실행</th></tr></thead><tbody>{selectedOrder.lines.map((line) => <tr key={line.lineId}><td>{line.itemId.slice(0, 12)}</td><td>{line.instructedQty} {line.uom}</td><td>{line.allocatedQty}</td><td>{line.pickedQty}</td><td>{line.issuedQty}</td><td><div className="inline-fields"><select className="compact" onChange={(event) => setPickLocations({ ...pickLocations, [line.lineId]: event.target.value })} value={pickLocations[line.lineId] ?? (stockOptions(line.itemId)[0] ? stockKey(stockOptions(line.itemId)[0]) : "")}><option value="">위치</option>{stockOptions(line.itemId).map((stock) => <option key={stockKey(stock)} value={stockKey(stock)}>{stock.locationCode}{stock.lotNo ? ` · Lot ${stock.lotNo}` : ""}</option>)}</select><input className="compact qty" min="0.001" onChange={(event) => setPickQuantities({ ...pickQuantities, [line.lineId]: event.target.value })} step="0.001" type="number" value={pickQuantities[line.lineId] ?? remaining(line.allocatedQty, line.pickedQty)} /></div></td><td><div className="inline-fields"><button className="button secondary small" disabled={!['ALLOCATED', 'PARTIALLY_ALLOCATED', 'PICKING'].includes(selectedOrder.status) || Number(remaining(line.allocatedQty, line.pickedQty)) <= 0 || busy} onClick={() => pick(line)} type="button">Picking</button><input className="compact qty" min="0.001" onChange={(event) => setIssueQuantities({ ...issueQuantities, [line.lineId]: event.target.value })} step="0.001" type="number" value={issueQuantities[line.lineId] ?? remaining(line.pickedQty, line.issuedQty)} /><button className="button small" disabled={!['READY', 'PARTIALLY_ISSUED'].includes(selectedOrder.status) || Number(remaining(line.pickedQty, line.issuedQty)) <= 0 || busy} onClick={() => issue(line)} type="button">Goods Issue</button></div></td></tr>)}</tbody></table></div></div> : <p className="empty mt-5">ERP가 전달한 OutboundOrder가 없습니다.</p>}
         </section>
       </div>
-    </main>
+    </PortalShell>
   );
 }
 

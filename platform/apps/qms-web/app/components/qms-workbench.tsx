@@ -1,7 +1,7 @@
 // QMS 검사기준 승인과 품질 현황을 기존 API 경계 안에서 보여주는 Workbench다.
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, type ReactNode, useEffect, useState } from "react";
 
 type Specification = { id: string; code: string; revision: string; inspectionType: string; status: string; version: number; reviewedBy?: string | null };
 type InspectionLot = { id: string; lotNo?: string | null; inspectionType: string; status: string; decision?: string | null };
@@ -19,6 +19,14 @@ function problem(value: unknown) {
     if (error.error) return error.error;
   }
   return "요청을 처리하지 못했습니다.";
+}
+
+function PortalShell({ children }: { children: ReactNode }) {
+  return <main className="mes-shell">
+    <header className="mes-header"><div className="mes-brand"><strong>AX Platform</strong><span>QMS</span></div><div className="mes-tools"><span className="mes-search">⌕ 검사기준, Lot, NCR 검색</span><span className="mes-user">● QMS 관리자</span></div></header>
+    <nav className="mes-nav" aria-label="플랫폼 업무 메뉴"><span>⌂</span><span>MY</span><span>PLM</span><span>MES</span><span>WMS</span><span className="active">QMS</span><span>CRM</span><span>ERP</span><span>EIS</span></nav>
+    <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>QMS</strong><small>품질 기준 및 운영</small></div><section><h2>품질 기준</h2><span>• 검사기준</span><span>• Inspection Lot</span></section><section><h2>품질 개선</h2><span>• NCR</span><span>• CAPA</span></section><section><h2>Traceability</h2><span>• 품질 이력</span></section></aside><div className="mes-content">{children}</div></div>
+  </main>;
 }
 
 export function QmsWorkbench() {
@@ -91,15 +99,15 @@ export function QmsWorkbench() {
     finally { setBusy(false); }
   }
 
-  return <main className="min-h-screen bg-emerald-950 px-5 py-8 text-emerald-50 sm:px-8"><div className="mx-auto max-w-7xl space-y-6">
-    <header className="rounded-2xl border border-emerald-900 bg-emerald-950/70 p-6 shadow-2xl shadow-black/40"><p className="text-sm font-semibold tracking-[.22em] text-teal-300">AX PLATFORM · QMS</p><div className="mt-3 flex flex-col gap-3 md:flex-row md:items-end md:justify-between"><div><h1 className="text-3xl font-bold">Quality Workbench</h1><p className="mt-2 text-emerald-100/75">검사기준의 직무분리 승인 흐름과 품질 운영 현황을 기존 QMS API로 확인합니다.</p></div><div className="flex gap-2"><button className="button secondary" disabled={busy} onClick={refresh} type="button">업무 현황 새로고침</button><button className="button secondary" disabled={busy} onClick={checkHealth} type="button">API 상태 {health}</button></div></div></header>
-    <section className="rounded-2xl border border-teal-500/40 bg-teal-950/30 p-5"><label className="label" htmlFor="access-token">QMS 역할별 Keycloak Access Token</label><div className="mt-2 flex flex-col gap-3 md:flex-row"><input id="access-token" className="input flex-1" onChange={(event) => saveToken(event.target.value)} placeholder="Bearer 접두어 없이 토큰만 입력" type="password" value={token} /><button className="button secondary" onClick={() => saveToken("")} type="button">세션 토큰 지우기</button></div><p className="mt-2 text-sm text-teal-100/80">토큰은 이 브라우저 탭 세션에만 보관됩니다. Engineer로 생성·제출하고, 다른 Reviewer로 검토한 뒤, Approver 토큰으로 활성화하세요. 화면은 SoD를 우회하지 않습니다.</p></section>
-    <p aria-live="polite" className="rounded-xl border border-emerald-900 bg-emerald-950/70 px-4 py-3 text-sm text-emerald-100">{notice}</p>
+  return <PortalShell><div className="mx-auto max-w-7xl space-y-6">
+    <header className="page-heading"><p className="text-sm font-semibold tracking-[.22em] text-teal-300">AX PLATFORM · QMS</p><div className="mt-3 flex flex-col gap-3 md:flex-row md:items-end md:justify-between"><div><h1 className="text-3xl font-bold">Quality Workbench</h1><p className="mt-2 text-emerald-100/75">검사기준의 직무분리 승인 흐름과 품질 운영 현황을 기존 QMS API로 확인합니다.</p></div><div className="flex gap-2"><button className="button secondary" disabled={busy} onClick={refresh} type="button">업무 현황 새로고침</button><button className="button secondary" disabled={busy} onClick={checkHealth} type="button">API 상태 {health}</button></div></div></header>
+    <section className="token-panel"><label className="label" htmlFor="access-token">QMS 역할별 Keycloak Access Token</label><div className="mt-2 flex flex-col gap-3 md:flex-row"><input id="access-token" className="input flex-1" onChange={(event) => saveToken(event.target.value)} placeholder="Bearer 접두어 없이 토큰만 입력" type="password" value={token} /><button className="button secondary" onClick={() => saveToken("")} type="button">세션 토큰 지우기</button></div><p className="mt-2 text-sm text-teal-100/80">토큰은 이 브라우저 탭 세션에만 보관됩니다. Engineer로 생성·제출하고, 다른 Reviewer로 검토한 뒤, Approver 토큰으로 활성화하세요. 화면은 SoD를 우회하지 않습니다.</p></section>
+    <p aria-live="polite" className="notice">{notice}</p>
     <section className="grid gap-4 md:grid-cols-4"><Metric label="검사기준" value={specifications.length} /><Metric label="Inspection Lot" value={lots.length} /><Metric label="NCR" value={ncrs.length} /><Metric label="CAPA" value={capas.length} /></section>
     <div className="grid gap-6 xl:grid-cols-[.88fr_1.12fr]"><section className="panel"><h2>검사기준 생성</h2><p className="hint">Engineer 역할로 하나의 필수 검사 특성을 포함한 기준을 만듭니다.</p><form className="mt-5 grid gap-3" onSubmit={createSpecification}><input className="input" onChange={(event) => setCode(event.target.value)} placeholder="검사기준 코드" required value={code} /><div className="grid gap-3 sm:grid-cols-2"><input className="input" onChange={(event) => setRevision(event.target.value)} placeholder="개정" required value={revision} /><select className="input" onChange={(event) => setInspectionType(event.target.value)} value={inspectionType}><option>INCOMING</option><option>IN_PROCESS</option><option>FINAL</option><option>OUTGOING</option><option>CUSTOMER_RETURN</option></select></div><input className="input" onChange={(event) => setCharacteristicCode(event.target.value)} placeholder="검사 특성 코드" required value={characteristicCode} /><input className="input" onChange={(event) => setCharacteristicName(event.target.value)} placeholder="검사 특성명" required value={characteristicName} /><button className="button" disabled={busy} type="submit">Engineer로 검사기준 생성</button></form></section>
       <section className="panel"><h2>검사기준 승인 흐름</h2><p className="hint">승인 전이에는 현재 버전과 해당 역할의 토큰이 필요합니다. 활성화는 검토가 기록된 기준에만 표시합니다.</p><div className="mt-5 table-wrap"><table><thead><tr><th>코드</th><th>유형</th><th>상태</th><th>직무분리 전이</th></tr></thead><tbody>{specifications.map((specification) => <tr key={specification.id}><td><strong>{specification.code}</strong><small>Rev.{specification.revision} · v{specification.version}</small></td><td>{specification.inspectionType}</td><td><Badge value={specification.status} /></td><td>{specification.status === "DRAFT" && <button className="button small" disabled={busy} onClick={() => transition(specification, "submit")} type="button">Engineer 제출</button>}{specification.status === "IN_REVIEW" && !specification.reviewedBy && <button className="button small" disabled={busy} onClick={() => transition(specification, "review")} type="button">Reviewer 검토</button>}{specification.status === "IN_REVIEW" && specification.reviewedBy && <button className="button small" disabled={busy} onClick={() => transition(specification, "activate")} type="button">Approver 활성화</button>}</td></tr>)}{specifications.length === 0 && <Empty colspan={4} text="검사기준이 없습니다." />}</tbody></table></div></section></div>
     <div className="grid gap-6 xl:grid-cols-3"><ReadOnlyPanel badgeColumn={3} title="Inspection Lot 현황" headers={["Lot", "유형", "상태", "판정"]} rows={lots.map((lot) => [lot.lotNo ?? lot.id.slice(0, 8), lot.inspectionType, lot.status, lot.decision ?? "미판정"])} empty="Inspection Lot이 없습니다." /><ReadOnlyPanel badgeColumn={3} title="NCR 현황" headers={["설명", "심각도", "출처", "상태"]} rows={ncrs.map((ncr) => [ncr.description, ncr.severity, ncr.sourceType, ncr.status])} empty="NCR이 없습니다." /><ReadOnlyPanel badgeColumn={1} title="CAPA 현황" headers={["제목", "상태", "기한"]} rows={capas.map((capa) => [capa.title, capa.status, new Date(capa.dueDate).toLocaleDateString("ko-KR")])} empty="CAPA가 없습니다." /></div>
-  </div></main>;
+  </div></PortalShell>;
 }
 
 function Metric({ label, value }: { label: string; value: number }) { return <div className="metric"><span>{label}</span><strong>{value}</strong></div>; }

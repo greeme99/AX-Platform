@@ -1,7 +1,7 @@
 // PLM 제품과 Revision 업무 API를 조작하는 개발용 Workbench 화면이다.
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, type ReactNode, useEffect, useState } from "react";
 
 type Product = {
   id: string;
@@ -43,6 +43,14 @@ function messageOf(value: unknown) {
 
 function idempotencyKey() {
   return crypto.randomUUID();
+}
+
+function PortalShell({ children }: { children: ReactNode }) {
+  return <main className="mes-shell">
+    <header className="mes-header"><div className="mes-brand"><strong>AX Platform</strong><span>PLM</span></div><div className="mes-tools"><span className="mes-search">⌕ 제품, Revision 검색</span><span className="mes-user">● PLM 관리자</span></div></header>
+    <nav className="mes-nav" aria-label="플랫폼 업무 메뉴"><span>⌂</span><span>MY</span><span className="active">PLM</span><span>MES</span><span>WMS</span><span>QMS</span><span>CRM</span><span>ERP</span><span>EIS</span></nav>
+    <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>PLM</strong><small>제품 개발 및 변경</small></div><section><h2>제품 관리</h2><span>• 제품 목록</span><span>• Revision 관리</span></section><section><h2>변경 관리</h2><span>• Revision 승인</span><span>• 릴리즈 이력</span></section><section><h2>설계 기준</h2><span>• BOM</span><span>• 설계 문서</span></section></aside><div className="mes-content">{children}</div></div>
+  </main>;
 }
 
 export function PlmWorkbench() {
@@ -174,9 +182,9 @@ export function PlmWorkbench() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 px-5 py-8 text-slate-100 sm:px-8">
+    <PortalShell>
       <div className="mx-auto max-w-7xl space-y-6">
-        <header className="rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl shadow-slate-950/40">
+        <header className="page-heading">
           <p className="text-sm font-semibold tracking-[0.22em] text-cyan-300">AX PLATFORM · PLM</p>
           <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div>
@@ -187,7 +195,7 @@ export function PlmWorkbench() {
           </div>
         </header>
 
-        <section className="rounded-2xl border border-amber-500/40 bg-amber-950/30 p-5">
+        <section className="token-panel">
           <label className="label" htmlFor="access-token">역할별 Keycloak Access Token</label>
           <div className="mt-2 flex flex-col gap-3 md:flex-row">
             <input id="access-token" className="input flex-1" onChange={(event) => saveToken(event.target.value)} placeholder="Bearer 접두어 없이 토큰만 입력" type="password" value={token} />
@@ -196,7 +204,7 @@ export function PlmWorkbench() {
           <p className="mt-2 text-sm text-amber-100/80">토큰은 이 브라우저 탭 세션에만 보관됩니다. Engineer·Reviewer·Approver 토큰을 상태 전이 단계마다 교체하세요.</p>
         </section>
 
-        <p aria-live="polite" className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-slate-200">{notice}</p>
+        <p aria-live="polite" className="notice">{notice}</p>
 
         <div className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
           <section className="panel">
@@ -259,6 +267,6 @@ export function PlmWorkbench() {
           </section>
         </div>
       </div>
-    </main>
+    </PortalShell>
   );
 }

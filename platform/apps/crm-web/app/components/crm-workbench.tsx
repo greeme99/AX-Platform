@@ -1,7 +1,7 @@
 // CRM Lead와 Opportunity의 승인된 업무 API를 조작하는 개발용 Workbench 화면이다.
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, type ReactNode, useEffect, useState } from "react";
 
 type Lead = { id: string; prospectName: string; contactName?: string; email?: string; source?: string; status: string; version: number };
 type Opportunity = { id: string; name: string; stage: string; status: string; expectedAmount: string; currency: string; probability: number; handoffStatus: string; version: number };
@@ -24,6 +24,14 @@ function problem(value: unknown) {
 
 function nextStage(stage: string) {
   return ({ OPEN: "DISCOVERY", DISCOVERY: "PROPOSAL", PROPOSAL: "NEGOTIATION", NEGOTIATION: "WON" } as Record<string, string>)[stage];
+}
+
+function PortalShell({ children }: { children: ReactNode }) {
+  return <main className="mes-shell">
+    <header className="mes-header"><div className="mes-brand"><strong>AX Platform</strong><span>CRM</span></div><div className="mes-tools"><span className="mes-search">⌕ 고객, Lead, Opportunity 검색</span><span className="mes-user">● CRM 관리자</span></div></header>
+    <nav className="mes-nav" aria-label="플랫폼 업무 메뉴"><span>⌂</span><span>MY</span><span>PLM</span><span>MES</span><span>WMS</span><span>QMS</span><span className="active">CRM</span><span>ERP</span><span>EIS</span></nav>
+    <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>CRM</strong><small>영업 및 고객 서비스</small></div><section><h2>영업 관리</h2><span>• Lead</span><span>• Opportunity</span></section><section><h2>고객 서비스</h2><span>• Service Request</span><span>• Customer Claim</span></section><section><h2>고객 정보</h2><span>• 고객 현황</span></section></aside><div className="mes-content">{children}</div></div>
+  </main>;
 }
 
 export function CrmWorkbench() {
@@ -106,15 +114,15 @@ export function CrmWorkbench() {
 
   function saveToken(value: string) { setToken(value); sessionStorage.setItem("crm-workbench-access-token", value); }
 
-  return <main className="min-h-screen bg-slate-950 px-5 py-8 text-slate-100 sm:px-8"><div className="mx-auto max-w-7xl space-y-6">
-    <header className="rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl shadow-slate-950/40"><p className="text-sm font-semibold tracking-[.22em] text-violet-300">AX PLATFORM · CRM</p><div className="mt-3 flex flex-col gap-3 md:flex-row md:items-end md:justify-between"><div><h1 className="text-3xl font-bold">CRM Workbench</h1><p className="mt-2 text-slate-300">Lead와 Opportunity 업무, 서비스·Claim 현황을 기존 CRM API로 확인합니다.</p></div><div className="flex gap-2"><button className="button secondary" disabled={busy} onClick={refresh} type="button">업무 현황 새로고침</button><button className="button secondary" disabled={busy} onClick={checkHealth} type="button">API 상태 {health}</button></div></div></header>
-    <section className="rounded-2xl border border-amber-500/40 bg-amber-950/30 p-5"><label className="label" htmlFor="access-token">CRM 역할별 Keycloak Access Token</label><div className="mt-2 flex flex-col gap-3 md:flex-row"><input id="access-token" className="input flex-1" onChange={(event) => saveToken(event.target.value)} placeholder="Bearer 접두어 없이 토큰만 입력" type="password" value={token} /><button className="button secondary" onClick={() => saveToken("")} type="button">세션 토큰 지우기</button></div><p className="mt-2 text-sm text-amber-100/80">토큰은 이 브라우저 탭 세션에만 보관됩니다. Lead는 Sales 역할, Opportunity Stage 전환은 Sales Manager 역할이 필요합니다.</p></section>
-    <p aria-live="polite" className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-slate-200">{notice}</p>
+  return <PortalShell><div className="mx-auto max-w-7xl space-y-6">
+    <header className="page-heading"><p className="text-sm font-semibold tracking-[.22em] text-violet-300">AX PLATFORM · CRM</p><div className="mt-3 flex flex-col gap-3 md:flex-row md:items-end md:justify-between"><div><h1 className="text-3xl font-bold">CRM Workbench</h1><p className="mt-2 text-slate-300">Lead와 Opportunity 업무, 서비스·Claim 현황을 기존 CRM API로 확인합니다.</p></div><div className="flex gap-2"><button className="button secondary" disabled={busy} onClick={refresh} type="button">업무 현황 새로고침</button><button className="button secondary" disabled={busy} onClick={checkHealth} type="button">API 상태 {health}</button></div></div></header>
+    <section className="token-panel"><label className="label" htmlFor="access-token">CRM 역할별 Keycloak Access Token</label><div className="mt-2 flex flex-col gap-3 md:flex-row"><input id="access-token" className="input flex-1" onChange={(event) => saveToken(event.target.value)} placeholder="Bearer 접두어 없이 토큰만 입력" type="password" value={token} /><button className="button secondary" onClick={() => saveToken("")} type="button">세션 토큰 지우기</button></div><p className="mt-2 text-sm text-amber-100/80">토큰은 이 브라우저 탭 세션에만 보관됩니다. Lead는 Sales 역할, Opportunity Stage 전환은 Sales Manager 역할이 필요합니다.</p></section>
+    <p aria-live="polite" className="notice">{notice}</p>
     <section className="grid gap-4 md:grid-cols-4"><Metric label="Lead" value={leads.length} /><Metric label="Opportunity" value={opportunities.length} /><Metric label="Service Request" value={requests.length} /><Metric label="Customer Claim" value={claims.length} /></section>
     <div className="grid gap-6 xl:grid-cols-[.9fr_1.1fr]"><section className="panel"><h2>Lead 생성과 자격전환</h2><form className="mt-5 grid gap-3" onSubmit={createLead}><input className="input" onChange={(event) => setProspectName(event.target.value)} placeholder="잠재 고객명" required value={prospectName} /><input className="input" onChange={(event) => setContactName(event.target.value)} placeholder="담당자명" value={contactName} /><input className="input" onChange={(event) => setEmail(event.target.value)} placeholder="담당자 이메일" type="email" value={email} /><button className="button" disabled={busy} type="submit">Sales로 Lead 생성</button></form><div className="mt-6 table-wrap"><table><thead><tr><th>잠재 고객</th><th>상태</th><th>전환</th></tr></thead><tbody>{leads.map((lead) => <tr key={lead.id}><td><strong>{lead.prospectName}</strong><small>{lead.contactName ?? lead.email ?? "담당자 미지정"}</small></td><td><Badge value={lead.status} /></td><td>{lead.status === "NEW" && <button className="button small" disabled={busy} onClick={() => qualify(lead, "START")} type="button">자격검토 시작</button>}{lead.status === "QUALIFYING" && <button className="button small" disabled={busy} onClick={() => qualify(lead, "QUALIFY")} type="button">자격확정</button>}</td></tr>)}{leads.length === 0 && <Empty colspan={3} text="Lead가 없습니다." />}</tbody></table></div></section>
       <section className="panel"><h2>Opportunity Pipeline</h2><p className="hint">전진 가능한 Stage만 표시합니다. ERP Handoff와 수주 생성은 이 화면의 범위 밖입니다.</p><div className="mt-5 table-wrap"><table><thead><tr><th>기회</th><th>Stage</th><th>금액</th><th>다음 단계</th></tr></thead><tbody>{opportunities.map((opportunity) => <tr key={opportunity.id}><td><strong>{opportunity.name}</strong><small>{opportunity.handoffStatus}</small></td><td><Badge value={opportunity.stage} /></td><td>{opportunity.expectedAmount} {opportunity.currency}</td><td>{nextStage(opportunity.stage) && <button className="button small" disabled={busy} onClick={() => advance(opportunity)} type="button">{nextStage(opportunity.stage)}로 전환</button>}</td></tr>)}{opportunities.length === 0 && <Empty colspan={4} text="Opportunity가 없습니다." />}</tbody></table></div></section></div>
     <div className="grid gap-6 xl:grid-cols-2"><ReadOnlyPanel title="Service Request 현황" headers={["제목", "우선순위", "상태", "Queue"]} rows={requests.map((request) => [request.title, request.priority, request.status, request.queue])} empty="Service Request가 없습니다." /><ReadOnlyPanel title="Customer Claim 현황" headers={["제목", "심각도", "상태", "고객 안내"]} rows={claims.map((claim) => [claim.title, claim.severity, claim.status, claim.customerCommunicationStatus])} empty="Customer Claim이 없습니다." /></div>
-  </div></main>;
+  </div></PortalShell>;
 }
 
 function Metric({ label, value }: { label: string; value: number }) { return <div className="metric"><span>{label}</span><strong>{value}</strong></div>; }
