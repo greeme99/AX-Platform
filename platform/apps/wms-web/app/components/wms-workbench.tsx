@@ -33,8 +33,8 @@ function remaining(total: string, done: string) {
 
 function PortalShell({ children }: { children: ReactNode }) {
   return <main className="mes-shell">
-    <header className="mes-header"><div className="mes-brand"><strong>AX Platform</strong><span>WMS</span></div><div className="mes-tools"><span className="mes-search">⌕ 창고, 재고, 출하지시 검색</span><span className="mes-user">● WMS 관리자</span></div></header>
-    <nav className="mes-nav" aria-label="플랫폼 업무 메뉴"><span>⌂</span><span>MY</span><span>PLM</span><span>MES</span><span className="active">WMS</span><span>QMS</span><span>CRM</span><span>ERP</span><span>EIS</span></nav>
+    <header className="mes-header"><div className="mes-brand"><strong>WMS Portal</strong><span>WMS HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 창고, 재고, 출하지시 검색</span><span className="mes-user">● WMS 관리자</span></div></header>
+    <nav className="mes-nav" aria-label="WMS 업무 메뉴"><span>⌂</span><span>MY</span><span>입고</span><span className="active">재고</span><span>출고</span><span>Picking</span><span>재고 실사</span><span>물류 분석</span></nav>
     <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>WMS</strong><small>물류 및 재고 운영</small></div><section><h2>재고 관리</h2><span>• 재고 현황</span><span>• Warehouse</span><span>• Location</span></section><section><h2>입고</h2><span>• 입고 확인</span></section><section><h2>출고</h2><span>• 출고 지시</span><span>• Picking</span><span>• Goods Issue</span></section></aside><div className="mes-content">{children}</div></div>
   </main>;
 }

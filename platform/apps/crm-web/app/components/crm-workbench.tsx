@@ -28,8 +28,8 @@ function nextStage(stage: string) {
 
 function PortalShell({ children }: { children: ReactNode }) {
   return <main className="mes-shell">
-    <header className="mes-header"><div className="mes-brand"><strong>AX Platform</strong><span>CRM</span></div><div className="mes-tools"><span className="mes-search">⌕ 고객, Lead, Opportunity 검색</span><span className="mes-user">● CRM 관리자</span></div></header>
-    <nav className="mes-nav" aria-label="플랫폼 업무 메뉴"><span>⌂</span><span>MY</span><span>PLM</span><span>MES</span><span>WMS</span><span>QMS</span><span className="active">CRM</span><span>ERP</span><span>EIS</span></nav>
+    <header className="mes-header"><div className="mes-brand"><strong>CRM Portal</strong><span>CRM HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 고객, Lead, Opportunity 검색</span><span className="mes-user">● CRM 관리자</span></div></header>
+    <nav className="mes-nav" aria-label="CRM 업무 메뉴"><span>⌂</span><span>MY</span><span className="active">Lead</span><span>Opportunity</span><span>고객 정보</span><span>서비스 요청</span><span>고객 클레임</span><span>영업 분석</span></nav>
     <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>CRM</strong><small>영업 및 고객 서비스</small></div><section><h2>영업 관리</h2><span>• Lead</span><span>• Opportunity</span></section><section><h2>고객 서비스</h2><span>• Service Request</span><span>• Customer Claim</span></section><section><h2>고객 정보</h2><span>• 고객 현황</span></section></aside><div className="mes-content">{children}</div></div>
   </main>;
 }

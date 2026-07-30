@@ -47,8 +47,8 @@ function idempotencyKey() {
 
 function PortalShell({ children }: { children: ReactNode }) {
   return <main className="mes-shell">
-    <header className="mes-header"><div className="mes-brand"><strong>AX Platform</strong><span>PLM</span></div><div className="mes-tools"><span className="mes-search">⌕ 제품, Revision 검색</span><span className="mes-user">● PLM 관리자</span></div></header>
-    <nav className="mes-nav" aria-label="플랫폼 업무 메뉴"><span>⌂</span><span>MY</span><span className="active">PLM</span><span>MES</span><span>WMS</span><span>QMS</span><span>CRM</span><span>ERP</span><span>EIS</span></nav>
+    <header className="mes-header"><div className="mes-brand"><strong>PLM Portal</strong><span>PLM HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 제품, Revision, BOM 검색</span><span className="mes-user">● PLM 관리자</span></div></header>
+    <nav className="mes-nav" aria-label="PLM 업무 메뉴"><span>⌂</span><span>MY</span><span className="active">제품 관리</span><span>BOM</span><span>Revision</span><span>변경 관리</span><span>설계 문서</span><span>릴리즈 이력</span></nav>
     <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>PLM</strong><small>제품 개발 및 변경</small></div><section><h2>제품 관리</h2><span>• 제품 목록</span><span>• Revision 관리</span></section><section><h2>변경 관리</h2><span>• Revision 승인</span><span>• 릴리즈 이력</span></section><section><h2>설계 기준</h2><span>• BOM</span><span>• 설계 문서</span></section></aside><div className="mes-content">{children}</div></div>
   </main>;
 }

@@ -23,8 +23,8 @@ function problem(value: unknown) {
 
 function PortalShell({ children }: { children: ReactNode }) {
   return <main className="mes-shell">
-    <header className="mes-header"><div className="mes-brand"><strong>AX Platform</strong><span>QMS</span></div><div className="mes-tools"><span className="mes-search">⌕ 검사기준, Lot, NCR 검색</span><span className="mes-user">● QMS 관리자</span></div></header>
-    <nav className="mes-nav" aria-label="플랫폼 업무 메뉴"><span>⌂</span><span>MY</span><span>PLM</span><span>MES</span><span>WMS</span><span className="active">QMS</span><span>CRM</span><span>ERP</span><span>EIS</span></nav>
+    <header className="mes-header"><div className="mes-brand"><strong>QMS Portal</strong><span>QMS HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 검사기준, Lot, NCR 검색</span><span className="mes-user">● QMS 관리자</span></div></header>
+    <nav className="mes-nav" aria-label="QMS 업무 메뉴"><span>⌂</span><span>MY</span><span className="active">검사 기준</span><span>검사 Lot</span><span>NCR</span><span>CAPA</span><span>품질 이력</span><span>품질 분석</span></nav>
     <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>QMS</strong><small>품질 기준 및 운영</small></div><section><h2>품질 기준</h2><span>• 검사기준</span><span>• Inspection Lot</span></section><section><h2>품질 개선</h2><span>• NCR</span><span>• CAPA</span></section><section><h2>Traceability</h2><span>• 품질 이력</span></section></aside><div className="mes-content">{children}</div></div>
   </main>;
 }
