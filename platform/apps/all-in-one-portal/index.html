@@ -11,7 +11,7 @@
     <header class="platform-header">
       <div class="brand"><strong>AX Platform</strong><span>All-in-One</span></div>
       <div class="search">⌕ 시스템, 업무, 서비스 검색</div>
-      <div class="operator">● Platform 관리자</div>
+      <div class="operator"><span data-sso-user>● SSO 로그인 필요</span><button type="button" class="sso-login" data-sso-login>AX Platform 로그인</button><small data-sso-status></small></div>
     </header>
     <nav class="domain-nav" aria-label="업무 도메인">
       <a href="#overview">⌂</a><a href="http://localhost:3000/" target="_blank" rel="noreferrer">MES</a><a href="http://localhost:3001/" target="_blank" rel="noreferrer">PLM</a><a href="http://localhost:3002/" target="_blank" rel="noreferrer">WMS</a><a href="http://localhost:3004/" target="_blank" rel="noreferrer">QMS</a><a href="http://localhost:3003/" target="_blank" rel="noreferrer">CRM</a><a href="http://localhost:3006/" target="_blank" rel="noreferrer">PP/MRP</a><a href="http://localhost:3009/" target="_blank" rel="noreferrer">SCM</a><a href="http://localhost:5183/" target="_blank" rel="noreferrer">ERP</a><a href="http://localhost:3007/login" target="_blank" rel="noreferrer">R&amp;D</a>
@@ -32,5 +32,6 @@
       </div></section>
       <section class="service-panel"><div class="section-heading"><div><p>PLATFORM SERVICES</p><h2>운영 서비스</h2></div><span>관측용 Ready endpoint</span></div><div class="service-links"><a href="http://localhost:4010/health/ready" target="_blank" rel="noreferrer">MDM 4010</a><a href="http://localhost:4020/health/ready" target="_blank" rel="noreferrer">ERP API 4020</a><a href="http://localhost:4030/health/ready" target="_blank" rel="noreferrer">WMS API 4030</a><a href="http://localhost:4040/health/ready" target="_blank" rel="noreferrer">PLM API 4040</a><a href="http://localhost:4050/health/ready" target="_blank" rel="noreferrer">Archive 4050</a><a href="http://localhost:4060/health/ready" target="_blank" rel="noreferrer">CRM API 4060</a><a href="http://localhost:4070/health/ready" target="_blank" rel="noreferrer">QMS API 4070</a><a href="http://localhost:8081/" target="_blank" rel="noreferrer">Keycloak 8081</a></div></section>
     </main>
+    <script src="./sso.js?v=3"></script>
   </body>
 </html>
