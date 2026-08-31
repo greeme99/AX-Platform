@@ -7,3 +7,25 @@ export { cn } from "./cn.js";
 export { Badge, type BadgeProps, type BadgeTone, type StatusMapEntry } from "./components/Badge.js";
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from "./components/Button.js";
 export { Card, KpiCard, type CardProps, type KpiCardProps, type Trend } from "./components/Card.js";
+export {
+  DashboardShell,
+  DashboardSection,
+  DashboardKpiCard,
+  DashboardKpiGrid,
+  DashboardMenuCard,
+  DashboardMenuGrid,
+  MENU_TONE_ORDER,
+  toneForIndex,
+  statusFor,
+  trendFor,
+  type DashboardStatus,
+  type DashboardTrend,
+  type DashboardKpi,
+  type DashboardKpiGridProps,
+  type DashboardMenu,
+  type DashboardMenuTone,
+  type DashboardMenuGridProps,
+  type DashboardSectionProps,
+  type DashboardShellProps,
+  type ThresholdOptions,
+} from "./components/Dashboard.js";

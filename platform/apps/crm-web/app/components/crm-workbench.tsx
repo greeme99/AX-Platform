@@ -2,6 +2,14 @@
 "use client";
 
 import { FormEvent, type ReactNode, useEffect, useState } from "react";
+import {
+  DashboardKpiGrid,
+  DashboardMenuGrid,
+  DashboardSection,
+  statusFor,
+  trendFor,
+  type DashboardKpi,
+} from "./ax-dashboard";
 
 type Lead = { id: string; prospectName: string; contactName?: string; email?: string; source?: string; status: string; version: number };
 type Opportunity = { id: string; name: string; stage: string; status: string; expectedAmount: string; currency: string; probability: number; handoffStatus: string; version: number };
@@ -30,7 +38,7 @@ function PortalShell({ children }: { children: ReactNode }) {
   return <main className="mes-shell">
     <header className="mes-header"><div className="mes-brand"><strong>CRM Portal</strong><span>CRM HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 고객, Lead, Opportunity 검색</span><span className="mes-user">● CRM 관리자</span></div></header>
     <nav className="mes-nav" aria-label="CRM 업무 메뉴"><span>⌂</span><span>MY</span><span className="active">Lead</span><span>Opportunity</span><span>고객 정보</span><span>서비스 요청</span><span>고객 클레임</span><span>영업 분석</span></nav>
-    <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>CRM</strong><small>영업 및 고객 서비스</small></div><section><h2>영업 관리</h2><span>• Lead</span><span>• Opportunity</span></section><section><h2>고객 서비스</h2><span>• Service Request</span><span>• Customer Claim</span></section><section><h2>고객 정보</h2><span>• 고객 현황</span></section></aside><div className="mes-content">{children}</div></div>
+    <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>Lead</strong><small>3개 그룹 · 5개 메뉴</small></div><section><h2>영업 관리</h2><span>• Lead</span><span>• Opportunity</span></section><section><h2>고객 서비스</h2><span>• Service Request</span><span>• Customer Claim</span></section><section><h2>고객 정보</h2><span>• 고객 현황</span></section></aside><div className="mes-content">{children}</div></div>
   </main>;
 }
 
@@ -114,7 +122,31 @@ export function CrmWorkbench() {
 
   function saveToken(value: string) { setToken(value); sessionStorage.setItem("crm-workbench-access-token", value); }
 
+  // 전사 대시보드 룩앤필 통일 (2026-07-31). SSOT는 app/components/ax-dashboard.tsx.
+  const dashboardKpis: DashboardKpi[] = [
+    { id: "leads", title: "전체 Lead", value: leads.length, unit: "건", status: statusFor(leads.length, { warning: 50, danger: 200 }), ...trendFor(leads.length, "건") },
+    { id: "openLeads", title: "진행 중 Lead", value: leads.filter((l) => l.status !== "CONVERTED" && l.status !== "LOST").length, unit: "건", status: statusFor(leads.filter((l) => l.status !== "CONVERTED" && l.status !== "LOST").length, { warning: 30, danger: 100 }), ...trendFor(leads.filter((l) => l.status !== "CONVERTED" && l.status !== "LOST").length, "건") },
+    { id: "opps", title: "Opportunity", value: opportunities.length, unit: "건", status: statusFor(opportunities.length, { warning: 50, danger: 200 }), ...trendFor(opportunities.length, "건") },
+    { id: "wonOpps", title: "수주 완료", value: opportunities.filter((o) => o.stage === "WON").length, unit: "건", status: "normal", ...trendFor(opportunities.filter((o) => o.stage === "WON").length, "건") },
+    { id: "requests", title: "서비스 요청", value: requests.length, unit: "건", status: statusFor(requests.length, { warning: 10, danger: 30 }), ...trendFor(requests.length, "건") },
+    { id: "claims", title: "고객 클레임", value: claims.length, unit: "건", status: statusFor(claims.length, { warning: 1, danger: 5 }), ...trendFor(claims.length, "건") },
+  ];
+  const dashboardMenus = [
+    { id: "lead", label: "Lead", caption: "영업 기회 발굴", tone: "purple" as const },
+    { id: "opportunity", label: "Opportunity", caption: "단계 관리", tone: "blue" as const },
+    { id: "customer", label: "고객 정보", caption: "고객 현황", tone: "green" as const },
+    { id: "service", label: "서비스 요청", caption: "응대 큐", tone: "amber" as const },
+    { id: "claim", label: "고객 클레임", caption: "심각도 추적", tone: "rose" as const },
+    { id: "analysis", label: "영업 분석", caption: "성과 리포트", tone: "indigo" as const },
+  ];
+
   return <PortalShell><div className="mx-auto max-w-7xl space-y-6">
+    <DashboardSection title="주요 KPI" hint="CRM API 4060">
+      <DashboardKpiGrid items={dashboardKpis} />
+    </DashboardSection>
+    <DashboardSection title="메뉴">
+      <DashboardMenuGrid items={dashboardMenus} />
+    </DashboardSection>
     <header className="page-heading"><p className="text-sm font-semibold tracking-[.22em] text-violet-300">AX PLATFORM · CRM</p><div className="mt-3 flex flex-col gap-3 md:flex-row md:items-end md:justify-between"><div><h1 className="text-3xl font-bold">CRM Workbench</h1><p className="mt-2 text-slate-300">Lead와 Opportunity 업무, 서비스·Claim 현황을 기존 CRM API로 확인합니다.</p></div><div className="flex gap-2"><button className="button secondary" disabled={busy} onClick={refresh} type="button">업무 현황 새로고침</button><button className="button secondary" disabled={busy} onClick={checkHealth} type="button">API 상태 {health}</button></div></div></header>
     <section className="token-panel"><label className="label" htmlFor="access-token">CRM 역할별 Keycloak Access Token</label><div className="mt-2 flex flex-col gap-3 md:flex-row"><input id="access-token" className="input flex-1" onChange={(event) => saveToken(event.target.value)} placeholder="Bearer 접두어 없이 토큰만 입력" type="password" value={token} /><button className="button secondary" onClick={() => saveToken("")} type="button">세션 토큰 지우기</button></div><p className="mt-2 text-sm text-amber-100/80">토큰은 이 브라우저 탭 세션에만 보관됩니다. Lead는 Sales 역할, Opportunity Stage 전환은 Sales Manager 역할이 필요합니다.</p></section>
     <p aria-live="polite" className="notice">{notice}</p>

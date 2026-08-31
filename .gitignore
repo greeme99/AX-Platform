@@ -36,6 +36,11 @@ prisma/generated/
 *.db
 pgdata/
 
+# --- 게이트 실행 이력 (D-TEST-02 간헐 실패 추적) ---
+# wave3 게이트가 FAIL/SKIP 라인을 여기에 누적한다. 재실행하면 사라지는 콜드스타트
+# 간헐 실패를 사후에 특정하기 위한 로컬 전용 산출물이다. /tmp는 재부팅 시 비워져 쓰지 않는다.
+.wave-runs/
+
 # --- 로그·임시·OS ---
 *.log
 npm-debug.log*

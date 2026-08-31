@@ -2,6 +2,14 @@
 "use client";
 
 import { FormEvent, type ReactNode, useEffect, useState } from "react";
+import {
+  DashboardKpiGrid,
+  DashboardMenuGrid,
+  DashboardSection,
+  statusFor,
+  trendFor,
+  type DashboardKpi,
+} from "./ax-dashboard";
 
 type Specification = { id: string; code: string; revision: string; inspectionType: string; status: string; version: number; reviewedBy?: string | null };
 type InspectionLot = { id: string; lotNo?: string | null; inspectionType: string; status: string; decision?: string | null };
@@ -25,7 +33,7 @@ function PortalShell({ children }: { children: ReactNode }) {
   return <main className="mes-shell">
     <header className="mes-header"><div className="mes-brand"><strong>QMS Portal</strong><span>QMS HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 검사기준, Lot, NCR 검색</span><span className="mes-user">● QMS 관리자</span></div></header>
     <nav className="mes-nav" aria-label="QMS 업무 메뉴"><span>⌂</span><span>MY</span><span className="active">검사 기준</span><span>검사 Lot</span><span>NCR</span><span>CAPA</span><span>품질 이력</span><span>품질 분석</span></nav>
-    <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>QMS</strong><small>품질 기준 및 운영</small></div><section><h2>품질 기준</h2><span>• 검사기준</span><span>• Inspection Lot</span></section><section><h2>품질 개선</h2><span>• NCR</span><span>• CAPA</span></section><section><h2>Traceability</h2><span>• 품질 이력</span></section></aside><div className="mes-content">{children}</div></div>
+    <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>검사 기준</strong><small>3개 그룹 · 5개 메뉴</small></div><section><h2>품질 기준</h2><span>• 검사기준</span><span>• Inspection Lot</span></section><section><h2>품질 개선</h2><span>• NCR</span><span>• CAPA</span></section><section><h2>Traceability</h2><span>• 품질 이력</span></section></aside><div className="mes-content">{children}</div></div>
   </main>;
 }
 
@@ -99,7 +107,31 @@ export function QmsWorkbench() {
     finally { setBusy(false); }
   }
 
+  // 전사 대시보드 룩앤필 통일 (2026-07-31). SSOT는 app/components/ax-dashboard.tsx.
+  const dashboardKpis: DashboardKpi[] = [
+    { id: "specs", title: "검사기준", value: specifications.length, unit: "건", status: "normal", ...trendFor(specifications.length, "건") },
+    { id: "lots", title: "Inspection Lot", value: lots.length, unit: "건", status: statusFor(lots.length, { warning: 30, danger: 100 }), ...trendFor(lots.length, "건") },
+    { id: "openLots", title: "검사 진행 중", value: lots.filter((l) => l.status !== "CLOSED").length, unit: "건", status: statusFor(lots.filter((l) => l.status !== "CLOSED").length, { warning: 10, danger: 30 }), ...trendFor(lots.filter((l) => l.status !== "CLOSED").length, "건") },
+    { id: "ncrs", title: "NCR", value: ncrs.length, unit: "건", status: statusFor(ncrs.length, { warning: 1, danger: 5 }), ...trendFor(ncrs.length, "건") },
+    { id: "openNcrs", title: "미조치 NCR", value: ncrs.filter((n) => n.status !== "CLOSED").length, unit: "건", status: statusFor(ncrs.filter((n) => n.status !== "CLOSED").length, { warning: 1, danger: 3 }), ...trendFor(ncrs.filter((n) => n.status !== "CLOSED").length, "건") },
+    { id: "capas", title: "CAPA", value: capas.length, unit: "건", status: statusFor(capas.length, { warning: 1, danger: 5 }), ...trendFor(capas.length, "건") },
+  ];
+  const dashboardMenus = [
+    { id: "spec", label: "검사기준", caption: "기준 관리", tone: "purple" as const },
+    { id: "lot", label: "Inspection Lot", caption: "검사 실행", tone: "blue" as const },
+    { id: "ncr", label: "NCR", caption: "부적합 관리", tone: "rose" as const },
+    { id: "capa", label: "CAPA", caption: "시정·예방", tone: "amber" as const },
+    { id: "trace", label: "품질 이력", caption: "Traceability", tone: "cyan" as const },
+    { id: "analysis", label: "품질 분석", caption: "지표 리포트", tone: "indigo" as const },
+  ];
+
   return <PortalShell><div className="mx-auto max-w-7xl space-y-6">
+    <DashboardSection title="주요 KPI" hint="QMS API 4070">
+      <DashboardKpiGrid items={dashboardKpis} />
+    </DashboardSection>
+    <DashboardSection title="메뉴">
+      <DashboardMenuGrid items={dashboardMenus} />
+    </DashboardSection>
     <header className="page-heading"><p className="text-sm font-semibold tracking-[.22em] text-teal-300">AX PLATFORM · QMS</p><div className="mt-3 flex flex-col gap-3 md:flex-row md:items-end md:justify-between"><div><h1 className="text-3xl font-bold">Quality Workbench</h1><p className="mt-2 text-emerald-100/75">검사기준의 직무분리 승인 흐름과 품질 운영 현황을 기존 QMS API로 확인합니다.</p></div><div className="flex gap-2"><button className="button secondary" disabled={busy} onClick={refresh} type="button">업무 현황 새로고침</button><button className="button secondary" disabled={busy} onClick={checkHealth} type="button">API 상태 {health}</button></div></div></header>
     <section className="token-panel"><label className="label" htmlFor="access-token">QMS 역할별 Keycloak Access Token</label><div className="mt-2 flex flex-col gap-3 md:flex-row"><input id="access-token" className="input flex-1" onChange={(event) => saveToken(event.target.value)} placeholder="Bearer 접두어 없이 토큰만 입력" type="password" value={token} /><button className="button secondary" onClick={() => saveToken("")} type="button">세션 토큰 지우기</button></div><p className="mt-2 text-sm text-teal-100/80">토큰은 이 브라우저 탭 세션에만 보관됩니다. Engineer로 생성·제출하고, 다른 Reviewer로 검토한 뒤, Approver 토큰으로 활성화하세요. 화면은 SoD를 우회하지 않습니다.</p></section>
     <p aria-live="polite" className="notice">{notice}</p>

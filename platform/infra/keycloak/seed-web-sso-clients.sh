@@ -52,6 +52,13 @@ seed_client() {
 import json, sys
 client = json.load(sys.stdin)
 origin = sys.argv[1]
+# 기본 client scope는 덮어쓰지 않고 병합한다. basic/profile/email/roles/web-origins/acr를 제거하면
+# sub, auth_time, CORS allowed-origins 클레임이 사라져 userinfo와 토큰 교환이 깨진다.
+required_scopes = ["basic", "profile", "email", "roles", "web-origins", "acr", "ax-claims"]
+merged_scopes = list(client.get("defaultClientScopes") or [])
+for scope in required_scopes:
+    if scope not in merged_scopes:
+        merged_scopes.append(scope)
 client.update({
   "enabled": True,
   "publicClient": True,
@@ -61,7 +68,7 @@ client.update({
   "serviceAccountsEnabled": False,
   "redirectUris": [origin + "/*"],
   "webOrigins": [origin],
-  "defaultClientScopes": ["ax-claims"],
+  "defaultClientScopes": merged_scopes,
 })
 client.setdefault("attributes", {}).update({
   "pkce.code.challenge.method": "S256",

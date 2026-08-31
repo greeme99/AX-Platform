@@ -30,11 +30,32 @@ RUN=$(date +%s)
 PASS=0; FAIL=0; SKIP=0
 # 위임(D-PLM-01) 전용 카운터. C3 관통 판정(PASS/FAIL/SKIP)과 분리한다 — 문서 23 §5.
 DPASS=0; DFAIL=0
+
+# ── 실패 이력 영속화 (D-TEST-02) ────────────────────────────────────────────
+# 콜드스타트 간헐 실패가 재실행하면 사라져 항목을 특정하지 못했다. 실패를 **파일로 남긴다**.
+# /tmp는 재부팅 시 비워지므로 저장소 하위(.wave-runs, gitignore)에 쌓는다.
+RUNDIR="${WAVE3_RUN_DIR:-$HERE/.wave-runs}"
+mkdir -p "$RUNDIR" 2>/dev/null
+RUNLOG="$RUNDIR/history.log"
+RUN_TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+logf() { printf '%s\n' "$*" >> "$RUNLOG" 2>/dev/null || true; }
+
+# 서비스가 방금 떴는지 기록한다 — D-TEST-02 가설(신규 기동 직후 첫 실행만 실패) 검증용.
+svc_uptime() { # $1=포트 $2=이름
+  local pid age
+  pid=$(lsof -nP -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null | head -1)
+  if [ -z "$pid" ]; then printf '%s=down ' "$2"; return; fi
+  age=$(ps -o etime= -p "$pid" 2>/dev/null | tr -d ' ')
+  printf '%s=%s ' "$2" "${age:-?}"
+}
+UPTIMES=$(svc_uptime 4000 MES; svc_uptime 4010 MDM; svc_uptime 4040 PLM; svc_uptime 4050 ARCHIVE)
+logf "════ RUN $RUN  $RUN_TS  (uptime: ${UPTIMES})"
+
 dok() { DPASS=$((DPASS+1)); printf '  D-PASS  %s\n' "$1"; }
-dng() { DFAIL=$((DFAIL+1)); printf '  D-FAIL  %s :: %s\n' "$1" "$2"; }
+dng() { DFAIL=$((DFAIL+1)); printf '  D-FAIL  %s :: %s\n' "$1" "$2"; logf "  D-FAIL  $1 :: $2"; }
 ok()   { PASS=$((PASS+1)); printf '  PASS  %s\n' "$1"; }
-ng()   { FAIL=$((FAIL+1)); printf '  FAIL  %s :: %s\n' "$1" "$2"; }
-skip() { SKIP=$((SKIP+1)); printf '  SKIP  %s :: %s\n' "$1" "$2"; }
+ng()   { FAIL=$((FAIL+1)); printf '  FAIL  %s :: %s\n' "$1" "$2"; logf "  FAIL  $1 :: $2"; }
+skip() { SKIP=$((SKIP+1)); printf '  SKIP  %s :: %s\n' "$1" "$2"; logf "  SKIP  $1 :: $2"; }
 step() { printf '\n=== %s ===\n' "$1"; }
 uuid() { python3 -c 'import uuid;print(uuid.uuid4())'; }
 # JSON 키 경로를 안전하게 추출한다. eval을 쓰면 셸 인용부호가 깨진다(Wave 2 교훈).
@@ -517,6 +538,11 @@ print("same" if a == b and a else "diff")')
 fi
 
 printf '\n=== 결과 ===\n  PASS %s · FAIL %s · SKIP %s\n' "$PASS" "$FAIL" "$SKIP"
+logf "  결과  PASS $PASS · FAIL $FAIL · SKIP $SKIP · D-PASS $DPASS · D-FAIL $DFAIL"
+if [ "$FAIL" != "0" ] || [ "$SKIP" != "0" ] || [ "${DFAIL:-0}" != "0" ]; then
+  printf '  실패·건너뜀 이력을 남겼다: %s\n' "$RUNLOG"
+  printf '  D-TEST-02 분석: grep -A3 "════ RUN" %s | tail -40\n' "$RUNLOG"
+fi
 printf '  품목 %s · 작업지시 %s · %s · Event %s\n' "${ITEM_CODE:-}" "${WO1_ID:-}" "${WO2_ID:-}" "${EVT_ID:-}"
 if [ "${CHECK_MDM_PROJECTION:-0}" = "1" ]; then
   printf '  위임(D-PLM-01)  D-PASS %s · D-FAIL %s  (C3 관통과 별도 판정)\n' "$DPASS" "$DFAIL"

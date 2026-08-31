@@ -2,6 +2,14 @@
 "use client";
 
 import { FormEvent, type ReactNode, useEffect, useState } from "react";
+import {
+  DashboardKpiGrid,
+  DashboardMenuGrid,
+  DashboardSection,
+  statusFor,
+  trendFor,
+  type DashboardKpi,
+} from "./ax-dashboard";
 
 type Product = {
   id: string;
@@ -49,7 +57,7 @@ function PortalShell({ children }: { children: ReactNode }) {
   return <main className="mes-shell">
     <header className="mes-header"><div className="mes-brand"><strong>PLM Portal</strong><span>PLM HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 제품, Revision, BOM 검색</span><span className="mes-user">● PLM 관리자</span></div></header>
     <nav className="mes-nav" aria-label="PLM 업무 메뉴"><span>⌂</span><span>MY</span><span className="active">제품 관리</span><span>BOM</span><span>Revision</span><span>변경 관리</span><span>설계 문서</span><span>릴리즈 이력</span></nav>
-    <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>PLM</strong><small>제품 개발 및 변경</small></div><section><h2>제품 관리</h2><span>• 제품 목록</span><span>• Revision 관리</span></section><section><h2>변경 관리</h2><span>• Revision 승인</span><span>• 릴리즈 이력</span></section><section><h2>설계 기준</h2><span>• BOM</span><span>• 설계 문서</span></section></aside><div className="mes-content">{children}</div></div>
+    <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>제품 관리</strong><small>3개 그룹 · 6개 메뉴</small></div><section><h2>제품 관리</h2><span>• 제품 목록</span><span>• Revision 관리</span></section><section><h2>변경 관리</h2><span>• Revision 승인</span><span>• 릴리즈 이력</span></section><section><h2>설계 기준</h2><span>• BOM</span><span>• 설계 문서</span></section></aside><div className="mes-content">{children}</div></div>
   </main>;
 }
 
@@ -181,9 +189,33 @@ export function PlmWorkbench() {
     sessionStorage.setItem("plm-workbench-access-token", value);
   }
 
+  // 전사 대시보드 룩앤필 통일 (2026-07-31). SSOT는 app/components/ax-dashboard.tsx.
+  const dashboardKpis: DashboardKpi[] = [
+    { id: "products", title: "등록 제품", value: products.length, unit: "개", status: "normal", ...trendFor(products.length, "개") },
+    { id: "activeProducts", title: "활성 제품", value: products.filter((p) => p.status !== "INACTIVE").length, unit: "개", status: "normal", ...trendFor(products.filter((p) => p.status !== "INACTIVE").length, "개") },
+    { id: "revisions", title: "Revision", value: revisions.length, unit: "건", status: "normal", ...trendFor(revisions.length, "건") },
+    { id: "draftRevisions", title: "작성 중 Revision", value: revisions.filter((r) => r.status === "DRAFT").length, unit: "건", status: statusFor(revisions.filter((r) => r.status === "DRAFT").length, { warning: 5, danger: 20 }), ...trendFor(revisions.filter((r) => r.status === "DRAFT").length, "건") },
+    { id: "pendingRevisions", title: "승인 대기 Revision", value: revisions.filter((r) => r.status === "IN_REVIEW").length, unit: "건", status: statusFor(revisions.filter((r) => r.status === "IN_REVIEW").length, { warning: 3, danger: 10 }), ...trendFor(revisions.filter((r) => r.status === "IN_REVIEW").length, "건") },
+    { id: "released", title: "릴리즈 완료", value: revisions.filter((r) => r.status === "RELEASED").length, unit: "건", status: "normal", ...trendFor(revisions.filter((r) => r.status === "RELEASED").length, "건") },
+  ];
+  const dashboardMenus = [
+    { id: "products", label: "제품 목록", caption: "제품 마스터", tone: "purple" as const },
+    { id: "revisions", label: "Revision 관리", caption: "개정 이력", tone: "blue" as const },
+    { id: "approval", label: "Revision 승인", caption: "결재 진행", tone: "green" as const },
+    { id: "release", label: "릴리즈 이력", caption: "배포 관리", tone: "amber" as const },
+    { id: "bom", label: "BOM", caption: "구성 전개", tone: "cyan" as const },
+    { id: "docs", label: "설계 문서", caption: "도면·사양", tone: "indigo" as const },
+  ];
+
   return (
     <PortalShell>
       <div className="mx-auto max-w-7xl space-y-6">
+        <DashboardSection title="주요 KPI" hint="PLM API 4040">
+          <DashboardKpiGrid items={dashboardKpis} />
+        </DashboardSection>
+        <DashboardSection title="메뉴">
+          <DashboardMenuGrid items={dashboardMenus} />
+        </DashboardSection>
         <header className="page-heading">
           <p className="text-sm font-semibold tracking-[0.22em] text-cyan-300">AX PLATFORM · PLM</p>
           <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">

@@ -2,6 +2,14 @@
 "use client";
 
 import { FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import {
+  DashboardKpiGrid,
+  DashboardMenuGrid,
+  DashboardSection,
+  statusFor,
+  trendFor,
+  type DashboardKpi,
+} from "./ax-dashboard";
 
 type Warehouse = { id: string; code: string; name: string; companyCode: string; status: string };
 type Location = { id: string; code: string; type: string; status: string; warehouse: Warehouse };
@@ -35,7 +43,7 @@ function PortalShell({ children }: { children: ReactNode }) {
   return <main className="mes-shell">
     <header className="mes-header"><div className="mes-brand"><strong>WMS Portal</strong><span>WMS HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 창고, 재고, 출하지시 검색</span><span className="mes-user">● WMS 관리자</span></div></header>
     <nav className="mes-nav" aria-label="WMS 업무 메뉴"><span>⌂</span><span>MY</span><span>입고</span><span className="active">재고</span><span>출고</span><span>Picking</span><span>재고 실사</span><span>물류 분석</span></nav>
-    <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>WMS</strong><small>물류 및 재고 운영</small></div><section><h2>재고 관리</h2><span>• 재고 현황</span><span>• Warehouse</span><span>• Location</span></section><section><h2>입고</h2><span>• 입고 확인</span></section><section><h2>출고</h2><span>• 출고 지시</span><span>• Picking</span><span>• Goods Issue</span></section></aside><div className="mes-content">{children}</div></div>
+    <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>재고</strong><small>3개 그룹 · 7개 메뉴</small></div><section><h2>재고 관리</h2><span>• 재고 현황</span><span>• Warehouse</span><span>• Location</span></section><section><h2>입고</h2><span>• 입고 확인</span></section><section><h2>출고</h2><span>• 출고 지시</span><span>• Picking</span><span>• Goods Issue</span></section></aside><div className="mes-content">{children}</div></div>
   </main>;
 }
 
@@ -200,9 +208,33 @@ export function WmsWorkbench() {
     sessionStorage.setItem("wms-workbench-access-token", value);
   }
 
+  // 전사 대시보드 룩앤필 통일 (2026-07-31). SSOT는 app/components/ax-dashboard.tsx.
+  const dashboardKpis: DashboardKpi[] = [
+    { id: "warehouses", title: "창고", value: warehouses.length, unit: "개", status: "normal", ...trendFor(warehouses.length, "개") },
+    { id: "locations", title: "로케이션", value: locations.length, unit: "개", status: "normal", ...trendFor(locations.length, "개") },
+    { id: "stocks", title: "재고 라인", value: stocks.length, unit: "건", status: "normal", ...trendFor(stocks.length, "건") },
+    { id: "orders", title: "출고 지시", value: orders.length, unit: "건", status: statusFor(orders.length, { warning: 20, danger: 60 }), ...trendFor(orders.length, "건") },
+    { id: "openOrders", title: "진행 중 출고", value: orders.filter((o) => o.status !== "COMPLETED" && o.status !== "CANCELLED").length, unit: "건", status: statusFor(orders.filter((o) => o.status !== "COMPLETED" && o.status !== "CANCELLED").length, { warning: 10, danger: 30 }), ...trendFor(orders.filter((o) => o.status !== "COMPLETED" && o.status !== "CANCELLED").length, "건") },
+    { id: "holdStock", title: "보류 재고", value: stocks.filter((s) => Number(s.hold) > 0).length, unit: "건", status: statusFor(stocks.filter((s) => Number(s.hold) > 0).length, { warning: 1, danger: 5 }), ...trendFor(stocks.filter((s) => Number(s.hold) > 0).length, "건") },
+  ];
+  const dashboardMenus = [
+    { id: "stock", label: "재고 현황", caption: "실물 재고", tone: "purple" as const },
+    { id: "warehouse", label: "Warehouse", caption: "창고 마스터", tone: "blue" as const },
+    { id: "location", label: "Location", caption: "로케이션", tone: "green" as const },
+    { id: "inbound", label: "입고 확인", caption: "입고 처리", tone: "amber" as const },
+    { id: "outbound", label: "출고 지시", caption: "지시 관리", tone: "cyan" as const },
+    { id: "picking", label: "Picking", caption: "피킹·출고", tone: "rose" as const },
+  ];
+
   return (
     <PortalShell>
       <div className="mx-auto max-w-7xl space-y-6">
+        <DashboardSection title="주요 KPI" hint="WMS API 4030">
+          <DashboardKpiGrid items={dashboardKpis} />
+        </DashboardSection>
+        <DashboardSection title="메뉴">
+          <DashboardMenuGrid items={dashboardMenus} />
+        </DashboardSection>
         <header className="page-heading">
           <p className="text-sm font-semibold tracking-[0.22em] text-emerald-300">AX PLATFORM · WMS</p>
           <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
