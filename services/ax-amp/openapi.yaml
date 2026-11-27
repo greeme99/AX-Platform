@@ -1,0 +1,41 @@
+openapi: 3.1.0
+info:
+  title: AX-AMP API
+  version: 1.0.0
+servers:
+  - url: http://localhost:4120/api/v1/amp
+security:
+  - bearerAuth: []
+paths:
+  /users/sync-hr:
+    post:
+      summary: HRP 인사정보 동기화
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /workflows/delegations:
+    post:
+      summary: 부재자 대결 등록
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [delegatorId, delegateeId, validFrom, validTo] } } } }
+      responses:
+        '201': { $ref: '#/components/responses/Success' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /licenses/revoke-idle:
+    post:
+      summary: 장기 미사용 라이선스 회수
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [idleThresholdDays] } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 1 } }
+  responses:
+    Success: { description: 성공 }
+    Problem: { description: RFC 9457 Problem Details, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  schemas:
+    Problem: { type: object, required: [type, title, status], properties: { type: { type: string }, title: { type: string }, status: { type: integer }, detail: { type: string } } }

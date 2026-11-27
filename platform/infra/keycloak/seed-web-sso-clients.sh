@@ -32,10 +32,34 @@ kc_post() { curl -sS -o /dev/null -w '%{http_code}' -X POST "${A[@]}" "$KC/admin
 kc_put() { curl -fsS -o /dev/null -w '%{http_code}' -X PUT "${A[@]}" "$KC/admin/realms/$REALM$1" -d "$2"; }
 kc_put_empty() { curl -sS -o /dev/null -w '%{http_code}' -X PUT "${A[@]}" "$KC/admin/realms/$REALM$1"; }
 
-AX_CLAIMS_SCOPE_ID=$(kc_get '/client-scopes' | python3 -c '
+# 표준 OIDC Client Scope(email, profile, roles, web-origins)가 realm JSON import로 누락된 경우 멱등 보완한다.
+for scope_payload in \
+  '{"name":"email","description":"OpenID Connect built-in scope: email","protocol":"openid-connect","attributes":{"include.in.token.scope":"true","display.on.consent.screen":"true"},"protocolMappers":[{"name":"email","protocol":"openid-connect","protocolMapper":"oidc-usermodel-property-mapper","config":{"user.attribute":"email","claim.name":"email","jsonType.label":"String","id.token.claim":"true","access.token.claim":"true","userinfo.token.claim":"true"}},{"name":"email verified","protocol":"openid-connect","protocolMapper":"oidc-usermodel-property-mapper","config":{"user.attribute":"emailVerified","claim.name":"email_verified","jsonType.label":"boolean","id.token.claim":"true","access.token.claim":"true","userinfo.token.claim":"true"}}]}' \
+  '{"name":"profile","description":"OpenID Connect built-in scope: profile","protocol":"openid-connect","attributes":{"include.in.token.scope":"true","display.on.consent.screen":"true"},"protocolMappers":[{"name":"username","protocol":"openid-connect","protocolMapper":"oidc-usermodel-property-mapper","config":{"user.attribute":"username","claim.name":"preferred_username","jsonType.label":"String","id.token.claim":"true","access.token.claim":"true","userinfo.token.claim":"true"}},{"name":"full name","protocol":"openid-connect","protocolMapper":"oidc-full-name-mapper","config":{"id.token.claim":"true","access.token.claim":"true","userinfo.token.claim":"true"}},{"name":"given name","protocol":"openid-connect","protocolMapper":"oidc-usermodel-property-mapper","config":{"user.attribute":"firstName","claim.name":"given_name","jsonType.label":"String","id.token.claim":"true","access.token.claim":"true","userinfo.token.claim":"true"}},{"name":"family name","protocol":"openid-connect","protocolMapper":"oidc-usermodel-property-mapper","config":{"user.attribute":"lastName","claim.name":"family_name","jsonType.label":"String","id.token.claim":"true","access.token.claim":"true","userinfo.token.claim":"true"}}]}' \
+  '{"name":"roles","description":"OpenID Connect scope for add user roles to the access token","protocol":"openid-connect","attributes":{"include.in.token.scope":"false","display.on.consent.screen":"true"},"protocolMappers":[{"name":"realm roles","protocol":"openid-connect","protocolMapper":"oidc-usermodel-realm-role-mapper","config":{"claim.name":"realm_access.roles","multivalued":"true","jsonType.label":"String","access.token.claim":"true"}}]}' \
+  '{"name":"web-origins","description":"OpenID Connect scope for add allowed web origins to the access token","protocol":"openid-connect","attributes":{"include.in.token.scope":"false","display.on.consent.screen":"false"},"protocolMappers":[{"name":"allowed web origins","protocol":"openid-connect","protocolMapper":"oidc-allowed-origins-mapper","config":{}}]}'
+do
+  code=$(kc_post '/client-scopes' "$scope_payload")
+  case "$code" in
+    201|409) ;;
+    *) echo "표준 스코프 생성 실패 HTTP $code"; exit 1 ;;
+  esac
+done
+
+export SCOPE_MAP_JSON
+SCOPE_MAP_JSON=$(kc_get '/client-scopes')
+AX_CLAIMS_SCOPE_ID=$(printf '%s' "$SCOPE_MAP_JSON" | python3 -c '
 import json, sys
 print(next(scope["id"] for scope in json.load(sys.stdin) if scope["name"] == "ax-claims"))
 ')
+for def_scope in email profile roles web-origins ax-claims; do
+  def_id=$(printf '%s' "$SCOPE_MAP_JSON" | python3 -c '
+import json, sys
+name = sys.argv[1]
+print(next((s["id"] for s in json.load(sys.stdin) if s["name"] == name), ""))
+' "$def_scope")
+  [ -n "$def_id" ] && kc_put_empty "/default-default-client-scopes/$def_id" >/dev/null || true
+done
 
 seed_client() {
   local client_id="$1" origin="$2" clients client_uuid current updated code
@@ -49,13 +73,12 @@ seed_client() {
   fi
   current=$(kc_get "/clients/$client_uuid")
   updated=$(printf '%s' "$current" | python3 -c '
-import json, sys
+import json, os, sys
 client = json.load(sys.stdin)
 origin = sys.argv[1]
-# 기본 client scope는 덮어쓰지 않고 병합한다. basic/profile/email/roles/web-origins/acr를 제거하면
-# sub, auth_time, CORS allowed-origins 클레임이 사라져 userinfo와 토큰 교환이 깨진다.
-required_scopes = ["basic", "profile", "email", "roles", "web-origins", "acr", "ax-claims"]
-merged_scopes = list(client.get("defaultClientScopes") or [])
+existing_names = {s["name"] for s in json.loads(os.environ["SCOPE_MAP_JSON"])}
+required_scopes = [s for s in ["ax-claims", "profile", "email", "roles", "web-origins"] if s in existing_names]
+merged_scopes = [s for s in (client.get("defaultClientScopes") or []) if s in existing_names]
 for scope in required_scopes:
     if scope not in merged_scopes:
         merged_scopes.append(scope)
@@ -81,11 +104,20 @@ print(json.dumps(client))
     200|204) echo "준비 완료. $client_id" ;;
     *) echo "클라이언트 보정 실패. $client_id HTTP $code"; return 1 ;;
   esac
-  code=$(kc_put_empty "/clients/$client_uuid/default-client-scopes/$AX_CLAIMS_SCOPE_ID")
-  case "$code" in
-    204|409) ;;
-    *) echo "기본 client scope 연결 실패. $client_id HTTP $code"; return 1 ;;
-  esac
+  for sname in ax-claims email profile roles web-origins; do
+    sid=$(printf '%s' "$SCOPE_MAP_JSON" | python3 -c '
+import json, sys
+name = sys.argv[1]
+print(next((s["id"] for s in json.load(sys.stdin) if s["name"] == name), ""))
+' "$sname")
+    if [ -n "$sid" ]; then
+      code=$(kc_put_empty "/clients/$client_uuid/default-client-scopes/$sid")
+      case "$code" in
+        204|409) ;;
+        *) echo "기본 client scope 연결 실패. $client_id $sname HTTP $code"; return 1 ;;
+      esac
+    fi
+  done
   for mapper in sub email; do
     if [ "$mapper" = sub ]; then
       mapper_json='{"name":"ax-sub","protocol":"openid-connect","protocolMapper":"oidc-usermodel-property-mapper","config":{"user.attribute":"id","claim.name":"sub","jsonType.label":"String","access.token.claim":"true","id.token.claim":"true","userinfo.token.claim":"true"}}'
@@ -101,8 +133,16 @@ print(json.dumps(client))
 }
 
 seed_client ax-platform-web http://localhost:3010
+seed_client ax-mes-web http://localhost:3000
 seed_client ax-erp-web http://localhost:5183
 seed_client ax-rnd-web http://localhost:3007
+seed_client ax-plm-web http://localhost:3001
+seed_client ax-wms-web http://localhost:3002
+seed_client ax-crm-web http://localhost:3003
+seed_client ax-qms-web http://localhost:3004
+seed_client ax-ppmrp-web http://localhost:3006
+seed_client ax-eis-web http://localhost:3008
+seed_client ax-scm-web http://localhost:3009
 
 if [ -n "${AX_PORTAL_SSO_EMAIL:-}" ] && [ -n "${AX_PORTAL_SSO_PASSWORD:-}" ]; then
   USER_ID=$(kc_get "/users?email=${AX_PORTAL_SSO_EMAIL}&exact=true" | jget 0 id || true)

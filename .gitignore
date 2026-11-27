@@ -29,6 +29,8 @@ out/
 *.tsbuildinfo
 generated/
 prisma/generated/
+target/
+services/*/target/
 
 # --- 로컬 DB·데이터 ---
 *.sqlite

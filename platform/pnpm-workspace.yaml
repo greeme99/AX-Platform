@@ -1,21 +1,8 @@
 packages:
   - "packages/*"
   - "apps/*"
-
-# 2026-08-31 Windows 이행: 플레이스홀더 값을 실제 boolean 으로 확정
-onlyBuiltDependencies:
-  - '@nestjs/core'
-  - '@prisma/client'
-  - '@prisma/engines'
-  - esbuild
-  - prisma
-  - sharp
-
 allowBuilds:
-  '@nestjs/core': true
-  '@prisma/client': true
-  '@prisma/engines': true
-  '@scarf/scarf': false
-  esbuild: true
-  prisma: true
-  sharp: true
+  '@nestjs/core': set this to true or false
+  '@prisma/client': set this to true or false
+  '@prisma/engines': set this to true or false
+  prisma: set this to true or false

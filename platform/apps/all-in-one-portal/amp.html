@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AX-AMP | Admin Management Portal</title>
+    <link rel="stylesheet" href="./mother-portal.css" />
+    <style>
+      .badge-green { background: #047857; color: #fff; border-radius: 4px; padding: 4px 8px; font-size: 0.875rem; font-weight: 700; }
+      .tab-pane { display: none; }
+      .tab-pane.active { display: flex; flex-direction: column; gap: 18px; }
+      .widget-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border: 0; border-bottom: 1px solid #e2e8f0; background: transparent; margin: 0; }
+      .bar-visual { height: 12px; border-radius: 4px; background: #e2e8f0; overflow: hidden; display: flex; margin-top: 4px; }
+      .bar-fill { height: 100%; background: #047857; }
+    </style>
+  </head>
+  <body>
+    <!-- 1단: GNB 플랫폼 헤더 -->
+    <header class="ep-header">
+      <div style="display: flex; align-items: center; gap: 14px;">
+        <a class="ep-brand" href="./index.html">
+          <strong>AX-AMP</strong>
+          <span class="ep-badge amp">AMP HQ</span>
+        </a>
+        <span style="font-size: 0.78rem; color: #cbd5e1; border-left: 1px solid #334155; padding-left: 12px;">
+          일반 운영 관리자(Administrator) 전용 포털
+        </span>
+      </div>
+
+      <div class="ep-search">
+        <input type="text" placeholder="임직원, 결재선 양식, 공지사항, 권한 그룹 검색" />
+      </div>
+
+      <div class="ep-tools">
+      </div>
+    </header>
+
+    <!-- 2단: 5대 핵심 메뉴 탭바 (규격 일원화: 돌출 인터랙션) -->
+    <nav class="ep-nav" aria-label="AX-AMP 메뉴">
+      <a href="./index.html" title="통합 포털 홈">⌂</a>
+      <button type="button" class="tab-btn active" onclick="switchTab('rbac', this)">1. 조직·권한(RBAC) 매핑</button>
+      <button type="button" class="tab-btn" onclick="switchTab('workflow', this)">2. 통합 결재선·위임 관리</button>
+      <button type="button" class="tab-btn" onclick="switchTab('content', this)">3. 포탈 콘텐츠·공지 운영</button>
+      <button type="button" class="tab-btn" onclick="switchTab('widgets', this)">4. 대시보드 위젯·레이아웃</button>
+      <button type="button" class="tab-btn" onclick="switchTab('usage', this)">5. 활용도·라이선스 리포트</button>
+      <span class="ep-nav-divider"></span>
+      <span style="align-self: center; font-size: 0.72rem; color: #cbd5e1; font-weight: 600;">Business Operations Hub</span>
+    </nav>
+
+    <!-- 3단: 워크스페이스 레이아웃 (LNB + 관통 컨텐츠) -->
+    <main class="ep-workspace">
+      <div class="ep-layout-split">
+        <!-- 사이드바 (LNB) -->
+        <aside class="ep-sidebar">
+          <div class="sidebar-head" style="background: #064e3b;">
+            <h2>Admin Operations</h2>
+            <small>Business Rules &amp; Operations</small>
+          </div>
+          <div class="sidebar-nav">
+            <div class="nav-group-title">운영 업무 그룹</div>
+            <button class="active" onclick="switchTab('rbac')">인사 연동 및 권한(Role) 배정</button>
+            <button onclick="switchTab('workflow')">전사 결재선 &amp; 부재 위임</button>
+            <button onclick="switchTab('content')">전사 공지 &amp; 팝업 배너</button>
+            <button onclick="switchTab('widgets')">대시보드 위젯 &amp; 메뉴 순서</button>
+            <button onclick="switchTab('usage')">라이선스 회수 &amp; 통계 분석</button>
+
+          </div>
+        </aside>
+
+        <!-- 메인 컨텐츠 영역 (5개 탭별 관통 화면) -->
+        <section class="ep-content">
+          <!-- 탭 1: 조직/사용자 동기화 및 권한(RBAC) 매핑 -->
+          <div id="tab-rbac" class="tab-pane active">
+            <div class="content-header">
+              <div>
+                <h1>👥 조직/사용자 동기화 및 권한(RBAC) 매핑</h1>
+                <p>HR 인사정보 동기화 확인, 협력사/외주 임시 계정 발급 및 부서별 메뉴 접근 권한 그룹을 관리합니다.</p>
+              </div>
+              <button class="btn btn-primary" onclick="alert('외주/협력사 임시 계정 발급 대화상자가 열립니다.')">+ 임시 계정 발급</button>
+            </div>
+
+            <div class="ep-kpi-grid">
+              <div class="ep-kpi-card good"><span>전체 활성 사용자</span><strong>1,428명</strong><small>정규직 1,380 · 파견/외주 48</small></div>
+              <div class="ep-kpi-card good"><span>금일 인사 변동</span><strong>3건</strong><small>자동 권한 회수/부여 완료</small></div>
+              <div class="ep-kpi-card warn"><span>임시 계정 만료 예정</span><strong>5건</strong><small>이번 주 만료 대상</small></div>
+              <div class="ep-kpi-card good"><span>권한 그룹(Role) 수</span><strong>24개</strong><small>직무별 표준 프로파일</small></div>
+            </div>
+
+            <div class="ep-card">
+              <div class="ep-card-title"><h2>직무별 표준 시스템 접근 권한 매핑 테이블</h2></div>
+              <div class="ep-table-wrap">
+                <table class="ep-table">
+                  <thead><tr><th>권한 그룹 (Role)</th><th>소속 대상</th><th>허용 시스템</th><th>데이터 접근 등급</th><th>관리</th></tr></thead>
+                  <tbody>
+                    <tr><td><strong>ERP-FINANCE-HQ</strong></td><td>재경팀 전체</td><td>AX-ERP, AX-EIS</td><td>전사 재무 정밀 조회</td><td><button class="btn btn-secondary" style="font-size:0.72rem; padding: 2px 6px;">편집</button></td></tr>
+                    <tr><td><strong>MES-PLANT-OPERATOR</strong></td><td>생산1~3팀 현장반장</td><td>AX-MES, AX-PP/MRP, AX-WMS</td><td>현장 설비·작업지시</td><td><button class="btn btn-secondary" style="font-size:0.72rem; padding: 2px 6px;">편집</button></td></tr>
+                    <tr><td><strong>RND-ENGINEER-LEAD</strong></td><td>연구개발본부 선임</td><td>AX-R&D, AX-PLM, AX-QMS</td><td>설계도면 릴리스 권한</td><td><button class="btn btn-secondary" style="font-size:0.72rem; padding: 2px 6px;">편집</button></td></tr>
+                    <tr><td><strong>SCM-BUYER-STANDARD</strong></td><td>구매조달팀</td><td>AX-SCM, AX-ERP, AX-WMS</td><td>발주서 발행 및 협력사 관리</td><td><button class="btn btn-secondary" style="font-size:0.72rem; padding: 2px 6px;">편집</button></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- 탭 2: 통합 워크플로우(결재선) 및 위임 관리 -->
+          <div id="tab-workflow" class="tab-pane">
+            <div class="content-header">
+              <div>
+                <h1>📑 통합 워크플로우(결재선) 및 위임 관리</h1>
+                <p>각 기간시스템의 결재 양식을 단일 창구로 통제하고, 부재자 대결(위임) 및 퇴사자 미결 문서를 이관합니다.</p>
+              </div>
+              <button class="btn btn-secondary" onclick="alert('퇴사자 미결재 문서 2건이 부서장에게 자동 이관되었습니다.')">미결 문서 자동 이관</button>
+            </div>
+
+            <div class="ep-kpi-grid">
+              <div class="ep-kpi-card good"><span>전사 통합 결재 대기</span><strong>42건</strong><small>포털 통합 결재함 집계</small></div>
+              <div class="ep-kpi-card good"><span>평균 결재 소요시간</span><strong>3.2시간</strong><small>전월 대비 1.1시간 단축</small></div>
+              <div class="ep-kpi-card warn"><span>현재 부재 위임(대결)</span><strong>8명</strong><small>휴가 및 출장 대결자 활성</small></div>
+              <div class="ep-kpi-card good"><span>연동 결재 양식 종수</span><strong>18종</strong><small>ERP, PLM, QMS 등</small></div>
+            </div>
+
+            <div class="ep-card">
+              <div class="ep-card-title">
+                <h2>활성 대결(위임) 설정 목록</h2>
+                <button class="btn btn-primary" style="font-size: 0.75rem;" onclick="alert('신규 대결자 등록 폼이 열립니다.')">+ 대결자 지정</button>
+              </div>
+              <div class="ep-table-wrap">
+                <table class="ep-table">
+                  <thead><tr><th>부재자 (위임자)</th><th>부서 / 직급</th><th>대결자 (수임자)</th><th>위임 기간</th><th>위임 권한 범위</th><th>상태</th></tr></thead>
+                  <tbody>
+                    <tr><td>김원가 팀장</td><td>재경팀 / 팀장</td><td>이결산 책임</td><td>2026-11-25 ~ 11-28</td><td>전결 5천만원 이하 회계전표</td><td><span class="pill ok">위임 중</span></td></tr>
+                    <tr><td>박공정 수석</td><td>제조기술팀 / 수석</td><td>최생산 선임</td><td>2026-11-26 ~ 11-27</td><td>MES 작업표준 변경 승인</td><td><span class="pill ok">위임 중</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- 탭 3: 포탈 콘텐츠 및 공지/알림 운영 -->
+          <div id="tab-content" class="tab-pane">
+            <div class="content-header">
+              <div>
+                <h1>📢 포탈 콘텐츠 및 공지/알림 운영</h1>
+                <p>전사 및 부서별 공지사항, 팝업 배너, 시스템 정기점검 푸시 알림을 작성하고 스케줄링합니다.</p>
+              </div>
+              <button class="btn btn-primary" onclick="alert('새 공지사항 등록 에디터가 열립니다.')">+ 신규 공지 작성</button>
+            </div>
+
+            <div class="ep-card">
+              <div class="ep-card-title"><h2>등록된 전사 공지 및 팝업 배너 목록</h2></div>
+              <div class="ep-table-wrap">
+                <table class="ep-table">
+                  <thead><tr><th>분류</th><th>공지 제목</th><th>게시 기간</th><th>노출 타겟</th><th>팝업 여부</th><th>조회수</th><th>관리</th></tr></thead>
+                  <tbody>
+                    <tr><td><span class="badge-purple">시스템점검</span></td><td><strong>[정기] 2026년 11월 전사 시스템 보안 패치 안내</strong></td><td>11-26 ~ 11-30</td><td>전 임직원</td><td><span class="pill ok">활성</span></td><td>1,208</td><td><button class="btn btn-secondary" style="font-size: 0.72rem; padding: 2px 6px;">수정</button></td></tr>
+                    <tr><td><span class="badge-green">경영공지</span></td><td>2027년도 사업계획 수립 및 ERP 예산 편성 일정 안내</td><td>11-20 ~ 12-15</td><td>부서장 이상</td><td><span class="pill warn">미노출</span></td><td>342</td><td><button class="btn btn-secondary" style="font-size: 0.72rem; padding: 2px 6px;">수정</button></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- 탭 4: 대시보드 위젯 및 UI 레이아웃 관리 -->
+          <div id="tab-widgets" class="tab-pane">
+            <div class="content-header">
+              <div>
+                <h1>🧩 대시보드 위젯 및 UI 레이아웃 관리</h1>
+                <p>Mother 포털 메인 화면의 위젯 배치 순서, 기본 노출 항목 및 부서별 템플릿을 제어합니다.</p>
+              </div>
+              <button class="btn btn-primary" onclick="alert('위젯 레이아웃 변경사항이 저장되었습니다.')">레이아웃 저장</button>
+            </div>
+
+            <div class="ep-card">
+              <div class="ep-card-title"><h2>메인 대시보드 위젯 활성화 및 순서 제어</h2></div>
+              <div class="widget-item">
+                <div><strong>1. 통합 결재 대기 및 To-Do 위젯</strong> <small style="color: #64748b;">(전사 공통 기본 노출)</small></div>
+                <span class="pill ok">필수 고정</span>
+              </div>
+              <div class="widget-item">
+                <div><strong>2. 전사 핵심 경영 KPI 요약 (EIS 연동)</strong> <small style="color: #64748b;">(임원 및 팀장 템플릿)</small></div>
+                <input type="checkbox" checked />
+              </div>
+              <div class="widget-item">
+                <div><strong>3. 시스템 바로가기 퀵 그리드 (10대 업무시스템)</strong> <small style="color: #64748b;">(아이콘 바로가기)</small></div>
+                <input type="checkbox" checked />
+              </div>
+              <div class="widget-item">
+                <div><strong>4. 공지사항 및 시스템 운영 알림</strong> <small style="color: #64748b;">(최신 5건 노출)</small></div>
+                <input type="checkbox" checked />
+              </div>
+            </div>
+          </div>
+
+          <!-- 탭 5: 현업 활용도 및 라이선스 현황 리포트 -->
+          <div id="tab-usage" class="tab-pane">
+            <div class="content-header">
+              <div>
+                <h1>📊 현업 활용도 및 라이선스 현황 리포트</h1>
+                <p>시스템별/부서별 접속 통계, 장기 미사용 라이선스를 분석하여 IT 비용을 최적화합니다.</p>
+              </div>
+              <button class="btn btn-secondary" onclick="revokeIdleLicenses()">미사용 라이선스 일괄 회수</button>
+            </div>
+
+            <div class="ep-kpi-grid">
+              <div class="ep-kpi-card good"><span>월간 활성 사용자(MAU)</span><strong>94.2%</strong><small>1,345명 접속</small></div>
+              <div class="ep-kpi-card warn"><span>30일 이상 미접속자</span><strong id="idle-license-count">8명</strong><small>회수 추천 대상</small></div>
+              <div class="ep-kpi-card good"><span>라이선스 절감 예상액</span><strong>₩ 4,200,000 /월</strong><small>고비용 CAD/ERP 계정</small></div>
+              <div class="ep-kpi-card good"><span>가장 활발한 모듈</span><strong>AX-ERP</strong><small>일 평균 8,400 세션</small></div>
+            </div>
+
+            <div class="ep-card">
+              <div class="ep-card-title"><h2>부서별 시스템 활용도 현황</h2></div>
+              <div style="display: flex; flex-direction: column; gap: 12px;">
+                <div>
+                  <div style="display: flex; justify-content: space-between; font-size: 0.82rem;">
+                    <span>제조본부 (MES, WMS, PP/MRP)</span><strong>96.8% 활용</strong>
+                  </div>
+                  <div class="bar-visual"><div class="bar-fill" style="width: 96.8%;"></div></div>
+                </div>
+                <div>
+                  <div style="display: flex; justify-content: space-between; font-size: 0.82rem;">
+                    <span>연구개발본부 (PLM, R&amp;D)</span><strong>91.4% 활용</strong>
+                  </div>
+                  <div class="bar-visual"><div class="bar-fill" style="width: 91.4%;"></div></div>
+                </div>
+                <div>
+                  <div style="display: flex; justify-content: space-between; font-size: 0.82rem;">
+                    <span>경영지원본부 (ERP, CRM)</span><strong>88.5% 활용</strong>
+                  </div>
+                  <div class="bar-visual"><div class="bar-fill" style="width: 88.5%;"></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      function switchTab(tabId, btn) {
+        document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.sidebar-nav button').forEach(el => el.classList.remove('active'));
+
+        const targetPane = document.getElementById('tab-' + tabId);
+        if (targetPane) targetPane.classList.add('active');
+
+        if (btn) {
+          btn.classList.add('active');
+        } else {
+          const matchingBtn = document.querySelector(`.tab-btn[onclick*="${tabId}"]`);
+          if (matchingBtn) matchingBtn.classList.add('active');
+        }
+      }
+
+      const AMP_API = 'http://localhost:4120/api/v1/amp';
+      const ampHeaders = () => ({ Authorization: `Bearer ${window.AX_ACCESS_TOKEN || ''}` });
+
+      async function revokeIdleLicenses() {
+        const response = await fetch(`${AMP_API}/licenses/revoke-idle`, { method: 'POST', headers: { ...ampHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ idleThresholdDays: 30 }) });
+        const body = await response.json().catch(() => ({}));
+        if (response.ok) document.getElementById('idle-license-count').textContent = `${body.revokedCount}명`;
+        alert(response.ok ? `라이선스 회수 완료\n${body.revokedCount}건` : `라이선스 회수 실패\n${body.detail || response.status}`);
+      }
+    </script>
+      <script src="./ax-common.js"></script>
+  </body>
+</html>

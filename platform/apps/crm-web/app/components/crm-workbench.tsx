@@ -36,8 +36,8 @@ function nextStage(stage: string) {
 
 function PortalShell({ children }: { children: ReactNode }) {
   return <main className="mes-shell">
-    <header className="mes-header"><div className="mes-brand"><strong>CRM Portal</strong><span>CRM HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 고객, Lead, Opportunity 검색</span><span className="mes-user">● CRM 관리자</span></div></header>
-    <nav className="mes-nav" aria-label="CRM 업무 메뉴"><span>⌂</span><span>MY</span><span className="active">Lead</span><span>Opportunity</span><span>고객 정보</span><span>서비스 요청</span><span>고객 클레임</span><span>영업 분석</span></nav>
+    <header className="mes-header"><div className="mes-brand"><strong>AX-CRM</strong><span>CRM HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 고객, Lead, Opportunity 검색</span><span className="mes-user">● CRM 관리자</span></div></header>
+    <nav className="mes-nav" aria-label="CRM 업무 메뉴"><span title="홈"><svg className="ax-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span>☆ MY</span><div className="mes-nav-divider" /><span className="active">Lead</span><span>Opportunity</span><span>고객 정보</span><span>서비스 요청</span><span>고객 클레임</span><span>영업 분석</span></nav>
     <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>Lead</strong><small>3개 그룹 · 5개 메뉴</small></div><section><h2>영업 관리</h2><span>• Lead</span><span>• Opportunity</span></section><section><h2>고객 서비스</h2><span>• Service Request</span><span>• Customer Claim</span></section><section><h2>고객 정보</h2><span>• 고객 현황</span></section></aside><div className="mes-content">{children}</div></div>
   </main>;
 }

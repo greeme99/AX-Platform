@@ -1,0 +1,65 @@
+openapi: 3.1.0
+info:
+  title: AX-IMP API
+  version: 1.0.0
+servers:
+  - url: http://localhost:4110/api/v1/imp
+security:
+  - bearerAuth: []
+paths:
+  /sso-policy:
+    get:
+      summary: SSO 정책 조회
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+    put:
+      summary: SSO 정책 수정
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /pipelines:
+    get:
+      summary: I/F 파이프라인 조회
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+  /pipelines/{pipelineId}/retry:
+    post:
+      summary: 실패 파이프라인 재전송
+      parameters:
+        - { name: pipelineId, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /systems/{systemCode}/ping:
+    post:
+      summary: 등록 시스템 상태 점검
+      parameters:
+        - { name: systemCode, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+  /standards:
+    get:
+      summary: AX-EP 개발 표준 규칙집 조회
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+    put:
+      summary: AX-EP 개발 표준 규칙집 개정
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [version, changeSummary, markdown] } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '403': { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 1 } }
+  responses:
+    Success: { description: 성공 }
+    Problem: { description: RFC 9457 Problem Details, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  schemas:
+    Problem: { type: object, required: [type, title, status], properties: { type: { type: string }, title: { type: string }, status: { type: integer }, detail: { type: string } } }

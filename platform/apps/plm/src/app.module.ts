@@ -6,13 +6,14 @@ import { CommonModule } from "./common/common.module";
 import { IdempotencyInterceptor } from "./common/idempotency.interceptor";
 import { ProblemDetailsFilter } from "./common/problem-details.filter";
 import { HealthController } from "./health.controller";
+import { RdmIntegrationController } from "./integration/rdm-integration.controller";
 import { PrismaModule } from "./prisma/prisma.module";
 import { ProductsModule } from "./products/products.module";
 import { StructuresModule } from "./structures/structures.module";
 
 @Module({
   imports: [PrismaModule, CommonModule, ProductsModule, StructuresModule],
-  controllers: [HealthController],
+  controllers: [HealthController, RdmIntegrationController],
   providers: [
     { provide: APP_GUARD, useClass: PlmAuthGuard },
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },

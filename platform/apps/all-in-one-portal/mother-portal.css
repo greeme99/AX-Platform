@@ -1,0 +1,420 @@
+/* AX-EP Enterprise Portal — Mother 모듈 (AX-EP, AX-IMP, AX-AMP) 공통 디자인 시스템 */
+:root {
+  --primary: #1565c0;
+  --primary-hover: #1565c0;
+  --primary-soft: #e9f3ff;
+  --navy-dark: #111b3d;
+  --navy-bar: #1b2a57;
+  --navy-hover: #233770;
+  --text-main: #172033;
+  --text-sub: #65758d;
+  --bg-body: #eef2f7;
+  --card-bg: #ffffff;
+  --border-color: #d9e1ed;
+  --success: #16a34a;
+  --warning: #f59e0b;
+  --danger: #dc2626;
+  --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font-family);
+  background: var(--bg-body);
+  color: var(--text-main);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── 1. GNB 플랫폼 헤더 ────────────────────────────────── */
+.ep-header {
+  min-height: 60px;
+  background: var(--navy-dark);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  gap: 16px;
+  position: relative;
+  z-index: 40;
+}
+.ep-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+}
+.ep-brand strong {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.ep-badge {
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 8px;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
+}
+.ep-badge.imp { background: #7c3aed; }
+.ep-badge.amp { background: #047857; }
+.ep-badge.hrp { background: #0369a1; }
+
+.ep-search {
+  flex: 1;
+  max-width: 380px;
+  position: relative;
+}
+.ep-search input {
+  width: 100%;
+  background: #182653;
+  border: 1px solid #263968;
+  border-radius: 6px;
+  padding: 8px 14px 8px 34px;
+  color: #fff;
+  font-size: 0.82rem;
+  outline: none;
+  transition: all 0.2s;
+}
+.ep-search input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59,130,246,0.25);
+}
+.ep-search::before {
+  content: "⌕";
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #aebbd6;
+  font-size: 0.95rem;
+}
+
+.ep-tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.84rem;
+  color: #c9d3e8;
+}
+.ep-tools a, .ep-tools button {
+  color: inherit;
+  text-decoration: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.ep-tools .btn-sm {
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.2);
+  padding: 8px 12px;
+  border-radius: 5px;
+  color: #fff;
+  font-size: 0.75rem;
+  transition: all 0.15s;
+}
+.ep-tools .btn-sm:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+/* ── 2. 네비게이션 탭바 ────────────────────────────────── */
+.ep-nav {
+  min-height: 48px;
+  background: var(--navy-bar);
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  padding: 0 16px;
+  gap: 2px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.ep-nav a, .ep-nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  min-width: 68px;
+  color: #c4cde0;
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: none;
+  border: none;
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  position: relative;
+}
+.ep-nav a:hover:not(.active), .ep-nav button:hover:not(.active) {
+  color: #fff;
+  background: var(--navy-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+}
+.ep-nav a.active, .ep-nav button.active {
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.24);
+}
+.ep-nav-divider {
+  width: 1px;
+  height: 20px;
+  background: rgba(255,255,255,0.2);
+  align-self: center;
+  margin: 0 6px;
+}
+.nav-tag-imp {
+  background: #7c3aed;
+  color: #fff;
+  font-size: 0.875rem;
+  padding: 4px 8px;
+  border-radius: 3px;
+  margin-left: 5px;
+}
+.nav-tag-amp {
+  background: #047857;
+  color: #fff;
+  font-size: 0.875rem;
+  padding: 4px 8px;
+  border-radius: 3px;
+  margin-left: 5px;
+}
+
+/* ── 3. 워크스페이스 레이아웃 ────────────────────────────── */
+.ep-workspace {
+  flex: 1;
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px;
+}
+.ep-layout-split {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 20px;
+}
+
+/* ── 4. 사이드바 (LNB) ────────────────────────────────── */
+.ep-sidebar {
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  overflow: hidden;
+  height: fit-content;
+}
+.sidebar-head {
+  padding: 16px 18px;
+  background: #192957;
+  color: #fff;
+}
+.sidebar-head h2 { font-size: 1.05rem; font-weight: 700; margin-bottom: 2px; }
+.sidebar-head small { color: #aebbd6; font-size: 0.76rem; }
+.sidebar-nav { padding: 10px 0; }
+.sidebar-nav .nav-group-title {
+  padding: 10px 18px 4px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #52606d;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.sidebar-nav a, .sidebar-nav button {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 18px;
+  color: #45546b;
+  font-size: 0.85rem;
+  text-decoration: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.sidebar-nav a:hover, .sidebar-nav button:hover {
+  background: #f1f5f9;
+  color: var(--primary);
+}
+.sidebar-nav .active {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* ── 5. 메인 컨텐츠 영역 ────────────────────────────────── */
+.ep-content {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.content-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 14px;
+}
+.content-header h1 {
+  font-size: 1.45rem;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.content-header p {
+  color: var(--text-sub);
+  font-size: 0.84rem;
+  margin-top: 3px;
+}
+
+/* ── 6. 카드 및 패널 스타일 ────────────────────────────── */
+.ep-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+.ep-card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #edf2f7;
+  padding-bottom: 10px;
+}
+.ep-card-title h2, .ep-card-title h3 {
+  font-size: 1.02rem;
+  color: #1e293b;
+  font-weight: 700;
+}
+.ep-table .btn {
+  min-height: 32px;
+  padding: 8px 10px !important;
+  font-size: 0.875rem !important;
+}
+
+/* ── 7. KPI 그리드 ────────────────────────────────────── */
+.ep-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+.ep-kpi-card {
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 16px;
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+.ep-kpi-card.good, .ep-kpi-card.warn, .ep-kpi-card.danger { border-bottom-color: var(--border-color); }
+.ep-kpi-card span { font-size: 0.78rem; color: #64748b; font-weight: 600; }
+.ep-kpi-card strong { display: block; font-size: 1.8rem; color: #0f172a; margin: 6px 0 2px; }
+.ep-kpi-card small { font-size: 0.74rem; color: #64748b; }
+
+/* ── 8. 데이터 테이블 ──────────────────────────────────── */
+.ep-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: #fff;
+}
+.ep-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  text-align: left;
+}
+.ep-table th {
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 700;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+.ep-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+  white-space: nowrap;
+}
+.ep-table tr:hover td {
+  background: #f8fafc;
+}
+
+/* ── 9. 배지 & 상태 알약 ───────────────────────────────── */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.pill.ok { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+.pill.warn { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+.pill.err { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+.pill.info { background: #dbeafe; color: #1d4ed8; border: 1px solid #bfdbfe; }
+
+/* ── 10. 폼 컨트롤 및 버튼 ─────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.15s;
+}
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-secondary { background: #fff; border-color: #cbd5e1; color: #334155; }
+.btn-secondary:hover { background: #f8fafc; }
+.btn-danger { background: var(--danger); color: #fff; }
+
+.input-text, .select-box {
+  padding: 7px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  font-size: 0.82rem;
+  color: #1e293b;
+  outline: none;
+}
+.input-text:focus, .select-box:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(21,101,192,0.15);
+}
+
+/* ── 11. 반응형 ────────────────────────────────────────── */
+@media (max-width: 1024px) {
+  .ep-layout-split { grid-template-columns: 1fr; }
+  .ep-sidebar { display: none; }
+  .ep-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 640px) {
+  .ep-kpi-grid { grid-template-columns: 1fr; }
+  .ep-header { padding: 0 14px; }
+  .ep-search { display: none; }
+}

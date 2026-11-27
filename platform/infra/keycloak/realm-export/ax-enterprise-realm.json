@@ -19,10 +19,61 @@
       { "name": "mdm:viewer", "description": "MDM 조회" },
       { "name": "mdm:operator", "description": "MDM DRAFT 생성" },
       { "name": "mdm:supervisor", "description": "MDM 승인 (Q4)" },
-      { "name": "mdm:admin", "description": "MDM 채번·코드 관리" }
+      { "name": "mdm:admin", "description": "MDM 채번·코드 관리" },
+      { "name": "portal-admin", "description": "AX Portal 전체 SSO 권한 (관리자)" },
+      { "name": "portal-master", "description": "AX Portal 전체 SSO 권한 (마스터)" },
+      { "name": "portal-pmo", "description": "AX Portal 전체 SSO 권한 (PMO)" }
     ]
   },
   "clients": [
+    {
+      "clientId": "ax-platform-web",
+      "name": "AX Enterprise Portal (All-in-One)",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "+" },
+      "redirectUris": [
+        "http://localhost:3010/*",
+        "http://localhost:3010/",
+        "http://127.0.0.1:3010/*",
+        "http://127.0.0.1:3010/"
+      ],
+      "webOrigins": [
+        "http://localhost:3010",
+        "http://127.0.0.1:3010",
+        "+"
+      ],
+      "defaultClientScopes": ["ax-claims", "profile", "email", "roles", "web-origins"],
+      "protocolMappers": [
+        {
+          "name": "entitled-systems",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "entitled_systems",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "portal-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "portal_roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
     {
       "clientId": "ax-mes-web",
       "name": "AX MES Portal (Web)",
@@ -30,10 +81,34 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "attributes": { "pkce.code.challenge.method": "S256" },
+      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "+" },
       "redirectUris": ["http://localhost:3000/*"],
       "webOrigins": ["http://localhost:3000"],
-      "defaultClientScopes": ["ax-claims", "profile", "email", "basic"]
+      "defaultClientScopes": ["ax-claims", "profile", "email", "roles", "web-origins"]
+    },
+    {
+      "clientId": "ax-erp-web",
+      "name": "AX ERP Portal (Web)",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "+" },
+      "redirectUris": ["http://localhost:5183/*"],
+      "webOrigins": ["http://localhost:5183"],
+      "defaultClientScopes": ["ax-claims", "profile", "email", "roles", "web-origins"]
+    },
+    {
+      "clientId": "ax-rnd-web",
+      "name": "AX R&D Hub (Web)",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "+" },
+      "redirectUris": ["http://localhost:3007/*"],
+      "webOrigins": ["http://localhost:3007"],
+      "defaultClientScopes": ["ax-claims", "profile", "email", "roles", "web-origins"]
     },
     {
       "clientId": "ax-mes-api",
@@ -43,10 +118,135 @@
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
       "secret": "dev-only-secret-change-me",
-      "defaultClientScopes": ["ax-claims", "profile", "email", "basic"]
+      "defaultClientScopes": ["ax-claims", "profile", "email"]
     }
   ],
+  "defaultDefaultClientScopes": ["email", "profile", "roles", "web-origins", "ax-claims"],
   "clientScopes": [
+    {
+      "name": "email",
+      "description": "OpenID Connect built-in scope: email",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true" },
+      "protocolMappers": [
+        {
+          "name": "email",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "email",
+            "claim.name": "email",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "email verified",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "emailVerified",
+            "claim.name": "email_verified",
+            "jsonType.label": "boolean",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "profile",
+      "description": "OpenID Connect built-in scope: profile",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true" },
+      "protocolMappers": [
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "full name",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-full-name-mapper",
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "given name",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "firstName",
+            "claim.name": "given_name",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "family name",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "lastName",
+            "claim.name": "family_name",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "roles",
+      "description": "OpenID Connect scope for add user roles to the access token",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "false", "display.on.consent.screen": "true" },
+      "protocolMappers": [
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "realm_access.roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "web-origins",
+      "description": "OpenID Connect scope for add allowed web origins to the access token",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "false", "display.on.consent.screen": "false" },
+      "protocolMappers": [
+        {
+          "name": "allowed web origins",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-allowed-origins-mapper",
+          "config": {}
+        }
+      ]
+    },
     {
       "name": "ax-claims",
       "description": "AX 표준 클레임 (08 문서 §3)",

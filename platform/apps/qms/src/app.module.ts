@@ -5,12 +5,13 @@ import { QmsAuthGuard } from "./auth/qms-auth";
 import { ArchiveRelay } from "./common/archive-relay.service";
 import { IdempotencyInterceptor, PlatformService, ProblemDetailsFilter } from "./common/platform";
 import { HealthController } from "./health.controller";
+import { QmsEventsController } from "./integration/qms-events.controller";
 import { PrismaModule } from "./prisma/prisma";
 import { QualityController } from "./quality/quality.controller";
 import { QualityService } from "./quality/quality.service";
 
 @Module({
-  imports: [PrismaModule], controllers: [HealthController, QualityController],
+  imports: [PrismaModule], controllers: [HealthController, QualityController, QmsEventsController],
   providers: [ArchiveRelay, PlatformService, QualityService, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
 })
 export class AppModule {}

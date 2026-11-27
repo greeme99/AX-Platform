@@ -53,9 +53,9 @@ async function authorize({ silent }) {
     client_id: clientId,
     redirect_uri: callbackUrl(),
     response_type: 'code',
-    // openid는 필수다. 없으면 Keycloak 26 userinfo가 insufficient_scope(403)를 반환해
-    // ERP/R&D의 토큰 교환이 전부 실패한다.
-    scope: 'openid ax-claims',
+    // openid는 필수다. 없으면 Keycloak 26 userinfo가 insufficient_scope(403)를 반환하고
+    // email·profile이 없으면 userinfo 응답에 email·name이 누락될 수 있다.
+    scope: 'openid email profile ax-claims',
     code_challenge: await challengeFor(verifier),
     code_challenge_method: 'S256',
     state,
@@ -130,8 +130,10 @@ function applyEntitlements(profile) {
 }
 
 function showSignedIn(label) {
-  document.querySelector('[data-sso-user]').textContent = `● ${label}`;
-  document.querySelector('[data-sso-login]').hidden = true;
+  const userEl = document.querySelector('[data-sso-user]');
+  if (userEl) { userEl.textContent = `● ${label}`; userEl.hidden = true; }
+  const loginBtn = document.querySelector('[data-sso-login]');
+  if (loginBtn) loginBtn.hidden = true;
 }
 
 /** 콜백 파라미터를 소비한다. 로그인에 성공하면 true, 콜백이 아니면 false. */
@@ -159,6 +161,17 @@ async function completeLogin() {
   const profile = await readProfile(accessToken);
   cleanCallbackUrl();
   const decision = applyEntitlements(profile);
+  const sharedUser = {
+    name: profile.name || profile.preferred_username || profile.email || '사용자',
+    email: profile.email || '',
+  };
+  window.AX_USER = sharedUser;
+  window.AX_LOGOUT = () => {
+    sessionStorage.removeItem(pendingKey);
+    sessionStorage.removeItem(silentAttemptKey);
+  };
+  // 전 모듈 공통 셸(ax-common.js)이 사용자 표시에 쓰도록 쿠키로 공유한다. 쿠키는 포트와 무관하게 localhost 전체에 공유된다.
+  document.cookie = `ax_user=${encodeURIComponent(JSON.stringify(sharedUser))}; path=/; max-age=28800; SameSite=Lax`;
   const tierLabel = { 1: '전체 SSO', 2: '등록 시스템 SSO', 3: '개별 로그인' }[decision.tier];
   showSignedIn(profile.email ? `${profile.email} · ${tierLabel}` : `SSO 로그인됨 · ${tierLabel}`);
   return true;

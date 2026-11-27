@@ -1,0 +1,175 @@
+# AX-EP 개발 표준 규칙집 (Development Standards)
+
+| 항목 | 내용 |
+|---|---|
+| 문서 ID | AX-EP-STD-001 |
+| 버전 | v1.3 (2026-11-27) |
+| 관리 주체 | **AX-IMP** (전산팀 MIS). 이 문서는 IMP 화면의 `6. 개발 표준 규칙집` 탭에서 열람하며 개정도 IMP 담당이 수행한다. |
+| 원본 파일 | `AX-Platform/platform/apps/all-in-one-portal/dev-standards.md` (단일 원본, 복제 금지) |
+| 적용 대상 | 기존 13개 모듈과 향후 추가되는 모든 신규 모듈 (Codex Rust 모듈 AX-IMP, AX-AMP, AX-HRP 포함) |
+| 상위 기준 | 06 Platform Standard ADR(v1.11), 루트 `AGENTS.md`, 사용자 지시 |
+
+> 신규 모듈은 착수 전 8장 체크리스트를 통과해야 하며, 규칙 변경이 필요하면 코드 수정 전에 IMP 담당에게 개정을 요청한다.
+
+## 1. 우선순위와 개정 절차
+
+1. 사용자의 현재 지시와 승인된 프로젝트 의사결정
+2. 06 Platform Standard ADR 의 Approved 또는 Baselined ADR
+3. 이 규칙집 (UI·인증·연계 공통 규칙)
+4. 모듈별 `CLAUDE.md`, `context.md`, `task-plan.md`
+
+규칙 ID 는 `STD-영역-번호` 형식이며 삭제하지 않고 `Deprecated` 로 표기한다. 개정할 때는 10장 이력에 일자, 변경 규칙, 사유를 기록한다.
+
+## 2. 아키텍처·기술 표준 (기존 ADR 승계)
+
+| 규칙 ID | 영역 | 규칙 | 근거 |
+|---|---|---|---|
+| STD-ARC-01 | Frontend | Next.js 단일 LTS + React 19 + TypeScript strict + Tailwind. 시스템별 자율 버전 금지 | ADR-001 |
+| STD-ARC-02 | Backend | 도메인 서비스는 NestJS + Prisma 6 + PostgreSQL. 스키마 분리, Shared Schema 금지. AI 계층만 Python 허용 | ADR-002, 008 |
+| STD-ARC-03 | Repo | 모노레포 `packages/`(design-system, auth, api-client, event-schema, config) + `apps/`. `packages` 는 플랫폼 팀 소유이며 직접 수정 금지, 백로그로 제안 | ADR-003 |
+| STD-ARC-04 | API | REST + OpenAPI 3.1, `/api/v1/`, RFC 9457 오류 모델, 쓰기 API 는 Idempotency-Key, Contract-First | ADR-004 |
+| STD-ARC-05 | Event | CloudEvents 1.0, 명명 `com.ax.{domain}.{entity}.{action}.v{n}`, Outbox, 멱등 소비, DLQ | ADR-005, 014 |
+| STD-ARC-06 | IAM | OIDC SSO(Keycloak), JWT 검증은 `packages/auth`, 자체 사용자 테이블·세션 금지 | ADR-006 |
+| STD-ARC-07 | 데이터 | 데이터 소유권 매트릭스 준수. 타 도메인 DB 직접 JOIN, FK, Dual Write 금지 | ADR-007, 009~011 |
+| STD-ARC-08 | 검증 | E2E 관통 판정은 우회 없이 실제 연동으로 수행한다 (P-B5~P-B8) | ADR-022 |
+| STD-ARC-09 | 협업 | 변경 소유권과 병행 개발 규칙을 따른다. 타 시스템 코드는 승인된 API·Event 계약과 Mock 으로만 연계한다 | ADR-021 |
+| STD-ARC-10 | Rust 모듈 | Codex 가 개발하는 Rust 모듈은 OpenAPI 계약, CloudEvents, Keycloak JWT 검증을 동일하게 따르며 Antigravity 가 I/F·관통테스트 가이드를 제공한다 | 협업 문서 |
+
+## 3. 플랫폼 레지스트리
+
+| 모듈 | Web | API | Keycloak client | 비고 |
+|---|---|---|---|---|
+| AX-EP Portal | 3010 | - | `ax-platform-web` | All-in-One 진입점 |
+| AX-MES | 3000 | 4000 | `ax-mes-web` | |
+| AX-PLM | 3001 | 4040 | (예정) `ax-plm-web` | |
+| AX-WMS | 3002 | 4030 | (예정) `ax-wms-web` | |
+| AX-CRM | 3003 | 4060 | (예정) `ax-crm-web` | |
+| AX-QMS | 3004 | 4070 | (예정) `ax-qms-web` | |
+| AX-FPnMRP | 3006 | 4140 | (예정) `ax-fpnmrp-web` | Rust · Asprova APS+SCP 벤치마크 (frePPLe+OR-Tools+Timefold) |
+| AX-R&D | 3007 | 4080 | `ax-rnd-web` | |
+| AX-EIS | 3008 | 4100 | (예정) `ax-eis-web` | |
+| AX-SCM | 3009 | 4090 | (예정) `ax-scm-web` | |
+| AX-ERP | 5183 | 4020, 8000 | `ax-erp-web` | |
+| AX-IMP | `3011` (또는 portal 내 `imp.html`) | 4110 | `ax-platform-web` | Rust · 최종 기준 (EDP-SPEC-028) |
+| AX-AMP | `3012` (또는 portal 내 `amp.html`) | 4120 | `ax-platform-web` | Rust · 최종 기준 (EDP-SPEC-028) |
+| AX-HRP | `3013` (또는 portal 내 `hrp.html`) | 4130 | `ax-platform-web` | Rust · 최종 기준 (EDP-SPEC-028) |
+| 플랫폼 공통 | MDM 4010, Archive 4050, Gateway 8080, Keycloak 8081, PostgreSQL 15432 | | | |
+
+신규 모듈은 이 표에 포트와 client ID 를 먼저 등록한 뒤 착수한다. Keycloak client 명명은 `ax-{code}-web` 이며 Authorization Code + PKCE(S256) 공개 클라이언트로 `infra/keycloak/seed-web-sso-clients.sh` 와 realm export 에 함께 반영한다.
+
+## 4. UI 공통 표준
+
+### 4.1 기존 표준 (승계)
+
+| 규칙 ID | 규칙 |
+|---|---|
+| STD-UI-00 | 화면은 3단 구조를 따른다. GNB 헤더(높이 60px, `#111b3d`), 메뉴 탭바(높이 52px, `#1b2a57`, 활성 `#1976d2`, hover `#233770` 상승 효과), 사이드바 머리글(`#1b2a57`). 브랜드는 `AX-XXX` + `XXX HQ` 배지로 표기한다. |
+| STD-UI-00a | 대시보드 룩앤필은 `ax-dashboard.tsx`(KPI 카드 그리드 + 메뉴 그리드)를 단일 원본으로 사용한다. |
+| STD-UI-00b | 메인 화면 카드 순서는 기간 업무 시스템, System Management(AX-IMP, AX-AMP), Platform Services 순이다. |
+| STD-UI-00c | 한국어 문장 끝에는 콜론을 쓰지 않는다. |
+
+### 4.2 신규 공통 규칙 (2026-11-26)
+
+| 규칙 ID | 규칙 | 기준 모듈 |
+|---|---|---|
+| STD-UI-01 | **최근 접속 메뉴.** 모든 모듈의 메뉴 탭 아래에 최근 접속한 메뉴를 **최근 5개만** 표시한다. 시스템명과 메뉴명을 함께 보여 주고 모듈 간 공유하며, 모듈 자체의 중복 최근/MDI 가로 탭바는 제거한다. | AX-ERP |
+| STD-UI-02 | **AX-EP 가기.** 모든 모듈 헤더 우측에 동일한 `AX-EP` 이동 버튼(집 아이콘 + 텍스트)을 둔다. 포털 자체 화면은 제외한다. | 공통 |
+| STD-UI-03 | **탭 폰트.** 메뉴 탭의 폰트 크기와 굵기는 AX-EP 기준 `0.9rem`, `700` 으로 통일한다. | AX-EP |
+| STD-UI-04 | **화면 모드.** 라이트·다크 전환 토글 배지는 EIS 의 알약형 토글 디자인과 공식 다크 팔레트(`#0f1117`/`#1a1d27`/`#22263a`/`#2e3352`)로 통일하며, 상단 헤더나 사용자 드롭다운에 중복 노출하지 않고 **사용자 `설정(환경 설정) > 화면 · 알림 · 이력` (`화면 테마`) 내부에만** 단일 배치해 전 모듈이 선택값을 공유한다. | AX-EIS |
+| STD-UI-05 | **홈 아이콘.** 메뉴 탭의 홈은 글리프(⌂)나 텍스트가 아니라 집 아이콘 한 가지로 통일한다. | AX-MES |
+| STD-UI-06 | **사용자 메뉴.** `AX-EP` 메인 화면을 포함한 모든 모듈 헤더 우측 끝의 사용자 표시(아바타 + 이름 + ▾) 드롭다운은 요약 카드, `내 정보`, `설정`, `로그아웃` 및 글로벌 엔터프라이즈 4대 표준 영역(4.4절)을 전 모듈에 공통 제공한다. 별도 이름 배지나 로그아웃 버튼을 중복 배치하지 않는다. | AX-MES · 공통 |
+| STD-UI-07 | **적용 방식.** 모듈은 UI 를 직접 구현하지 않고 공통 스크립트 `ax-common.js` 한 줄을 로드한다. 4.3 훅 규약을 따른다. | 공통 |
+| STD-UI-08 | **사이드바 보이기·숨기기 및 폭 조절.** 좌측 사이드바(`<aside>`)가 있는 모든 모듈은 사이드바 머리글(`#1b2a57`) 우측에 AX-ERP 기준 접기·펼치기 토글 버튼(`PanelLeftClose` / `PanelLeftOpen`)과 우측 경계 마우스 드래그 핸들을 제공한다. 드래그 폭이 임계치(`140px`) 미만이면 `56px`(`w-14`)로 자동 닫힘, `140px` 이상(`140~480px`)이면 자동 열림으로 동작하며 사용자가 조정한 폭(`ax_sidebar_w`)과 접힘 상태(`ax_sidebar`)를 쿠키에 저장해 다음에 열거나 다른 모듈로 이동해도 기억한 폭으로 복원한다. | AX-ERP |
+| STD-UI-09 | **공지·알람 센터.** 모든 모듈 GNB 헤더 우측 클러스터에 AX-MES 기준 종 아이콘 + 미확인 빨간 배지를 둔다. 클릭 시 전사 공지 등록(`+ 공지 등록`), `전체`·`공지사항`·`업무 알람` 필터, `모두 읽음`, 항목 클릭 상세/이동을 지원하는 드롭다운을 제공한다. 별도 중복 알람 종 버튼을 두지 않는다. | AX-MES |
+
+### 4.3 ax-common.js 적용 규약
+
+1. 포털 정적 서버에서 `http://localhost:3010/ax-common.js` 로 제공하며 원본은 `all-in-one-portal/ax-common.js` 이다. 수정은 IMP 담당만 수행한다.
+2. Next.js 는 루트 `layout.tsx` 에서 `next/script`(`afterInteractive`), 그 외 정적 HTML 은 `<script src defer>` 로 로드한다.
+3. 헤더 요소는 `<header>` 를 사용한다. 우측 도구 영역에 `data-ax-tools` 속성을 두면 공통 요소가 그 안에 붙고, 현재 활성 메뉴명 추적 정확도를 위해 헤더에 `data-ax-current-menu="<메뉴명>"` 속성을 둘 수 있다.
+4. 모듈이 자체 사용자 메뉴를 이미 가지고 있으면 사용자 버튼에 `data-ax-user-btn`, 자체 사이드바 토글 버튼을 가지고 있으면 해당 버튼에 `data-ax-sidebar-btn`, 포털형 커스텀 헤더가 자체 사용자 UI 를 유지할 때는 `data-ax-user-native` 를 둔다.
+5. 활성 메뉴 탭 링크·버튼에는 `aria-current="page"`(또는 `.active` 클래스)를 부여하며, 공통 스크립트는 `history.pushState`/`replaceState` 및 `popstate` 이벤트를 감지해 SPA 라우트 전환 시 최근 접속 메뉴 5개를 자동 갱신한다.
+6. 모듈 로그인 상태는 `window.AX_USER = { name, email, empNo, dept, title, roles }` 과 `window.AX_LOGOUT = async () => {...}` 로 공통 스크립트에 알린다. 공통 업무 기본값과 환경설정은 `window.AX_DEFAULTS`, `window.AX_PREFS`(및 `AXCommon.getDefaults()`, `AXCommon.getPreferences()`, `AXCommon.formatDate()`, `AXCommon.formatNumber()`, `ax-prefs-change` 이벤트)로 전 모듈에서 읽을 수 있다. 모듈 실시간 업무 알람은 `window.AX_NOTIFICATIONS = [{ id, kind, tag, title, desc, time, url }]` 로 전달 후 `window.AXCommon?.refreshNotifications?.()` 로 갱신한다. 로그아웃은 모듈 세션 정리 후 공통 스크립트가 Keycloak 단일 로그아웃을 이어서 수행한다. `/login` 경로에서는 공통 클러스터와 최근 접속 메뉴 바를 삽입하지 않는다.
+7. 공유 상태는 쿠키(`ax_theme`, `ax_recent`, `ax_user`, `ax_user_ext`, `ax_defaults`, `ax_prefs`, `ax_sidebar`, `ax_sidebar_w`, `ax_notice_read`, `ax_notices_custom`)로 저장한다. 쿠키는 포트와 무관하게 localhost 전체에서 공유되며 `ax_sidebar_w` 는 사이드바 열림 폭(`140~480px`, 임계치 `140px` 미만 자동 닫힘)을 기억한다. 운영 도메인 전환 시 쿠키 `domain` 속성을 상위 도메인으로 지정해야 한다.
+8. 다크 모드는 전 모듈에서 `html.ax-dark` CSS 변수 및 시맨틱 다크 팔레트 토큰(EIS 기준 `#0f1117` 배경, `#1a1d27` 표면, `#22263a` 보조표면, `#2e3352` 테두리, `#e2e6f0` 텍스트)으로 구현하며 반전 필터(`invert`)를 사용하지 않는다.
+
+### 4.4 사용자 메뉴(`STD-UI-06`) 4대 영역 상세 표준
+
+SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표준을 통합해 우측 상단 사용자 메뉴를 4대 핵심 영역으로 표준화하며 `ax-common.js` 가 전 모듈에 동일하게 제공한다.
+
+| 대분류 | 메뉴 항목 | 포함 정보 및 동작 | 적용 원칙 |
+|---|---|---|---|
+| **1. 내 정보 및 계정** | 프로필 요약 카드 · `내 정보` (`프로필`, `계정·권한`) | 성명·사번·소속 부서·직책(HRP SSOT **읽기 전용**), 비상 연락처·별칭·상태 메시지(포털 편집 가능), 할당 Role·모듈 접근권한·회사/플랜트·접속 서버 환경(`DEV`) | 마스터 데이터 편집권한은 HRP 를 SSOT 로 분리해 오변경을 차단한다. |
+| **2. 업무 기본값 설정** | `설정` (`업무 기본값`, `결재·위임`) | Variant 프리셋(`HQ_STD` / `PLANT_MES` / `GLOBAL_USD`), 회사코드·플랜트·창고·라인·원가센터·구매조직·통화, 부재중(`Out of Office`) 기간·대리인 위임 | RBAC 기반 동적 제어로 현장 작업자(`MES_OPERATOR`)에게는 회계·구매 항목을 숨기고 플랜트·라인만 노출한다. |
+| **3. 시스템 환경 설정** | `설정` (`언어·지역`, `화면·알림·이력`) | 표시 언어·시간대·날짜(YYYY-MM-DD 등)·시간(12h/24h)·숫자 소수점 포맷, 테마(라이트/다크/고대비)·**모듈 열기 방식(`openMode`: 현재 화면 대체 / 새 창으로 열기)**·글꼴 비율·테이블 행 수, 알림 수신 채널·중요도 필터, 단축키(`Ctrl+K`, `Alt+S`, `Esc`), 이력 초기화 | 다국어·엑셀 호환성과 13개 전 모듈의 일관된 창 전환·시인성을 전 모듈 일괄 동기화한다. |
+| **4. 지원 및 세션 종료** | `내 정보` (`도움말·진단`) · `로그아웃` | 모듈 정보·규칙집(`AX-IMP`)·IT 헬프데스크 안내, 관리자 전용 역할 시뮬레이션(Impersonate), 전 모듈 SSO 통합 세션 종료 | 공용 단말기(MES/QMS) 오남용 차단 및 운영자 권한 재현·진단을 지원한다. |
+
+## 5. 인증·계정 표준
+
+| 규칙 ID | 규칙 |
+|---|---|
+| STD-AUTH-01 | **계정 단일화.** 일반 사용자의 로그인 아이디와 비밀번호는 SSO, 개별 모듈 접속, EP 링크 이동에서 모두 같은 Keycloak 계정을 사용한다. 모듈 자체 비밀번호 로그인 화면을 두지 않는다. 개별 모듈 로그인 화면은 Keycloak 로그인으로 이동하는 단일 버튼으로 구성하며 authorization scope 는 `openid email profile ax-claims` 를 필수로 포함한다. |
+| STD-AUTH-02 | 계정의 원본(SoR)은 Keycloak 이다. 도메인 DB 에 사용자가 필요하면 Keycloak 의 verified email 로 매핑하는 프로젝션만 둔다 (ERP, R&D 방식). |
+| STD-AUTH-03 | SSO 3단계 판정. 상위 역할(`portal-admin`, `portal-master`, `portal-pmo`)은 전체 SSO, 등록 시스템 그룹(`sys-*`)이 2개 이상이면 등록 시스템만 SSO, 그 외는 개별 로그인(같은 Keycloak 계정)으로 처리한다. |
+| STD-AUTH-04 | 토큰 수동 입력 방식(Workbench)은 개발 임시 수단이다. 운영 대상 모듈은 PKCE 로그인으로 전환한다. |
+| STD-AUTH-05 | 배포 전 임시 통일 계정은 개발 편의용이며 배포 전에 제거하거나 교체한다. 비밀번호는 문서와 저장소에 남기지 않는다. |
+| STD-AUTH-06 | 로그아웃은 STD-UI-06 의 사용자 메뉴에서만 제공하고, 모듈 세션 정리 후 Keycloak 단일 로그아웃으로 종료한다. |
+
+## 6. 연계(API·Event) 규칙 요약
+
+1. 모듈 간 연계는 승인된 REST 계약과 CloudEvents 만 사용한다.
+2. Event 는 `packages/event-schema` 카탈로그에 먼저 등록하고, 소비자는 Mock 으로 병렬 개발한다.
+3. 쓰기 API 는 Idempotency-Key 를 지원하고 Outbox 로 발행한다.
+4. 관제·분석 도메인은 원천 데이터를 소유하지 않고 소비와 파생만 한다 (ADR-013).
+5. Archive 는 집계하지 않고 보관만 한다 (ADR-024).
+
+## 7. 코딩·협업 규칙 요약 (AGENTS.md 승계)
+
+1. 코딩 전에 가정과 트레이드오프를 밝히고 불확실하면 질문한다.
+2. 요구 이상의 기능이나 추상화를 만들지 않는다.
+3. 요청과 직결된 곳만 수정한다.
+4. 성공 기준을 정하고 검증될 때까지 반복한다.
+5. 한국어 문장 끝에는 콜론을 쓰지 않는다.
+6. 새 소스 파일 첫 줄에 역할을 한 줄 한국어 주석으로 적는다.
+7. 비사소한 작업은 Plan, `checklist.md`, `context-notes.md` 를 먼저 준비한다.
+8. 완료 표시 전에 테스트 또는 빌드를 실행한다.
+9. 논리 단위가 끝나면 시맨틱 커밋을 한다.
+10. 오류는 전체 로그를 읽고 원인을 확정한 뒤 수정한다.
+
+## 8. 신규 모듈 온보딩 체크리스트
+
+- [ ] 3장 레지스트리에 포트, 클라이언트 ID, 스키마, 이벤트 토큰을 등록했다.
+- [ ] Keycloak client(PKCE S256)를 seed 스크립트와 realm export 에 반영했다.
+- [ ] 루트 레이아웃에 `ax-common.js` 한 줄을 추가했다 (STD-UI-07).
+- [ ] 헤더는 `<header>`, 메뉴 탭은 `<nav>` 로 구성하고 홈 탭을 첫 항목에 두었다.
+- [ ] `window.AX_USER`, `window.AX_LOGOUT` 훅을 구현했다 (로그인 모듈).
+- [ ] 사이드바(`aside`) 머리글 구조와 공지·알람 훅(`window.AX_NOTIFICATIONS`)을 확인하고, 자체 최근 바·알람 종·사용자 표시·로그아웃 버튼을 중복 배치하지 않았다.
+- [ ] 로그인 화면은 Keycloak 로그인 버튼 한 개로 구성했다 (STD-AUTH-01).
+- [ ] OpenAPI 계약과 CloudEvents 스키마를 먼저 커밋했다.
+- [ ] 관통 테스트를 실제 연동으로 수행하고 결과를 기록했다.
+- [ ] 이 규칙집 9장 준수 현황표에 행을 추가했다.
+
+## 9. 준수 현황 (2026-11-27, 코드 적용 기준)
+
+브라우저 런타임 검증은 서비스 재기동 후 수행해야 하므로 아래 표는 코드 반영 상태이다.
+
+| 모듈 | 01 최근5 | 02 EP가기 | 03 탭폰트 | 04 모드 | 05 홈아이콘 | 06 사용자메뉴 | 08 사이드바 | 09 공지·알람 | AUTH-01 계정단일 |
+|---|---|---|---|---|---|---|---|---|---|
+| EP 포털 | 적용 | 제외 | 기준 | 적용(토큰 다크) | 기준(집 SVG) | 적용(표준 드롭다운 전환) | 제외(사이드바 없음) | 적용 | SSO (`ax-platform-web`) |
+| IMP, AMP, HRP (Codex Rust) | 적용 | 적용 | 적용 | 적용 | 적용 | 적용 | 적용 | 적용 | 연동 개발 중 (`sync-sso-local` 반영) |
+| ERP | 적용(MdiTabBar 제거) | 적용 | 적용(플랫 `0.9rem`) | 적용 | 적용(집 SVG) | 적용(중복 제거) | 기준(`PanelLeft`) | 적용(`AX_NOTIFICATIONS`) | SSO (`ax-erp-web`) |
+| MES | 적용 | 적용 | 적용(`0.9rem`) | 적용 | 기준(집 SVG) | 적용(공통 4대 사용자 메뉴 통합) | 적용 | 기준(공통 종 센터 통합) | SSO 전용 (`ax-mes-web`) |
+| R&D | 적용(`pushState`+메뉴속성) | 적용 | 적용 | 적용 | 적용(집 SVG) | 적용(중복 제거) | 적용 | 적용(중복 제거) | SSO (`ax-rnd-web`) |
+| EIS | 적용 | 적용 | 적용(`0.9rem`) | 기준(다크 팔레트) | 적용(집 SVG) | 적용(아바타 대체) | 적용 | 적용 | 미적용(무인증) |
+| PLM, WMS, CRM, QMS | 적용 | 적용 | 적용(`0.9rem`) | 적용 | 적용(집 SVG) | 적용 | 적용 | 적용 | 미적용(토큰 수동 입력) |
+| FPnMRP, SCM | 적용(실존 라우트 링크) | 적용 | 적용(`0.9rem`) | 적용 | 적용(집 SVG) | 적용 | 적용 | 적용 | 미적용(무인증) |
+
+미적용 항목은 STD-AUTH-04 에 따라 PKCE 로그인 전환 과제로 관리한다.
+
+## 10. 개정 이력
+
+| 버전 | 일자 | 변경 | 사유 |
+|---|---|---|---|
+| v1.0 | 2026-11-26 | 최초 제정. 기존 ADR·AGENTS·포털 표준 승계 + STD-UI-01~07, STD-AUTH-01~06 신설 | 전체 모듈 공통 항목 표준화와 신규 모듈 개발 규칙집 일원화 |
+| v1.1 | 2026-11-27 | 3장 포트 정정(`IMP 4110`, `AMP 4120`, `HRP 4130`), EIS 시맨틱 다크 팔레트 전환, `pushState`/`data-ax-current-menu`/`/login` 비간섭 규약 추가, SSO 스코프(`openid email profile ax-claims`) 및 9장 준수 현황 갱신 | EDP-SPEC-028 포트 충돌 해소, 반전 필터 결함 제거, R&D·MES SSO 접속 오류 해결 |
+| v1.3 | 2026-11-27 | `STD-UI-06` 사용자 메뉴(`AX-EP` 포털 포함 전 모듈 상시 노출 + 4대 핵심 영역, 4.4절) 및 `STD-UI-04` 화면 모드 토글 배지의 사용자 `환경 설정 > 화면 테마` 단일 일원화, 모듈 열기 방식(`openMode`) 공통 구현 및 `AX-MES` 공통 메뉴 통합 | 글로벌 엔터프라이즈 4대 표준(SAP Fiori·Oracle Fusion·ServiceNow·Microsoft 365) 반영, 중복 UI 제거 및 AX-EP 13개 모듈 창 열기 일원화 |

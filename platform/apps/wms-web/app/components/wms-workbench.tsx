@@ -41,8 +41,8 @@ function remaining(total: string, done: string) {
 
 function PortalShell({ children }: { children: ReactNode }) {
   return <main className="mes-shell">
-    <header className="mes-header"><div className="mes-brand"><strong>WMS Portal</strong><span>WMS HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 창고, 재고, 출하지시 검색</span><span className="mes-user">● WMS 관리자</span></div></header>
-    <nav className="mes-nav" aria-label="WMS 업무 메뉴"><span>⌂</span><span>MY</span><span>입고</span><span className="active">재고</span><span>출고</span><span>Picking</span><span>재고 실사</span><span>물류 분석</span></nav>
+    <header className="mes-header"><div className="mes-brand"><strong>AX-WMS</strong><span>WMS HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 창고, 재고, 출하지시 검색</span><span className="mes-user">● WMS 관리자</span></div></header>
+    <nav className="mes-nav" aria-label="WMS 업무 메뉴"><span title="홈"><svg className="ax-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span>☆ MY</span><div className="mes-nav-divider" /><span>입고</span><span className="active">재고</span><span>출고</span><span>Picking</span><span>재고 실사</span><span>물류 분석</span></nav>
     <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>재고</strong><small>3개 그룹 · 7개 메뉴</small></div><section><h2>재고 관리</h2><span>• 재고 현황</span><span>• Warehouse</span><span>• Location</span></section><section><h2>입고</h2><span>• 입고 확인</span></section><section><h2>출고</h2><span>• 출고 지시</span><span>• Picking</span><span>• Goods Issue</span></section></aside><div className="mes-content">{children}</div></div>
   </main>;
 }

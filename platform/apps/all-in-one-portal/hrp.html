@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AX-HRP | Human Resource Management Portal</title>
+    <link rel="stylesheet" href="./mother-portal.css" />
+    <style>
+      .badge-sky { background: #0369a1; color: #fff; border-radius: 4px; padding: 2px 7px; font-size: 0.7rem; font-weight: 700; }
+      .tab-pane { display: none; }
+      .tab-pane.active { display: flex; flex-direction: column; gap: 18px; }
+      .health-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+      .health-dot.green { background: #22c55e; }
+      .health-dot.amber { background: #f59e0b; }
+      .health-dot.red { background: #ef4444; }
+      .org-tree { padding: 4px 0; font-family: monospace; font-size: 0.85rem; line-height: 1.8; color: #1e293b; }
+      .org-tree .dept-node { padding-left: 20px; border-left: 1px solid #cbd5e1; margin-left: 10px; margin-top: 4px; }
+      .org-tree .dept-badge { background: #e0f2fe; color: #0369a1; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 0.75rem; margin-right: 6px; }
+      .punch-card { background: linear-gradient(135deg, #0369a1 0%, #075985 100%); color: #fff; border-radius: 8px; padding: 20px; display: flex; align-items: center; justify-content: space-between; gap: 20px; box-shadow: 0 4px 14px rgba(0,0,0,0.22); }
+      .punch-time { font-size: 2.2rem; font-weight: 800; font-family: monospace; letter-spacing: 0.05em; }
+    </style>
+  </head>
+  <body>
+    <!-- 1단: GNB 플랫폼 헤더 -->
+    <header class="ep-header">
+      <div style="display: flex; align-items: center; gap: 14px;">
+        <a class="ep-brand" href="./index.html">
+          <strong>AX-HRP</strong>
+          <span class="ep-badge hrp">HRP HQ</span>
+        </a>
+        <span style="font-size: 0.78rem; color: #94a3b8; border-left: 1px solid #334155; padding-left: 12px;">
+          인사·조직·급여·근태 통합 관리 포털
+        </span>
+      </div>
+
+      <div class="ep-search">
+        <input type="text" placeholder="사번, 성명, 부서, 직급, 급여명세, 발령기록 검색" />
+      </div>
+
+      <div class="ep-tools">
+      </div>
+    </header>
+
+    <!-- 2단: 5대 핵심 메뉴 탭바 (입체적 돌출 인터랙션) -->
+    <nav class="ep-nav" aria-label="AX-HRP 메뉴">
+      <a href="./index.html" title="통합 포털 홈">⌂</a>
+      <button type="button" class="tab-btn active" onclick="switchTab('emp', this)">1. 임직원 인사기록 마스터</button>
+      <button type="button" class="tab-btn" onclick="switchTab('org', this)">2. 전사 조직도·부서 관리</button>
+      <button type="button" class="tab-btn" onclick="switchTab('att', this)">3. 근태·휴가 승인 현황</button>
+      <button type="button" class="tab-btn" onclick="switchTab('pay', this)">4. 급여명세·정산 집계</button>
+      <button type="button" class="tab-btn" onclick="switchTab('eval', this)">5. 인사평가·발령 관리</button>
+      <span class="ep-nav-divider"></span>
+      <span style="align-self: center; font-size: 0.72rem; color: #94a3b8; font-weight: 600;">HR Core Tower</span>
+    </nav>
+
+    <!-- 3단: 워크스페이스 레이아웃 (LNB + 관통 컨텐츠) -->
+    <main class="ep-workspace">
+      <div class="ep-layout-split">
+        <!-- 사이드바 (LNB) -->
+        <aside class="ep-sidebar">
+          <div class="sidebar-head">
+            <h2>Human Resources</h2>
+            <small>Talent & Organization Management</small>
+          </div>
+          <div class="sidebar-nav">
+            <div class="nav-group-title">인사 업무 그룹</div>
+            <button class="active" onclick="switchTab('emp')">임직원 마스터 (사원부)</button>
+            <button onclick="switchTab('org')">전사 조직도 & 부서 정원</button>
+            <button onclick="switchTab('att')">실시간 출퇴근 & 휴가관리</button>
+            <button onclick="switchTab('pay')">월별 급여대장 & ERP 전표연계</button>
+            <button onclick="switchTab('eval')">다면 인사평가 & 발령이력</button>
+
+          </div>
+        </aside>
+
+        <!-- 메인 컨텐츠 영역 (5개 탭별 관통 화면) -->
+        <section class="ep-content">
+          <!-- 탭 1: 임직원 인사기록 마스터 -->
+          <div id="tab-emp" class="tab-pane active">
+            <div class="content-header">
+              <div>
+                <h1>👤 임직원 인사기록 마스터 (SSOT)</h1>
+                <p>전사 임직원의 사번, 부서, 직급과 재직 상태를 인사 기준정보로 관리합니다.</p>
+              </div>
+              <span class="pill ok"><i class="health-dot green"></i> 인사 기준정보 관리</span>
+            </div>
+
+            <div class="ep-kpi-grid">
+              <div class="ep-kpi-card good"><span>전사 재직 인원</span><strong>1,428명</strong><small>정규직 1,380 · 계약직 48</small></div>
+              <div class="ep-kpi-card good"><span>금월 신규 입사</span><strong>12명</strong><small>OIDC 계정 자동 발급 완료</small></div>
+              <div class="ep-kpi-card warn"><span>휴직/파견 인원</span><strong>18명</strong><small>접근 권한 일시 정지(동결)</small></div>
+              <div class="ep-kpi-card info"><span>인사 기준정보 최신화</span><strong>정상</strong><small>인사 운영 기준</small></div>
+            </div>
+
+            <div class="ep-card">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h2 style="font-size: 0.92rem; color: #1e293b; font-weight: 700;">임직원 명부 (최신 5건 발췌)</h2>
+                <div style="display: flex; gap: 8px;">
+                  <button class="btn btn-secondary" style="font-size: 0.75rem;" onclick="filterEmp('ALL')">전체</button>
+                  <button class="btn btn-secondary" style="font-size: 0.75rem;" onclick="filterEmp('DEV')">연구개발</button>
+                  <button class="btn btn-secondary" style="font-size: 0.75rem;" onclick="filterEmp('MFG')">제조생산</button>
+                  <button class="btn btn-primary" style="font-size: 0.75rem;" onclick="alert('신규 사원 등록 모달이 열립니다.')">+ 신규 사원 등록</button>
+                </div>
+              </div>
+              <table class="ep-table">
+                <thead>
+                  <tr>
+                    <th>사번</th>
+                    <th>성명</th>
+                    <th>소속 부서</th>
+                    <th>직급/직책</th>
+                    <th>이메일</th>
+                    <th>입사일자</th>
+                    <th>재직 상태</th>
+                  </tr>
+                </thead>
+                <tbody id="emp-table-body">
+                  <tr>
+                    <td><strong>EMP-2024-001</strong></td>
+                    <td>홍길동</td>
+                    <td>전략기획실</td>
+                    <td>팀장 / 수석</td>
+                    <td>gdhong@ax-enterprise.com</td>
+                    <td>2024-01-02</td>
+                    <td><span class="pill ok">재직중</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>EMP-2024-042</strong></td>
+                    <td>김철수</td>
+                    <td>스마트팩토리 MES팀</td>
+                    <td>선임 연구원</td>
+                    <td>cskim@ax-enterprise.com</td>
+                    <td>2024-03-15</td>
+                    <td><span class="pill ok">재직중</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>EMP-2025-018</strong></td>
+                    <td>이영희</td>
+                    <td>SCM물류운영팀</td>
+                    <td>책임 매니저</td>
+                    <td>yhlee@ax-enterprise.com</td>
+                    <td>2025-02-01</td>
+                    <td><span class="pill ok">재직중</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>EMP-2025-089</strong></td>
+                    <td>박민우</td>
+                    <td>품질보증 QMS팀</td>
+                    <td>선임 연구원</td>
+                    <td>mwpark@ax-enterprise.com</td>
+                    <td>2025-07-01</td>
+                    <td><span class="pill ok">재직중</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>EMP-2026-005</strong></td>
+                    <td>최지수</td>
+                    <td>MIS 전산운영팀</td>
+                    <td>선임 엔지니어</td>
+                    <td>jschoi@ax-enterprise.com</td>
+                    <td>2026-01-10</td>
+                    <td><span class="pill ok">재직중</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 탭 2: 전사 조직도·부서 관리 -->
+          <div id="tab-org" class="tab-pane">
+            <div class="content-header">
+              <div>
+                <h1>🏢 전사 조직도 및 부서 관리</h1>
+                <p>계층형 조직 트리 구조와 부서별 정원, 부서장 발령 및 결재 라인 상위 부서를 관리합니다.</p>
+              </div>
+              <span class="pill info">총 28개 부서 · 6개 본부</span>
+            </div>
+
+            <div class="ep-card">
+              <h2 style="font-size: 0.92rem; color: #1e293b; font-weight: 700; margin-bottom: 12px;">계층형 조직 트리 (Hierarchy View)</h2>
+              <div class="org-tree">
+                <div>🏢 <strong>AX-Enterprise Holdings (HQ)</strong> [총원 1,428명]</div>
+                <div class="dept-node">
+                  <div><span class="dept-badge">본부</span> <strong>경영기획총괄본부</strong> (본부장: 박이사 · 48명)</div>
+                  <div class="dept-node">
+                    <div><span class="dept-badge">팀</span> 전략기획팀 (팀장: 홍길동 · 15명)</div>
+                    <div><span class="dept-badge">팀</span> 재경팀 (팀장: 송재무 · 22명) — ERP FI/CO 전표 승인</div>
+                    <div><span class="dept-badge">팀</span> 인사총무팀 (팀장: 강인사 · 11명) — HRP/AMP 운영</div>
+                  </div>
+                </div>
+                <div class="dept-node">
+                  <div><span class="dept-badge">본부</span> <strong>제조생산총괄본부</strong> (본부장: 정전무 · 840명)</div>
+                  <div class="dept-node">
+                    <div><span class="dept-badge">팀</span> 스마트팩토리 MES운영팀 (팀장: 김철수 · 310명)</div>
+                    <div><span class="dept-badge">팀</span> 물류창고 WMS팀 (팀장: 조물류 · 280명)</div>
+                    <div><span class="dept-badge">팀</span> 품질관리 QMS팀 (팀장: 박민우 · 250명)</div>
+                  </div>
+                </div>
+                <div class="dept-node">
+                  <div><span class="dept-badge">본부</span> <strong>R&amp;D 연구개발본부</strong> (본부장: 한연구 · 320명)</div>
+                  <div class="dept-node">
+                    <div><span class="dept-badge">팀</span> 회로개발팀 (팀장: 유회로 · 140명)</div>
+                    <div><span class="dept-badge">팀</span> 기구설계 PLM팀 (팀장: 최기구 · 120명)</div>
+                    <div><span class="dept-badge">팀</span> 선행기술팀 (팀장: 안선행 · 60명)</div>
+                  </div>
+                </div>
+                <div class="dept-node">
+                  <div><span class="dept-badge">본부</span> <strong>IT·디지털전환실 (MIS)</strong> (실장: 오정보 · 52명)</div>
+                  <div class="dept-node">
+                    <div><span class="dept-badge">팀</span> 포털플랫폼팀 (팀장: 임플랫폼 · 28명) — AX-EP/IMP 관제</div>
+                    <div><span class="dept-badge">팀</span> 인프라보안팀 (팀장: 민보안 · 24명) — OIDC/DB 15432</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 탭 3: 근태·휴가 승인 현황 -->
+          <div id="tab-att" class="tab-pane">
+            <div class="content-header">
+              <div>
+                <h1>⏱️ 실시간 근태 및 출퇴근 집계</h1>
+                <p>일별 출퇴근 태깅, 주 52시간 근무 현황 및 휴가/연차 승인 내역을 실시간 집계합니다.</p>
+              </div>
+              <span class="pill ok"><i class="health-dot green"></i> 실시간 근태 집계 활성</span>
+            </div>
+
+            <!-- 출퇴근 펀치 시뮬레이션 카드 -->
+            <div class="punch-card">
+              <div>
+                <p style="font-size: 0.8rem; opacity: 0.9; margin-bottom: 4px;">나의 오늘 근태 상태 (EMP-2026-005 최지수)</p>
+                <div class="punch-time" id="clock-display">09:00:00</div>
+                <p style="font-size: 0.75rem; opacity: 0.85; margin-top: 4px;">출근: 08:52:14 · 정상근무 중 (누적: 5시간 18분)</p>
+              </div>
+              <div style="display: flex; gap: 10px;">
+                <button class="btn btn-secondary" style="font-weight: 800; font-size: 0.88rem; padding: 10px 18px;" onclick="punchAttendance('IN')">
+                  ☀️ 출근 등록
+                </button>
+                <button class="btn btn-danger" style="font-weight: 800; font-size: 0.88rem; padding: 10px 18px;" onclick="punchAttendance('OUT')">
+                  🌙 퇴근 등록
+                </button>
+              </div>
+            </div>
+
+            <div class="ep-card">
+              <h2 style="font-size: 0.92rem; color: #1e293b; font-weight: 700; margin-bottom: 12px;">오늘 전사 출근/휴가 집계 현황</h2>
+              <div class="ep-kpi-grid">
+                <div class="ep-kpi-card good"><span>정상 출근율</span><strong>96.8%</strong><small>1,382명 정상 입실</small></div>
+                <div class="ep-kpi-card info"><span>재택/원격 근무</span><strong>32명</strong><small>사전 승인 완료</small></div>
+                <div class="ep-kpi-card warn"><span>연차/반차 휴가</span><strong>14명</strong><small>전자결재 자동 승인</small></div>
+                <div class="ep-kpi-card good"><span>평균 잔여연차</span><strong>12.4일</strong><small>연차 촉진 알림 발송</small></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 탭 4: 급여명세·정산 집계 -->
+          <div id="tab-pay" class="tab-pane">
+            <div class="content-header">
+              <div>
+                <h1>💵 월별 급여명세 및 회계전표 연계</h1>
+                <p>기본급, 직책/시간외 수당, 4대 사회보험 공제 산출 및 AX-ERP 회계전표(FB50) 자동 I/F를 확정합니다.</p>
+              </div>
+              <span class="pill ok"><i class="health-dot green"></i> ERP 전표 연계 대기</span>
+            </div>
+
+            <div class="ep-card">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                <div>
+                  <h2 style="font-size: 0.95rem; color: #1e293b; font-weight: 700;">2026년 11월 정기 급여대장 (요약)</h2>
+                  <small style="color: #64748b;">지급일: 2026-11-25 · 대상 1,428명 전원 산출 완료</small>
+                </div>
+                <button class="btn btn-primary" onclick="triggerErpPayrollSlip()">
+                  🧾 ERP 회계전표(FB50) 즉시 발행
+                </button>
+              </div>
+
+              <div class="ep-kpi-grid">
+                <div class="ep-kpi-card good"><span>총 지급총액</span><strong>₩6,428,500,000</strong><small>기본급 + 제수당</small></div>
+                <div class="ep-kpi-card warn"><span>4대보험 공제총액</span><strong>₩612,400,000</strong><small>국민연금/건강보험/고용보험</small></div>
+                <div class="ep-kpi-card info"><span>원천세 공제액</span><strong>₩428,100,000</strong><small>소득세 + 지방소득세</small></div>
+                <div class="ep-kpi-card good"><span>실지급 총액</span><strong>₩5,388,000,000</strong><small>임직원 계좌 일괄 이체</small></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 탭 5: 인사평가·발령 관리 -->
+          <div id="tab-eval" class="tab-pane">
+            <div class="content-header">
+              <div>
+                <h1>📋 인사평가 등급 및 발령 관리</h1>
+                <p>2026 하반기 다면 업적/역량 평가 집계 및 정기 부서 이동/승진 발령을 실행합니다.</p>
+              </div>
+              <span class="pill ok">2026 종합평가 기간</span>
+            </div>
+
+            <div class="ep-card">
+              <h2 style="font-size: 0.92rem; color: #1e293b; font-weight: 700; margin-bottom: 12px;">최근 정기 인사발령 공고 내역</h2>
+              <table class="ep-table">
+                <thead>
+                  <tr>
+                    <th>발령일자</th>
+                    <th>사번</th>
+                    <th>성명</th>
+                    <th>발령구분</th>
+                    <th>이전 소속/직급</th>
+                    <th>발령 소속/직급</th>
+                    <th>승인 상태</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>2026-11-01</td>
+                    <td>EMP-2024-001</td>
+                    <td>홍길동</td>
+                    <td><span class="badge-sky">승진</span></td>
+                    <td>전략기획팀 / 부석</td>
+                    <td>전략기획팀 / 수석(팀장)</td>
+                    <td><span class="pill ok">발령확정</span></td>
+                  </tr>
+                  <tr>
+                    <td>2026-11-01</td>
+                    <td>EMP-2024-042</td>
+                    <td>김철수</td>
+                    <td><span class="badge-role adm">부서이동</span></td>
+                    <td>R&D 선행기술팀</td>
+                    <td>스마트팩토리 MES운영팀</td>
+                    <td><span class="pill ok">발령확정</span></td>
+                  </tr>
+                  <tr>
+                    <td>2026-11-15</td>
+                    <td>EMP-2025-018</td>
+                    <td>이영희</td>
+                    <td><span class="badge-role mis">직책보임</span></td>
+                    <td>SCM물류팀 / 매니저</td>
+                    <td>SCM물류팀 / 팀장대리</td>
+                    <td><span class="pill ok">발령확정</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      // 탭 전환 로직
+      function switchTab(tabId, el) {
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        const target = document.getElementById('tab-' + tabId);
+        if (target) target.classList.add('active');
+
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        if (el) el.classList.add('active');
+
+        document.querySelectorAll('.sidebar-nav button').forEach(b => b.classList.remove('active'));
+        const sideBtns = Array.from(document.querySelectorAll('.sidebar-nav button'));
+        const matched = sideBtns.find(b => b.getAttribute('onclick') && b.getAttribute('onclick').includes(tabId));
+        if (matched) matched.classList.add('active');
+      }
+
+      // 시계 디스플레이
+      setInterval(() => {
+        const now = new Date();
+        const str = now.toTimeString().split(' ')[0];
+        const clock = document.getElementById('clock-display');
+        if (clock) clock.textContent = str;
+      }, 1000);
+
+      async function punchAttendance(type) {
+        const response = await fetch('http://localhost:4130/api/v1/hrp/attendance/punch', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${window.AX_ACCESS_TOKEN || ''}` },
+          body: JSON.stringify({ empNo: 'EMP-2026-005', punchType: type === 'IN' ? 'CHECK_IN' : 'CHECK_OUT', workType: 'OFFICE' })
+        });
+        const body = await response.json().catch(() => ({}));
+        alert(response.ok ? `[근태 기록 성공]\n${body.punchType} · ${body.timestamp}` : `근태 기록 실패\n${body.detail || response.status}`);
+      }
+
+
+      async function triggerErpPayrollSlip() {
+        const response = await fetch('http://localhost:4130/api/v1/hrp/payroll/settle', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${window.AX_ACCESS_TOKEN || ''}` }, body: JSON.stringify({ paymentYm: '2026-11', autoCreateErpSlip: true }) });
+        const body = await response.json().catch(() => ({}));
+        alert(response.ok ? `급여 정산 완료\n전표번호 ${body.erpSlipNo || '미발행'}` : `급여 정산 실패\n${body.detail || response.status}`);
+      }
+
+      function filterEmp(dept) {
+        alert(dept + ' 부서 임직원 필터가 적용되었습니다.');
+      }
+    </script>
+      <script src="./ax-common.js"></script>
+  </body>
+</html>

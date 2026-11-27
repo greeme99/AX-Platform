@@ -1,37 +1,225 @@
-<!-- AX Platform 전체 업무 시스템으로 이동하는 로컬 All-in-One 포털이다. -->
+<!-- AX-EP Enterprise Portal — Mother 모듈 및 중앙 관제탑 (Central Control Tower) -->
 <!doctype html>
 <html lang="ko">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>AX Platform All-in-One</title>
-    <link rel="stylesheet" href="./styles.css" />
+    <title>AX-EP | Enterprise Portal</title>
+    <link rel="stylesheet" href="./styles.css?v=3" />
   </head>
   <body>
+    <!-- 1단: GNB 플랫폼 헤더 -->
     <header class="platform-header">
-      <div class="brand"><strong>AX Platform</strong><span>All-in-One</span></div>
-      <div class="search">⌕ 시스템, 업무, 서비스 검색</div>
-      <div class="operator"><span data-sso-user>● SSO 로그인 필요</span><button type="button" class="sso-login" data-sso-login>AX Platform 로그인</button><small data-sso-status></small></div>
+      <div class="brand">
+        <strong>AX-EP</strong>
+        <span>EP HQ</span>
+      </div>
+      <div class="search">⌕ 시스템, 업무, 서비스, 결재, I/F 검색</div>
+      <div class="operator">
+        <span data-sso-user>● SSO 로그인 필요</span>
+        <button type="button" class="sso-login" data-sso-login>AX-EP 통합 로그인</button>
+        <small data-sso-status></small>
+      </div>
     </header>
+
+    <!-- 2단: 통합 네비게이션 탭바 (홈, MY, 기간시스템 11종, 관리 지원 시스템 2종) -->
     <nav class="domain-nav" aria-label="업무 도메인">
-      <a href="#overview">⌂</a><a href="http://localhost:3000/" target="_blank" rel="noreferrer">MES</a><a href="http://localhost:3001/" target="_blank" rel="noreferrer">PLM</a><a href="http://localhost:3002/" target="_blank" rel="noreferrer">WMS</a><a href="http://localhost:3004/" target="_blank" rel="noreferrer">QMS</a><a href="http://localhost:3003/" target="_blank" rel="noreferrer">CRM</a><a href="http://localhost:3006/" target="_blank" rel="noreferrer">PP/MRP</a><a href="http://localhost:3009/" target="_blank" rel="noreferrer">SCM</a><a href="http://localhost:5183/" target="_blank" rel="noreferrer">ERP</a><a href="http://localhost:3007/login" target="_blank" rel="noreferrer">R&amp;D</a>
+      <a href="#overview" class="active" aria-current="page" title="통합 포털 홈"><svg class="ax-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></a>
+      <a href="#overview" title="즐겨찾기">☆ MY</a>
+      <span class="domain-nav-divider"></span>
+      <a href="http://localhost:3008/eis_prototype_v3.html" target="_blank" rel="noreferrer">EIS</a>
+      <a href="http://localhost:5183/" target="_blank" rel="noreferrer">ERP</a>
+      <a href="http://localhost:3003/" target="_blank" rel="noreferrer">CRM</a>
+      <a href="http://localhost:3007/" target="_blank" rel="noreferrer">R&amp;D</a>
+      <a href="http://localhost:3001/" target="_blank" rel="noreferrer">PLM</a>
+      <a href="http://localhost:3009/" target="_blank" rel="noreferrer">SCM</a>
+      <a href="http://localhost:3000/" target="_blank" rel="noreferrer">MES</a>
+      <a href="http://localhost:3006/" target="_blank" rel="noreferrer" title="Factory Planning &amp; MRP (AX-FPnMRP)">FPnMRP</a>
+      <a href="http://localhost:3004/" target="_blank" rel="noreferrer">QMS</a>
+      <a href="http://localhost:3002/" target="_blank" rel="noreferrer">WMS</a>
+      <a href="./hrp.html" title="Human Resource Portal (인사·조직·급여 관리)">HRP</a>
+      <span class="domain-nav-divider"></span>
+      <a href="./imp.html" class="nav-imp" title="IT Management Portal (전산팀/MIS 전용)">🛡️ AX-IMP</a>
+      <a href="./amp.html" class="nav-amp" title="Admin Management Portal (일반 운영 관리자)">⚙️ AX-AMP</a>
     </nav>
+
+    <!-- 3단: 메인 워크스페이스 -->
     <main id="overview" class="workspace">
-      <section class="intro"><div><p>ENTERPRISE DIGITAL OPERATING SYSTEM</p><h1>AX Platform All-in-One</h1><span>업무 시스템을 선택하면 새 탭에서 해당 운영 화면이 열립니다.</span></div><div class="live"><strong>9</strong><span>업무 시스템</span></div></section>
-      <section class="kpi-grid" aria-label="운영 상태"><article><span>업무 Web</span><strong>9</strong><small>바로 열기 가능</small></article><article><span>플랫폼 API</span><strong>8</strong><small>운영 서비스 기동</small></article><article><span>인증</span><strong>OIDC</strong><small>Keycloak 8081</small></article><article><span>이벤트 보관</span><strong>Archive</strong><small>4050 수집 서비스</small></article></section>
-      <section><div class="section-heading"><div><p>BUSINESS SYSTEMS</p><h2>업무 시스템</h2></div><span>카드를 클릭해 바로 이동</span></div><div class="system-grid">
-        <a class="system-card" data-sys="mes" data-home="http://localhost:3000/" data-login="http://localhost:3000/" href="http://localhost:3000/" target="_blank" rel="noreferrer"><span class="icon">MES</span><div><h3>Manufacturing Execution</h3><p>제조 실행과 현장 운영</p></div><em class="access" data-access></em><b>열기 →</b></a>
-        <a class="system-card" data-sys="plm" data-home="http://localhost:3001/" data-login="http://localhost:3001/" href="http://localhost:3001/" target="_blank" rel="noreferrer"><span class="icon">PLM</span><div><h3>Product Lifecycle</h3><p>제품과 Revision 관리</p></div><em class="access" data-access></em><b>열기 →</b></a>
-        <a class="system-card" data-sys="wms" data-home="http://localhost:3002/" data-login="http://localhost:3002/" href="http://localhost:3002/" target="_blank" rel="noreferrer"><span class="icon">WMS</span><div><h3>Warehouse Management</h3><p>입고, 재고, 출고 실행</p></div><em class="access" data-access></em><b>열기 →</b></a>
-        <a class="system-card" data-sys="qms" data-home="http://localhost:3004/" data-login="http://localhost:3004/" href="http://localhost:3004/" target="_blank" rel="noreferrer"><span class="icon">QMS</span><div><h3>Quality Management</h3><p>검사기준과 품질 운영</p></div><em class="access" data-access></em><b>열기 →</b></a>
-        <a class="system-card" data-sys="crm" data-home="http://localhost:3003/" data-login="http://localhost:3003/" href="http://localhost:3003/" target="_blank" rel="noreferrer"><span class="icon">CRM</span><div><h3>Customer Relationship</h3><p>Lead와 고객 서비스</p></div><em class="access" data-access></em><b>열기 →</b></a>
-        <a class="system-card" data-sys="ppmrp" data-home="http://localhost:3006/" data-login="http://localhost:3006/" href="http://localhost:3006/" target="_blank" rel="noreferrer"><span class="icon">PP</span><div><h3>Production Planning</h3><p>MPS, MRP, 일별 계획</p></div><em class="access" data-access></em><b>열기 →</b></a>
-        <a class="system-card" data-sys="scm" data-home="http://localhost:3009/" data-login="http://localhost:3009/" href="http://localhost:3009/" target="_blank" rel="noreferrer"><span class="icon">SCM</span><div><h3>Supply Chain Control</h3><p>수요, 공급, 구매 관제</p></div><em class="access" data-access></em><b>열기 →</b></a>
-        <a class="system-card" data-sys="erp" data-home="http://localhost:5183/" data-login="http://localhost:5183/" href="http://localhost:5183/" target="_blank" rel="noreferrer"><span class="icon">ERP</span><div><h3>Enterprise Resource</h3><p>통합 업무와 재무 운영</p></div><em class="access" data-access></em><b>열기 →</b></a>
-        <a class="system-card" data-sys="rnd" data-home="http://localhost:3007/" data-login="http://localhost:3007/login" href="http://localhost:3007/" target="_blank" rel="noreferrer"><span class="icon">R&amp;D</span><div><h3>Research &amp; Development</h3><p>과제, 문서, 시험, 승인</p></div><em class="access" data-access></em><b>열기 →</b></a>
-      </div></section>
-      <section class="service-panel"><div class="section-heading"><div><p>PLATFORM SERVICES</p><h2>운영 서비스</h2></div><span>관측용 Ready endpoint</span></div><div class="service-links"><a href="http://localhost:4010/health/ready" target="_blank" rel="noreferrer">MDM 4010</a><a href="http://localhost:4020/health/ready" target="_blank" rel="noreferrer">ERP API 4020</a><a href="http://localhost:4030/health/ready" target="_blank" rel="noreferrer">WMS API 4030</a><a href="http://localhost:4040/health/ready" target="_blank" rel="noreferrer">PLM API 4040</a><a href="http://localhost:4050/health/ready" target="_blank" rel="noreferrer">Archive 4050</a><a href="http://localhost:4060/health/ready" target="_blank" rel="noreferrer">CRM API 4060</a><a href="http://localhost:4070/health/ready" target="_blank" rel="noreferrer">QMS API 4070</a><a href="http://localhost:8081/" target="_blank" rel="noreferrer">Keycloak 8081</a></div></section>
+      <!-- 헤로 섹션 -->
+      <section class="intro">
+        <div>
+          <p>ENTERPRISE DIGITAL OPERATING SYSTEM · MOTHER CONTROL TOWER</p>
+          <h1>AX-EP Enterprise Portal</h1>
+          <span>전사 기간계 시스템과 공통 기능(SSO 인증, 권한, 결재, 인사 마스터, I/F 허브)을 중앙에서 관제하고 통합 제어합니다.</span>
+        </div>
+        <div class="live">
+          <strong>13</strong>
+          <span>통합 연계 모듈</span>
+        </div>
+      </section>
+
+      <!-- 업무 시스템 그리드 (11종 기간계 시스템: WMS 뒤 HRP 위치) -->
+      <section>
+        <div class="section-heading">
+          <div>
+            <p>BUSINESS SYSTEMS</p>
+            <h2>기간 업무 시스템</h2>
+          </div>
+          <span>카드를 클릭해 각 단위 시스템의 전용 포털로 바로 이동</span>
+        </div>
+        <div class="system-grid">
+          <a class="system-card" data-sys="eis" data-home="http://localhost:3008/eis_prototype_v3.html" data-login="http://localhost:3008/eis_prototype_v3.html" href="http://localhost:3008/eis_prototype_v3.html" target="_blank" rel="noreferrer">
+            <span class="icon">EIS</span>
+            <div><h3>Executive Information</h3><p>경영정보·전사 KPI 관제</p></div>
+            <em class="access" data-access></em>
+            <b>열기 →</b>
+          </a>
+          <a class="system-card" data-sys="erp" data-home="http://localhost:5183/" data-login="http://localhost:5183/" href="http://localhost:5183/" target="_blank" rel="noreferrer">
+            <span class="icon">ERP</span>
+            <div><h3>Enterprise Resource</h3><p>통합 업무와 재무 운영</p></div>
+            <em class="access" data-access></em>
+            <b>열기 →</b>
+          </a>
+          <a class="system-card" data-sys="crm" data-home="http://localhost:3003/" data-login="http://localhost:3003/" href="http://localhost:3003/" target="_blank" rel="noreferrer">
+            <span class="icon">CRM</span>
+            <div><h3>Customer Relationship</h3><p>Lead와 고객 서비스</p></div>
+            <em class="access" data-access></em>
+            <b>열기 →</b>
+          </a>
+          <a class="system-card" data-sys="rnd" data-home="http://localhost:3007/" data-login="http://localhost:3007/login" href="http://localhost:3007/" target="_blank" rel="noreferrer">
+            <span class="icon">R&amp;D</span>
+            <div><h3>Research &amp; Development</h3><p>과제, 문서, 시험, 승인</p></div>
+            <em class="access" data-access></em>
+            <b>열기 →</b>
+          </a>
+          <a class="system-card" data-sys="plm" data-home="http://localhost:3001/" data-login="http://localhost:3001/" href="http://localhost:3001/" target="_blank" rel="noreferrer">
+            <span class="icon">PLM</span>
+            <div><h3>Product Lifecycle</h3><p>제품과 Revision 관리</p></div>
+            <em class="access" data-access></em>
+            <b>열기 →</b>
+          </a>
+          <a class="system-card" data-sys="scm" data-home="http://localhost:3009/" data-login="http://localhost:3009/" href="http://localhost:3009/" target="_blank" rel="noreferrer">
+            <span class="icon">SCM</span>
+            <div><h3>Supply Chain Control</h3><p>수요, 공급, 구매 관제</p></div>
+            <em class="access" data-access></em>
+            <b>열기 →</b>
+          </a>
+          <a class="system-card" data-sys="mes" data-home="http://localhost:3000/" data-login="http://localhost:3000/" href="http://localhost:3000/" target="_blank" rel="noreferrer">
+            <span class="icon">MES</span>
+            <div><h3>Manufacturing Execution</h3><p>제조 실행과 현장 운영</p></div>
+            <em class="access" data-access></em>
+            <b>열기 →</b>
+          </a>
+          <a class="system-card" data-sys="fpnmrp" data-home="http://localhost:3006/" data-login="http://localhost:3006/" href="http://localhost:3006/" target="_blank" rel="noreferrer">
+            <span class="icon">FP</span>
+            <div><h3>AX-FPnMRP (APS · SCP)</h3><p>MPS, MRP, 일별 WO 최적화</p></div>
+            <em class="access" data-access></em>
+            <b>열기 →</b>
+          </a>
+          <a class="system-card" data-sys="qms" data-home="http://localhost:3004/" data-login="http://localhost:3004/" href="http://localhost:3004/" target="_blank" rel="noreferrer">
+            <span class="icon">QMS</span>
+            <div><h3>Quality Management</h3><p>검사기준과 품질 운영</p></div>
+            <em class="access" data-access></em>
+            <b>열기 →</b>
+          </a>
+          <a class="system-card" data-sys="wms" data-home="http://localhost:3002/" data-login="http://localhost:3002/" href="http://localhost:3002/" target="_blank" rel="noreferrer">
+            <span class="icon">WMS</span>
+            <div><h3>Warehouse Management</h3><p>입고, 재고, 출고 실행</p></div>
+            <em class="access" data-access></em>
+            <b>열기 →</b>
+          </a>
+          <!-- WMS 뒤쪽에 위치한 AX-HRP 기간시스템 카드 -->
+          <a class="system-card" data-sys="hrp" data-home="./hrp.html" data-login="./hrp.html" href="./hrp.html">
+            <span class="icon" style="background: #e0f2fe; color: #0284c7;">HRP</span>
+            <div><h3>Human Resources</h3><p>인사기록·조직·급여·근태</p></div>
+            <em class="access" data-access></em>
+            <b>열기 →</b>
+          </a>
+        </div>
+      </section>
+
+      <!-- System Management (IT 인프라 및 사용자 지원 시스템: PLATFORM SERVICES 바로 위 배치) -->
+      <section class="system-mgmt-section">
+        <div class="section-heading">
+          <div>
+            <p>SYSTEM MANAGEMENT</p>
+            <h2>IT 인프라 및 사용자 지원 시스템</h2>
+          </div>
+          <span>전산팀(MIS) 및 일반 운영 관리자(Admin) 권한별 지원 및 인프라 통제</span>
+        </div>
+        <div class="mother-grid">
+          <!-- 모듈 1: AX-IMP -->
+          <a class="mother-card imp" data-sys="imp" href="./imp.html">
+            <span class="icon-imp">🛡️</span>
+            <div>
+              <h3>AX-IMP <span class="badge-role mis">전산팀(MIS) 전용</span></h3>
+              <p>IT 인프라 안정성, SSO 프로토콜, I/F 파이프라인 관제, 단위 시스템 메타/Health Check 및 보안 감사 추적</p>
+            </div>
+            <b>관제탑 열기 →</b>
+          </a>
+
+          <!-- 모듈 2: AX-AMP -->
+          <a class="mother-card amp" data-sys="amp" href="./amp.html">
+            <span class="icon-amp">⚙️</span>
+            <div>
+              <h3>AX-AMP <span class="badge-role adm">일반 운영 관리자</span></h3>
+              <p>조직/사용자 HR 동기화, RBAC 권한 매핑, 통합 결재선/위임 관리, 포탈 콘텐츠·공지 및 라이선스 활용 분석</p>
+            </div>
+            <b>관리 포털 열기 →</b>
+          </a>
+        </div>
+      </section>
+
+      <!-- 운영 서비스 엔드포인트 -->
+      <section class="service-panel">
+        <div class="section-heading">
+          <div>
+            <p>PLATFORM SERVICES &amp; APIS</p>
+            <h2>운영 서비스 · 관리/연계 모듈 엔드포인트</h2>
+          </div>
+          <span>실시간 헬스 체크 및 관측 API</span>
+        </div>
+        <div class="service-links">
+          <a href="http://localhost:4010/api/v1/health/ready" target="_blank" rel="noreferrer">MDM 4010</a>
+          <a href="http://localhost:4020/api/v1/health" target="_blank" rel="noreferrer">ERP API 4020</a>
+          <a href="http://localhost:4030/api/v1/health/ready" target="_blank" rel="noreferrer">WMS API 4030</a>
+          <a href="http://localhost:4040/api/v1/health/ready" target="_blank" rel="noreferrer">PLM API 4040</a>
+          <a href="http://localhost:4050/api/v1/health/ready" target="_blank" rel="noreferrer">Archive 4050</a>
+          <a href="http://localhost:4060/api/v1/health/ready" target="_blank" rel="noreferrer">CRM API 4060</a>
+          <a href="http://localhost:4070/api/v1/health/ready" target="_blank" rel="noreferrer">QMS API 4070</a>
+          <a href="http://localhost:4000/api/health" target="_blank" rel="noreferrer">MES API 4000</a>
+          <a href="http://localhost:3008/eis_prototype_v3.html" target="_blank" rel="noreferrer">AX-EIS 3008</a>
+          <a href="http://localhost:8080/api/v1/mes/health" target="_blank" rel="noreferrer">Gateway 8080</a>
+          <a href="http://localhost:8081/" target="_blank" rel="noreferrer">Keycloak 8081</a>
+        </div>
+      </section>
+
+      <!-- 하단 KPI 카드 (메인화면 최하단 위치 고정) -->
+      <section class="kpi-grid" style="margin-top: 28px; margin-bottom: 0;" aria-label="운영 상태">
+        <article>
+          <span>통합 연계 Web</span>
+          <strong>13</strong>
+          <small>기간계 11 + 관리 2</small>
+        </article>
+        <article>
+          <span>플랫폼 API</span>
+          <strong>9</strong>
+          <small>운영 서비스 기동</small>
+        </article>
+        <article>
+          <span>인증</span>
+          <strong>OIDC / SSO</strong>
+          <small>Keycloak 8081</small>
+        </article>
+        <article>
+          <span>이벤트 보관</span>
+          <strong>Archive</strong>
+          <small>4050 수집 서비스</small>
+        </article>
+      </section>
     </main>
-    <script src="./sso.js?v=5"></script>
+
+    <script src="./sso.js?v=8"></script>
+    <script src="./ax-common.js?v=6"></script>
   </body>
 </html>

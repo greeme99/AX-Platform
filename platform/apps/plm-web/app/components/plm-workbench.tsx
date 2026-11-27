@@ -55,8 +55,8 @@ function idempotencyKey() {
 
 function PortalShell({ children }: { children: ReactNode }) {
   return <main className="mes-shell">
-    <header className="mes-header"><div className="mes-brand"><strong>PLM Portal</strong><span>PLM HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 제품, Revision, BOM 검색</span><span className="mes-user">● PLM 관리자</span></div></header>
-    <nav className="mes-nav" aria-label="PLM 업무 메뉴"><span>⌂</span><span>MY</span><span className="active">제품 관리</span><span>BOM</span><span>Revision</span><span>변경 관리</span><span>설계 문서</span><span>릴리즈 이력</span></nav>
+    <header className="mes-header"><div className="mes-brand"><strong>AX-PLM</strong><span>PLM HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 제품, Revision, BOM 검색</span><span className="mes-user">● PLM 관리자</span></div></header>
+    <nav className="mes-nav" aria-label="PLM 업무 메뉴"><span title="홈"><svg className="ax-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span>☆ MY</span><div className="mes-nav-divider" /><span className="active">제품 관리</span><span>BOM</span><span>Revision</span><span>변경 관리</span><span>설계 문서</span><span>릴리즈 이력</span></nav>
     <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>제품 관리</strong><small>3개 그룹 · 6개 메뉴</small></div><section><h2>제품 관리</h2><span>• 제품 목록</span><span>• Revision 관리</span></section><section><h2>변경 관리</h2><span>• Revision 승인</span><span>• 릴리즈 이력</span></section><section><h2>설계 기준</h2><span>• BOM</span><span>• 설계 문서</span></section></aside><div className="mes-content">{children}</div></div>
   </main>;
 }

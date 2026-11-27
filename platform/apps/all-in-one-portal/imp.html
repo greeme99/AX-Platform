@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AX-IMP | IT Management Portal</title>
+    <link rel="stylesheet" href="./mother-portal.css" />
+    <style>
+      .badge-purple { background: #7c3aed; color: #fff; border-radius: 4px; padding: 4px 8px; font-size: 0.875rem; font-weight: 700; }
+      .code-view { background: #0f172a; color: #38bdf8; padding: 12px; border-radius: 6px; font-family: monospace; font-size: 0.875rem; overflow-x: auto; max-height: 180px; }
+      .pipeline-node { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border: 0; border-bottom: 1px solid #e2e8f0; margin: 0; background: transparent; }
+      .health-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+      .health-dot.green { background: #22c55e; }
+      .health-dot.amber { background: #f59e0b; }
+      .health-dot.red { background: #ef4444; }
+      .tab-pane { display: none; }
+      .std-md { font-size: 0.86rem; line-height: 1.65; color: #1e293b; }
+      .std-md h2.std-h { font-size: 1.2rem; margin: 6px 0 12px; color: #111b3d; }
+      .std-md h3.std-h { font-size: 1.05rem; margin: 26px 0 10px; padding-bottom: 6px; border-bottom: 2px solid #e2e8f0; color: #1b2a57; }
+      .std-md h4.std-h { font-size: 0.95rem; margin: 18px 0 8px; color: #1769bf; }
+      .std-md code { background: #eef2f7; padding: 4px 8px; border-radius: 4px; font-size: 0.875rem; }
+      .std-md pre { background: #0f172a; color: #38bdf8; padding: 12px; border-radius: 6px; overflow-x: auto; }
+      .std-md blockquote { margin: 10px 0; padding: 8px 12px; border: 1px solid #ddd6fe; background: #faf5ff; color: #581c87; }
+      .std-md ul, .std-md ol { margin: 8px 0 8px 22px; }
+      .std-md .ep-table-wrap { margin: 10px 0 16px; }
+      .tab-pane.active { display: flex; flex-direction: column; gap: 18px; }
+    </style>
+  </head>
+  <body>
+    <!-- 1단: GNB 플랫폼 헤더 -->
+    <header class="ep-header">
+      <div style="display: flex; align-items: center; gap: 14px;">
+        <a class="ep-brand" href="./index.html">
+          <strong>AX-IMP</strong>
+          <span class="ep-badge imp">IMP HQ</span>
+        </a>
+        <span style="font-size: 0.875rem; color: #cbd5e1; border-left: 1px solid #334155; padding-left: 12px;">
+          전산팀(MIS) 전용 IT 관리 관제탑
+        </span>
+      </div>
+
+      <div class="ep-search">
+        <input type="text" placeholder="시스템, API 엔드포인트, I/F 전문 ID, 감사로그 검색" />
+      </div>
+
+      <div class="ep-tools">
+      </div>
+    </header>
+
+    <!-- 2단: 5대 핵심 메뉴 탭바 (규격 일원화: 돌출 인터랙션) -->
+    <nav class="ep-nav" aria-label="AX-IMP 메뉴">
+      <a href="./index.html" title="통합 포털 홈">⌂</a>
+      <button type="button" class="tab-btn active" onclick="switchTab('sso', this)">1. SSO·인증 프로토콜</button>
+      <button type="button" class="tab-btn" onclick="switchTab('ifhub', this)">2. I/F 허브·장애관제</button>
+      <button type="button" class="tab-btn" onclick="switchTab('meta', this)">3. 시스템 메타·등록</button>
+      <button type="button" class="tab-btn" onclick="switchTab('audit', this)">4. 보안감사·트래픽</button>
+      <button type="button" class="tab-btn" onclick="switchTab('ai', this)">5. 통합검색·AI 엔진</button>
+      <button type="button" class="tab-btn" onclick="switchTab('std', this)">6. 개발 표준 규칙집</button>
+      <span class="ep-nav-divider"></span>
+      <span style="align-self: center; font-size: 0.875rem; color: #cbd5e1; font-weight: 600;">Mother Control Hub</span>
+    </nav>
+
+    <!-- 3단: 워크스페이스 레이아웃 (LNB + 관통 컨텐츠) -->
+    <main class="ep-workspace">
+      <div class="ep-layout-split">
+        <!-- 사이드바 (LNB) -->
+        <aside class="ep-sidebar">
+          <div class="sidebar-head">
+            <h2>IT Control Center</h2>
+            <small>MIS Technical Operations</small>
+          </div>
+          <div class="sidebar-nav">
+            <div class="nav-group-title">기술 관제 그룹</div>
+            <button class="active" onclick="switchTab('sso')">인증 보안 정책 (OAuth/SAML)</button>
+            <button onclick="switchTab('ifhub')">I/F 파이프라인 관제</button>
+            <button onclick="switchTab('meta')">단위 시스템 등록 & Health</button>
+            <button onclick="switchTab('audit')">보안 감사 & TPS 모니터링</button>
+            <button onclick="switchTab('ai')">검색 크롤링 & LLM 엔진</button>
+            <button onclick="switchTab('std')">개발 표준 규칙집</button>
+
+            <div class="nav-group-title" style="margin-top: 10px;">긴급 조치 (Emergency)</div>
+            <div style="padding: 10px 18px; display: flex; flex-direction: column; gap: 8px;">
+              <button class="btn btn-secondary" style="font-size: 0.75rem; width: 100%; justify-content: center;" onclick="triggerLiveHealthCheck()">
+                🔄 전 시스템 헬스 재점검
+              </button>
+              <button class="btn btn-secondary" style="font-size: 0.75rem; width: 100%; justify-content: center;" onclick="checkIamHealth()">
+                🔐 인증 인프라 상태 점검
+              </button>
+              <button class="btn btn-danger" style="font-size: 0.75rem; width: 100%; justify-content: center;" onclick="alert('전사 긴급 시스템 점검 공지 배너가 강제 활성화되었습니다.')">
+                ⚠️ 긴급 유지보수 모드 전환
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- 메인 컨텐츠 영역 (5개 탭별 관통 화면) -->
+        <section class="ep-content">
+          <!-- 탭 1: SSO 및 인증 프로토콜 설정 -->
+          <div id="tab-sso" class="tab-pane active">
+            <div class="content-header">
+              <div>
+                <h1>🔐 SSO 및 인증 프로토콜 설정</h1>
+                <p>전사 OIDC/OAuth 2.0 / SAML 2.0 프로토콜, MFA 정책 및 네트워크 접근 통제(ACL)를 설정합니다.</p>
+              </div>
+              <span class="pill ok"><i class="health-dot green"></i> Keycloak 8081 연동 활성</span>
+            </div>
+
+            <div class="ep-kpi-grid">
+              <div class="ep-kpi-card good"><span>OIDC Realm</span><strong>ax-enterprise</strong><small>Keycloak 8081 클러스터</small></div>
+              <div class="ep-kpi-card good"><span>Active Client ID</span><strong>ax-platform-web</strong><small>PKCE S256 인가</small></div>
+              <div class="ep-kpi-card warn"><span>MFA 강제 적용률</span><strong>85.4%</strong><small>임원/관리자 전원 필수</small></div>
+              <div class="ep-kpi-card good"><span>접근 허용 IP 대역</span><strong>4개 서브넷</strong><small>사내 VPN / 본사망</small></div>
+            </div>
+
+            <div class="ep-card">
+              <div class="ep-card-title"><h2>운영 상태</h2></div>
+              <p>인증 인프라, 연결 시스템 및 보안 관제 상태는 MIS 운영자가 이 화면에서 확인합니다.</p>
+            </div>
+
+            <div class="ep-card">
+              <div class="ep-card-title">
+                <h2>토큰 수명 및 세션 정책 (Token Lifecycle)</h2>
+                <button class="btn btn-primary" onclick="saveSsoPolicy()">설정 저장</button>
+              </div>
+              <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+                <div>
+                  <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 5px;">Access Token 유효 시간</label>
+                  <select id="sso-access" class="select-box" style="width: 100%;">
+                    <option value="15" selected>15분 (권장 보안 표준)</option>
+                    <option value="30">30분</option>
+                    <option value="60">60분</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 5px;">Refresh Token 유효 시간</label>
+                  <select id="sso-refresh" class="select-box" style="width: 100%;">
+                    <option value="480" selected>8시간 (근무시간 일치)</option>
+                    <option value="1440">24시간</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 5px;">2차 인증(MFA) 정책</label>
+                  <select id="sso-mfa" class="select-box" style="width: 100%;">
+                    <option selected>관리자 및 외부 접속 시 강제 (OTP/FIDO2)</option>
+                    <option>전 임직원 전체 강제</option>
+                    <option>조건부 위험 기반(Risk-based)</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 5px;">동시 로그인 제어</label>
+                  <select id="sso-concurrency" class="select-box" style="width: 100%;">
+                    <option selected>중복 로그인 시 기존 세션 만료 (보안 권장)</option>
+                    <option>동시 2개 기기 허용</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 탭 2: 인터페이스(I/F) 허브 및 장애 관제 -->
+          <div id="tab-ifhub" class="tab-pane">
+            <div class="content-header">
+              <div>
+                <h1>🔄 인터페이스(I/F) 허브 및 장애 관제</h1>
+                <p>단위 시스템 간 REST API, Webhook, Batch 송수신 상태를 실시간 관제하고 오류 건을 즉시 재처리합니다.</p>
+              </div>
+              <button class="btn btn-secondary" onclick="retryAllFailed()">전체 실패건 일괄 재전송 (Retry)</button>
+            </div>
+
+            <div class="ep-kpi-grid">
+              <div class="ep-kpi-card good"><span>금일 처리 전문량</span><strong>142,890</strong><small>정상 전송율 99.88%</small></div>
+              <div class="ep-kpi-card danger"><span>처리 지연/실패</span><strong id="failed-count">2</strong><small>수동 확인 필요</small></div>
+              <div class="ep-kpi-card good"><span>평균 왕복 지연시간</span><strong>48 ms</strong><small>안정적 대역폭</small></div>
+              <div class="ep-kpi-card good"><span>배치 파이프라인</span><strong>12 / 12</strong><small>전체 정상 가동</small></div>
+            </div>
+
+            <div class="ep-card">
+              <div class="ep-card-title"><h2>실시간 핵심 데이터 파이프라인 현황</h2></div>
+              <div class="pipeline-node">
+                <div>
+                  <strong>ERP ↔ MES</strong> <span style="color: #64748b; font-size: 0.78rem;">생산오더/출하 지시 연동 (Event Driven)</span>
+                  <div style="font-size: 0.875rem; color: #15803d; margin-top: 2px;">● TPS 24.5 · 정상 수신 중</div>
+                </div>
+                <span class="pill ok">Active (REST)</span>
+              </div>
+              <div class="pipeline-node">
+                <div>
+                  <strong>PLM ↔ ERP</strong> <span style="color: #64748b; font-size: 0.78rem;">설계 BOM & Revision 릴리스 동기화</span>
+                  <div style="font-size: 0.875rem; color: #15803d; margin-top: 2px;">● 최근 전송 11:24:02 · 성공</div>
+                </div>
+                <span class="pill ok">Active (Kafka)</span>
+              </div>
+              <div class="pipeline-node">
+                <div>
+                  <strong>SCM ↔ PP/MRP</strong> <span style="color: #64748b; font-size: 0.78rem;">수요예측 스케줄 전송 실패 (Retry 대기)</span>
+                  <div style="font-size: 0.875rem; color: #b91c1c; margin-top: 2px;">오류 코드: HTTP 504 Gateway Timeout (Payload 확인 필요)</div>
+                </div>
+                <div>
+                  <button class="btn btn-secondary" style="font-size: 0.72rem; padding: 4px 8px;" onclick="retryAllFailed()">즉시 재전송 (Retry)</button>
+                  <span class="pill err" style="margin-left: 5px;">오류</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="ep-card">
+              <div class="ep-card-title"><h2>최근 전문(Payload) 전송 검증 로그</h2></div>
+              <div class="code-view">
+[2026-11-26 11:39:12] [OUTBOUND] com.ax.erp.shipment-instruction.issued.v1
+Payload: { "orderId": "SO-202611-992", "itemCode": "AX-SEMICON-88", "qty": 1500, "dest": "WMS-WH01" }
+Target: http://127.0.0.1:4030/api/v1/internal/events/wms-goods-issue
+Status: HTTP 200 OK (Latency: 38ms) - Verified!
+              </div>
+            </div>
+          </div>
+
+          <!-- 탭 3: 시스템 메타 및 단위 시스템 등록 -->
+          <div id="tab-meta" class="tab-pane">
+            <div class="content-header">
+              <div>
+                <h1>🖥️ 시스템 메타 및 단위 시스템 등록</h1>
+                <p>Mother 포털에 연동된 10대 단위 시스템의 엔드포인트, API Key, 실시간 헬스 체크를 관제합니다.</p>
+              </div>
+              <button class="btn btn-primary" onclick="alert('신규 시스템 연동 마법사가 열립니다.')">+ 신규 솔루션 등록</button>
+            </div>
+
+            <div class="ep-table-wrap">
+              <table class="ep-table">
+                <thead>
+                  <tr>
+                    <th>모듈 코드</th>
+                    <th>시스템 명칭</th>
+                    <th>운영 URL (Web)</th>
+                    <th>내부 API 엔드포인트</th>
+                    <th>실시간 상태</th>
+                    <th>연계 제어</th>
+                  </tr>
+                </thead>
+                <tbody id="meta-table-body">
+                  <tr>
+                    <td><strong>AX-EIS</strong></td>
+                    <td>Executive Information</td>
+                    <td>:3008/eis_prototype_v3.html</td>
+                    <td>-</td>
+                    <td><span class="pill ok"><i class="health-dot green"></i> 정상</span></td>
+                    <td><button class="btn btn-secondary" style="font-size: 0.72rem; padding: 3px 7px;" onclick="pingModule('http://localhost:3008/eis_prototype_v3.html')">Ping</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>AX-ERP</strong></td>
+                    <td>Enterprise Resource</td>
+                    <td>:5183/</td>
+                    <td>:8000/docs & :4020</td>
+                    <td id="status-erp"><span class="pill ok"><i class="health-dot green"></i> 정상</span></td>
+                    <td><button class="btn btn-secondary" style="font-size: 0.72rem; padding: 3px 7px;" onclick="pingModule('http://localhost:8000/docs')">Ping</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>AX-MES</strong></td>
+                    <td>Manufacturing Execution</td>
+                    <td>:3000/</td>
+                    <td>:4000/api/health</td>
+                    <td id="status-mes"><span class="pill ok"><i class="health-dot green"></i> 정상</span></td>
+                    <td><button class="btn btn-secondary" style="font-size: 0.72rem; padding: 3px 7px;" onclick="pingModule('http://localhost:3000/')">Ping</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>AX-CRM</strong></td>
+                    <td>Customer Relationship</td>
+                    <td>:3003/</td>
+                    <td>:4060/api/v1/health/ready</td>
+                    <td><span class="pill ok"><i class="health-dot green"></i> 정상</span></td>
+                    <td><button class="btn btn-secondary" style="font-size: 0.72rem; padding: 3px 7px;" onclick="pingModule('http://localhost:4060/api/v1/health/ready')">Ping</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>AX-PLM</strong></td>
+                    <td>Product Lifecycle</td>
+                    <td>:3001/</td>
+                    <td>:4040/api/v1/health/ready</td>
+                    <td><span class="pill ok"><i class="health-dot green"></i> 정상</span></td>
+                    <td><button class="btn btn-secondary" style="font-size: 0.72rem; padding: 3px 7px;" onclick="pingModule('http://localhost:4040/api/v1/health/ready')">Ping</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>AX-SCM</strong></td>
+                    <td>Supply Chain Control</td>
+                    <td>:3009/</td>
+                    <td>:4090/api/v1</td>
+                    <td><span class="pill ok"><i class="health-dot green"></i> 정상</span></td>
+                    <td><button class="btn btn-secondary" style="font-size: 0.72rem; padding: 3px 7px;" onclick="pingModule('http://localhost:3009/')">Ping</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>AX-QMS</strong></td>
+                    <td>Quality Management</td>
+                    <td>:3004/</td>
+                    <td>:4070/api/v1/health/ready</td>
+                    <td><span class="pill ok"><i class="health-dot green"></i> 정상</span></td>
+                    <td><button class="btn btn-secondary" style="font-size: 0.72rem; padding: 3px 7px;" onclick="pingModule('http://localhost:4070/api/v1/health/ready')">Ping</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>AX-WMS</strong></td>
+                    <td>Warehouse Management</td>
+                    <td>:3002/</td>
+                    <td>:4030/api/v1/health/ready</td>
+                    <td><span class="pill ok"><i class="health-dot green"></i> 정상</span></td>
+                    <td><button class="btn btn-secondary" style="font-size: 0.72rem; padding: 3px 7px;" onclick="pingModule('http://localhost:4030/api/v1/health/ready')">Ping</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>AX-PP/MRP</strong></td>
+                    <td>Production Planning</td>
+                    <td>:3006/</td>
+                    <td>-</td>
+                    <td><span class="pill ok"><i class="health-dot green"></i> 정상</span></td>
+                    <td><button class="btn btn-secondary" style="font-size: 0.72rem; padding: 3px 7px;" onclick="pingModule('http://localhost:3006/')">Ping</button></td>
+                  </tr>
+                  <tr>
+                    <td><strong>AX-R&D</strong></td>
+                    <td>Research & Development</td>
+                    <td>:3007/</td>
+                    <td>:4080/api</td>
+                    <td><span class="pill ok"><i class="health-dot green"></i> 정상</span></td>
+                    <td><button class="btn btn-secondary" style="font-size: 0.72rem; padding: 3px 7px;" onclick="pingModule('http://localhost:3007/')">Ping</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 탭 4: 보안 감사 로그 및 트래픽 모니터링 -->
+          <div id="tab-audit" class="tab-pane">
+            <div class="content-header">
+              <div>
+                <h1>🛡️ 보안 감사 로그 및 트래픽 모니터링</h1>
+                <p>비정상 접근 시도, 대량 데이터 다운로드 이력(Audit Trail) 및 실시간 API 트래픽(TPS)을 감시합니다.</p>
+              </div>
+              <button class="btn btn-secondary" onclick="alert('감사 로그 아카이브(CSV) 다운로드가 시작됩니다.')">감사 보고서 출력</button>
+            </div>
+
+            <div class="ep-kpi-grid">
+              <div class="ep-kpi-card good"><span>초당 호출량 (TPS)</span><strong>184 TPS</strong><small>피크 용량 대비 24% 수준</small></div>
+              <div class="ep-kpi-card good"><span>개인정보 다운로드</span><strong>14건</strong><small>전원 승인 사유 기록됨</small></div>
+              <div class="ep-kpi-card warn"><span>비정상 로그인 시도</span><strong>3건</strong><small>IP 차단 정책 자동 적용</small></div>
+              <div class="ep-kpi-card good"><span>보안 점검 준수율</span><strong>100%</strong><small>정기 보안 패치 완료</small></div>
+            </div>
+
+            <div class="ep-card">
+              <div class="ep-card-title"><h2>실시간 보안 접근 감사 이력 (Audit Trail)</h2></div>
+              <div class="ep-table-wrap">
+                <table class="ep-table">
+                  <thead>
+                    <tr><th>발생 시각</th><th>사용자 ID</th><th>접속 IP</th><th>대상 시스템/메뉴</th><th>작업 유형</th><th>보안 판정</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>11:41:02</td><td>greeme (관리자)</td><td>127.0.0.1</td><td>AX-ERP &gt; 회계·원가</td><td>조회 (Query)</td><td><span class="pill ok">정상인가</span></td></tr>
+                    <tr><td>11:38:15</td><td>hong.kd (인사담당)</td><td>192.168.10.45</td><td>AX-Platform &gt; MDM 직원명부</td><td>엑셀 다운로드 (500건)</td><td><span class="pill info">다운로드 승인</span></td></tr>
+                    <tr><td>11:20:04</td><td>UNKNOWN</td><td>203.0.113.88</td><td>Keycloak OIDC :8081</td><td>비밀번호 5회 불일치</td><td><span class="pill err">IP 자동 차단</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- 탭 5: 통합 검색 인덱싱 및 AI 엔진 관리 -->
+          <div id="tab-ai" class="tab-pane">
+            <div class="content-header">
+              <div>
+                <h1>🤖 통합 검색 인덱싱 및 AI 엔진 관리</h1>
+                <p>전사 기간계 데이터 인덱싱 주기, 임베딩 벡터 동기화 및 LLM 엔터프라이즈 토큰 사용량을 관제합니다.</p>
+              </div>
+              <button class="btn btn-primary" onclick="alert('전사 도면/문서 즉시 색인 크롤러가 기동되었습니다.')">즉시 재색인 시작</button>
+            </div>
+
+            <div class="ep-kpi-grid">
+              <div class="ep-kpi-card good"><span>색인된 전사 문서</span><strong>2,840,120</strong><small>도면, BOM, 성적서, 매뉴얼</small></div>
+              <div class="ep-kpi-card good"><span>색인 갱신 주기</span><strong>10분</strong><small>증분(Incremental) 크롤링</small></div>
+              <div class="ep-kpi-card good"><span>금월 LLM 토큰 소모</span><strong>1.48M</strong><small>할당 한도(10M)의 14.8%</small></div>
+              <div class="ep-kpi-card good"><span>AI 챗봇 질의 응답률</span><strong>98.4%</strong><small>사내 규정 및 재고 즉답</small></div>
+            </div>
+
+            <div class="ep-card">
+              <div class="ep-card-title"><h2>시스템별 검색엔진 색인(Indexing) 매핑</h2></div>
+              <div class="ep-table-wrap">
+                <table class="ep-table">
+                  <thead><tr><th>대상 시스템</th><th>색인 대상 엔터티</th><th>색인 건수</th><th>최근 동기화</th><th>엔진 상태</th></tr></thead>
+                  <tbody>
+                    <tr><td>AX-PLM</td><td>도면 메타, 3D 캐드 속성, E-BOM</td><td>480,210건</td><td>10분 전</td><td><span class="pill ok">동기화 완료</span></td></tr>
+                    <tr><td>AX-ERP</td><td>거래처 마스터, 품목 정보, 회계 계정</td><td>1,240,000건</td><td>5분 전</td><td><span class="pill ok">동기화 완료</span></td></tr>
+                    <tr><td>AX-QMS</td><td>부적합 보고서, 품질 성적서, 감사 이력</td><td>310,400건</td><td>12분 전</td><td><span class="pill ok">동기화 완료</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- 탭 6: 개발 표준 규칙집 (관리 주체 AX-IMP, 원본 dev-standards.md) -->
+          <div id="tab-std" class="tab-pane">
+            <div class="content-header">
+              <div>
+                <h1>📘 AX-EP 개발 표준 규칙집</h1>
+                <p>전 모듈 공통 개발 규칙입니다. 신규 모듈 추가 시 이 규칙집과 온보딩 체크리스트를 따릅니다. 개정은 AX-IMP 담당이 원본 파일에서 수행합니다.</p>
+              </div>
+              <a class="btn btn-secondary" href="./dev-standards.md" target="_blank" rel="noreferrer">원본(.md) 열기</a>
+            </div>
+            <div class="ep-card"><div id="std-view" class="std-md">규칙집을 불러오는 중입니다.</div></div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      function switchTab(tabId, btn) {
+        document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.sidebar-nav button').forEach(el => el.classList.remove('active'));
+
+        const targetPane = document.getElementById('tab-' + tabId);
+        if (targetPane) targetPane.classList.add('active');
+        if (tabId === 'std') loadStd();
+
+        if (btn) {
+          btn.classList.add('active');
+        } else {
+          const matchingBtn = document.querySelector(`.tab-btn[onclick*="${tabId}"]`);
+          if (matchingBtn) matchingBtn.classList.add('active');
+        }
+      }
+
+      // 규칙집(dev-standards.md) 로더. 제목·표·목록·코드·인용만 지원하는 최소 Markdown 렌더러다.
+      let stdLoaded = false;
+      function mdEscape(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+      function mdInline(s) {
+        return mdEscape(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      }
+      function renderMarkdown(md) {
+        const lines = md.split(/\r?\n/); const out = []; let i = 0;
+        while (i < lines.length) {
+          const l = lines[i];
+          if (/^```/.test(l)) { const buf = []; i++; while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]); i++; out.push('<pre>' + mdEscape(buf.join('\n')) + '</pre>'); continue; }
+          if (/^\|/.test(l) && /^\|[\s:|-]+\|?\s*$/.test(lines[i + 1] || '')) {
+            const cells = (r) => r.replace(/^\||\|\s*$/g, '').split('|').map((c) => mdInline(c.trim()));
+            const head = cells(l); i += 2; const rows = [];
+            while (i < lines.length && /^\|/.test(lines[i])) rows.push(cells(lines[i++]));
+            out.push('<div class="ep-table-wrap"><table class="ep-table"><thead><tr>' + head.map((c) => '<th>' + c + '</th>').join('') + '</tr></thead><tbody>' + rows.map((r) => '<tr>' + r.map((c) => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>');
+            continue;
+          }
+          const h = l.match(/^(#{1,3})\s+(.*)/);
+          if (h) { out.push(`<h${h[1].length + 1} class="std-h">${mdInline(h[2])}</h${h[1].length + 1}>`); i++; continue; }
+          if (/^>\s?/.test(l)) { out.push('<blockquote>' + mdInline(l.replace(/^>\s?/, '')) + '</blockquote>'); i++; continue; }
+          if (/^\s*(- |\d+\. )/.test(l)) {
+            const ordered = /^\s*\d+\. /.test(l); const items = [];
+            while (i < lines.length && /^\s*(- |\d+\. )/.test(lines[i])) items.push('<li>' + mdInline(lines[i++].replace(/^\s*(- \[[ x]\] |- |\d+\. )/, (m) => (m.includes('[x]') ? '☑ ' : m.includes('[ ]') ? '☐ ' : ''))) + '</li>');
+            out.push((ordered ? '<ol>' : '<ul>') + items.join('') + (ordered ? '</ol>' : '</ul>')); continue;
+          }
+          if (l.trim()) out.push('<p>' + mdInline(l) + '</p>');
+          i++;
+        }
+        return out.join('\n');
+      }
+      async function loadStd() {
+        if (stdLoaded) return;
+        const view = document.getElementById('std-view');
+        try {
+          const res = await fetch('./dev-standards.md', { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          view.innerHTML = renderMarkdown(await res.text());
+          stdLoaded = true;
+        } catch (e) {
+          view.textContent = '규칙집을 불러오지 못했습니다. ' + e.message;
+        }
+      }
+
+      const IMP_API = 'http://localhost:4110/api/v1/imp';
+      const authHeaders = () => ({ Authorization: `Bearer ${window.AX_ACCESS_TOKEN || ''}` });
+
+      async function saveSsoPolicy() {
+        const response = await fetch(`${IMP_API}/sso-policy`, {
+          method: 'PUT', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accessTokenLifespanSec: Number(document.getElementById('sso-access').value) * 60, refreshTokenLifespanSec: Number(document.getElementById('sso-refresh').value) * 60, mfaEnforcementPolicy: document.getElementById('sso-mfa').selectedIndex === 1 ? 'ALL_USERS' : 'ADMIN_AND_EXTERNAL', sessionConcurrencyMode: document.getElementById('sso-concurrency').selectedIndex === 1 ? 'ALLOW_TWO' : 'TERMINATE_PREVIOUS' })
+        });
+        const body = await response.json().catch(() => ({}));
+        alert(response.ok ? '인증 정책 저장이 완료되었습니다.' : `인증 정책 저장 실패\n${body.detail || response.status}`);
+      }
+
+      async function retryAllFailed() {
+        const list = await fetch(`${IMP_API}/pipelines`, { headers: authHeaders() });
+        const body = await list.json().catch(() => ({}));
+        const failed = (body.data || []).filter(p => p.status === 'FAILED');
+        const responses = await Promise.all(failed.map(p => fetch(`${IMP_API}/pipelines/${encodeURIComponent(p.pipelineId)}/retry`, { method: 'POST', headers: authHeaders() })));
+        const completed = responses.filter(r => r.ok).length;
+        document.getElementById('failed-count').textContent = String(Math.max(0, failed.length - completed));
+        alert(list.ok ? `I/F 재전송 완료 ${completed}건` : `파이프라인 조회 실패\n${body.detail || list.status}`);
+      }
+
+      async function pingModule(url) {
+        try {
+          const res = await fetch(url, { mode: 'no-cors' });
+          alert(`Ping 응답 성공: ${url} 정상 통신 확인!`);
+        } catch(e) {
+          alert(`Ping 응답 실패: ${url} (오류: ${e.message})`);
+        }
+      }
+
+      async function triggerLiveHealthCheck() {
+        alert('전체 10대 시스템 엔드포인트 헬스체크를 수행합니다.');
+      }
+
+      async function checkIamHealth() {
+        const response = await fetch('http://localhost:8081/health/ready', { cache: 'no-store' });
+        alert(response.ok ? '인증 인프라가 정상입니다.' : `인증 인프라 점검 실패\n${response.status}`);
+      }
+    </script>
+      <script src="./ax-common.js"></script>
+  </body>
+</html>

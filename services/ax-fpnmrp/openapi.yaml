@@ -1,0 +1,49 @@
+openapi: 3.1.0
+info:
+  title: AX-FPnMRP API (Asprova APS+SCP Benchmark)
+  version: 1.0.0
+servers:
+  - url: http://localhost:4140/api/v1/fpnmrp
+security:
+  - bearerAuth: []
+paths:
+  /benchmark-suite:
+    get:
+      summary: 8개 사업장 MPS/MRP/WO/Timefold 스냅샷 조회
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+  /simulate:
+    post:
+      summary: 가중치(w1~w5)·지연·설비다운 What-If 시뮬레이션 실행
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                horizonWeeks: { type: integer }
+                weights: { type: object }
+                feedback: { type: object }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+  /versions/transition:
+    post:
+      summary: 계획 버전 상태(DRAFT/SIMULATION/APPROVED/RELEASED) 전환 및 CloudEvent 발행
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetStatus]
+              properties:
+                targetStatus: { type: string }
+                approvedBy: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  responses:
+    Success: { description: 성공 }

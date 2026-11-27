@@ -31,8 +31,8 @@ function problem(value: unknown) {
 
 function PortalShell({ children }: { children: ReactNode }) {
   return <main className="mes-shell">
-    <header className="mes-header"><div className="mes-brand"><strong>QMS Portal</strong><span>QMS HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 검사기준, Lot, NCR 검색</span><span className="mes-user">● QMS 관리자</span></div></header>
-    <nav className="mes-nav" aria-label="QMS 업무 메뉴"><span>⌂</span><span>MY</span><span className="active">검사 기준</span><span>검사 Lot</span><span>NCR</span><span>CAPA</span><span>품질 이력</span><span>품질 분석</span></nav>
+    <header className="mes-header"><div className="mes-brand"><strong>AX-QMS</strong><span>QMS HQ</span></div><div className="mes-tools"><span className="mes-search">⌕ 검사기준, Lot, NCR 검색</span><span className="mes-user">● QMS 관리자</span></div></header>
+    <nav className="mes-nav" aria-label="QMS 업무 메뉴"><span title="홈"><svg className="ax-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span>☆ MY</span><div className="mes-nav-divider" /><span className="active">검사 기준</span><span>검사 Lot</span><span>NCR</span><span>CAPA</span><span>품질 이력</span><span>품질 분석</span></nav>
     <div className="mes-layout"><aside className="mes-sidebar"><div className="mes-sidebar-head"><strong>검사 기준</strong><small>3개 그룹 · 5개 메뉴</small></div><section><h2>품질 기준</h2><span>• 검사기준</span><span>• Inspection Lot</span></section><section><h2>품질 개선</h2><span>• NCR</span><span>• CAPA</span></section><section><h2>Traceability</h2><span>• 품질 이력</span></section></aside><div className="mes-content">{children}</div></div>
   </main>;
 }
