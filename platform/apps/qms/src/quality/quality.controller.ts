@@ -18,7 +18,7 @@ export class QualityController {
   @Post("inspection-specifications/:id/review") @RequireQmsRole("qms:reviewer") reviewSpec(@Req() r: AuthenticatedRequest, @Param("id") id: string, @Headers("if-match-version") v: string, @Body() d: ReviewDto) { return this.quality.reviewSpecification(this.actor(r), id, v, d.result === "APPROVED"); }
   @Post("inspection-specifications/:id/activate") @RequireQmsRole("qms:approver") activateSpec(@Req() r: AuthenticatedRequest, @Param("id") id: string, @Headers("if-match-version") v: string, @Body() _d: CommentDto) { return this.quality.activateSpecification(this.actor(r), id, v); }
 
-  @Get("inspection-lots") listLots(@Req() r: AuthenticatedRequest, @Query("status") s?: string, @Query("productId") p?: string) { return this.quality.listLots(this.actor(r), s, p); }
+  @Get("inspection-lots") listLots(@Req() r: AuthenticatedRequest, @Query("status") s?: string, @Query("productId") p?: string, @Query("workCenter") w?: string) { return this.quality.listLots(this.actor(r), s, p, w); }
   @Post("inspection-lots") @RequireQmsRole("qms:inspector") createLot(@Req() r: AuthenticatedRequest, @Body() d: CreateLotDto) { return this.quality.createLot(this.actor(r), d); }
   @Get("inspection-lots/:id") getLot(@Req() r: AuthenticatedRequest, @Param("id") id: string) { return this.quality.getLot(this.actor(r), id); }
   @Post("inspection-lots/:id/start") @RequireQmsRole("qms:inspector") startLot(@Req() r: AuthenticatedRequest, @Param("id") id: string, @Headers("if-match-version") v: string, @Body() _d: CommentDto) { return this.quality.startLot(this.actor(r), id, v); }

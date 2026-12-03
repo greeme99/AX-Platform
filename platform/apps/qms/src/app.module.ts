@@ -4,14 +4,32 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { QmsAuthGuard } from "./auth/qms-auth";
 import { ArchiveRelay } from "./common/archive-relay.service";
 import { IdempotencyInterceptor, PlatformService, ProblemDetailsFilter } from "./common/platform";
+import { AuditController } from "./audit/audit.controller";
+import { AuditService } from "./audit/audit.service";
+import { ComplaintController } from "./complaint/complaint.controller";
+import { ComplaintService } from "./complaint/complaint.service";
+import { DefectController } from "./defect/defect.controller";
+import { DefectService } from "./defect/defect.service";
+import { DocumentController } from "./document/document.controller";
+import { DocumentService } from "./document/document.service";
+import { DocumentStorage } from "./document/document.storage";
+import { GenealogyController } from "./genealogy/genealogy.controller";
+import { GenealogyService } from "./genealogy/genealogy.service";
 import { HealthController } from "./health.controller";
-import { QmsEventsController } from "./integration/qms-events.controller";
 import { PrismaModule } from "./prisma/prisma";
+import { PlmProductClient } from "./plm/plm-product.client";
+import { ReferenceController } from "./plm/reference.controller";
 import { QualityController } from "./quality/quality.controller";
 import { QualityService } from "./quality/quality.service";
+import { SpcController } from "./spc/spc.controller";
+import { MetrologyController } from "./metrology/metrology.controller";
+import { MetrologyService } from "./metrology/metrology.service";
+import { SamplingController } from "./sampling/sampling.controller";
+import { SamplingService } from "./sampling/sampling.service";
+import { SpcService } from "./spc/spc.service";
 
 @Module({
-  imports: [PrismaModule], controllers: [HealthController, QualityController, QmsEventsController],
-  providers: [ArchiveRelay, PlatformService, QualityService, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
+  imports: [PrismaModule], controllers: [HealthController, QualityController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, ReferenceController],
+  providers: [ArchiveRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, PlmProductClient, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
 })
 export class AppModule {}

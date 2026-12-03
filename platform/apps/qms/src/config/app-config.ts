@@ -12,11 +12,18 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env) {
     if (!Number.isInteger(value) || value <= 0) throw new Error(`${name} must be a positive integer`);
     return value;
   };
+  const oidcAllowedAzp = (env.OIDC_ALLOWED_AZP ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+  if (env.NODE_ENV === "production" && authMode === "oidc" && oidcAllowedAzp.length === 0) throw new Error("OIDC_ALLOWED_AZP is required in production");
+  // 통제문서 원본은 컨테이너 기본 경로에 두면 유실되므로 운영에서는 영속 볼륨 경로를 명시해야 한다.
+  if (env.NODE_ENV === "production" && !env.DOCUMENT_STORAGE_DIR) throw new Error("DOCUMENT_STORAGE_DIR is required in production");
   return {
     port: positive(env.PORT, 4070, "PORT"),
     authMode,
     oidcIssuer: env.OIDC_ISSUER ?? "http://localhost:8081/realms/ax-enterprise",
     oidcAudience: env.OIDC_AUDIENCE,
+    oidcAllowedAzp,
+    documentStorageDir: env.DOCUMENT_STORAGE_DIR ?? "data/documents",
+    documentMaxBytes: positive(env.DOCUMENT_MAX_BYTES, 20 * 1024 * 1024, "DOCUMENT_MAX_BYTES"),
     archiveUrl: env.ARCHIVE_URL,
     outboxRelayIntervalMs: positive(env.OUTBOX_RELAY_INTERVAL_MS, 2000, "OUTBOX_RELAY_INTERVAL_MS"),
   };

@@ -51,6 +51,18 @@ model IdempotencyRecord {
   @@schema("qms")
 }
 
+// 화면 표시용 사용자명 디렉터리(DEC-QMS-WEB-031). 쓰기 시점 토큰의 preferred_username을 남긴다. 업무 판정에는 쓰지 않는다.
+model ActorDirectory {
+  companyCode String @map("company_code") @db.VarChar(32)
+  actorId String @map("actor_id") @db.VarChar(100)
+  displayName String @map("display_name") @db.VarChar(200)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([companyCode, actorId])
+  @@map("actor_directory")
+  @@schema("qms")
+}
+
 model AuditLog {
   id String @id @db.Uuid
   actorId String @map("actor_id") @db.VarChar(100)
@@ -157,6 +169,10 @@ model InspectionSpecification {
   effectiveFrom DateTime @map("effective_from") @db.Date
   effectiveTo DateTime? @map("effective_to") @db.Date
   samplingPlanCode String? @map("sampling_plan_code") @db.VarChar(64)
+  // DEC-QMS-WEB-025. ISO 2859-1 검사수준·AQL·검사 주기 설정
+  sampling Json?
+  // DEC-QMS-WEB-027. 현장 화면에 바로 보여줄 발효 작업표준 문서 번호(최대 10)
+  workInstructions Json? @map("work_instructions")
   characteristics Json
   status SpecificationStatus @default(DRAFT)
   createdBy String @map("created_by") @db.VarChar(100)
@@ -184,6 +200,10 @@ model InspectionLot {
   lotNo String? @map("lot_no") @db.VarChar(128)
   serialNo String? @map("serial_no") @db.VarChar(128)
   quantity Decimal? @db.Decimal(18,6)
+  // DEC-QMS-WEB-027. 검사를 수행할 작업장(현장 화면 검사 지시 필터). 작업장 마스터는 MES 소유라 코드만 둔다.
+  workCenter String? @map("work_center") @db.VarChar(64)
+  // DEC-QMS-WEB-030. 수입검사 Lot의 공급 협력사 코드(협력사 평가표 PPM 집계). 협력사 마스터는 ERP 소유라 코드만 둔다.
+  supplierCode String? @map("supplier_code") @db.VarChar(64)
   sourceReference Json @map("source_reference")
   additionalReferences Json? @map("additional_references")
   status LotStatus @default(READY)
@@ -191,12 +211,16 @@ model InspectionLot {
   conditionalAcceptanceReason String? @map("conditional_acceptance_reason") @db.VarChar(2000)
   approvedExceptionReference Json? @map("approved_exception_reference")
   nonconformanceId String? @map("nonconformance_id") @db.Uuid
+  // Lot 생성 시 고정한 샘플링 계획(샘플 문자·n·Ac·Re·엄격도)과 완료 시 결과(검사 수·부적합 수)
+  sampling Json?
   version Int @default(1)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
   specification InspectionSpecification @relation(fields: [specificationId], references: [id])
   measurements Measurement[]
   @@index([companyCode, status, productId])
+  @@index([companyCode, workCenter, status])
+  @@index([companyCode, supplierCode, createdAt])
   @@map("inspection_lots")
   @@schema("qms")
 }
@@ -212,9 +236,14 @@ model Measurement {
   measuredBy String @map("measured_by") @db.VarChar(100)
   correctsMeasurementId String? @map("corrects_measurement_id") @db.Uuid
   correctionReason String? @map("correction_reason") @db.VarChar(1000)
+  // P4. 측정에 쓴 계측기(DEC-QMS-WEB-019). 특성 gaugeRequired면 필수.
+  equipmentId String? @map("equipment_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   inspectionLot InspectionLot @relation(fields: [inspectionLotId], references: [id])
+  equipment Equipment? @relation(fields: [equipmentId], references: [id])
   @@index([inspectionLotId, characteristicCode, createdAt])
+  @@index([equipmentId, measuredAt])
+  @@index([characteristicCode, measuredAt])
   @@map("measurements")
   @@schema("qms")
 }
@@ -237,10 +266,15 @@ model Nonconformance {
   capaId String? @map("capa_id") @db.Uuid
   raisedBy String @map("raised_by") @db.VarChar(100)
   approvedBy String? @map("approved_by") @db.VarChar(100)
+  // DEC-QMS-WEB-015. 불량 유형 코드(복수)·위치 코드와 영향 수량. 기존 NCR은 빈 값으로 남는다.
+  defectCodes String[] @default([]) @map("defect_codes") @db.VarChar(64)
+  defectLocation String? @map("defect_location") @db.VarChar(64)
+  quantity Decimal? @db.Decimal(18,6)
   version Int @default(1)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
   @@index([companyCode, status, severity])
+  @@index([companyCode, createdAt])
   @@map("nonconformances")
   @@schema("qms")
 }
@@ -283,5 +317,417 @@ model CapaAction {
   capa Capa @relation(fields: [capaId], references: [id], onDelete: Cascade)
   @@index([capaId, status])
   @@map("capa_actions")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-008. 외부 식별자 간 품질 추적 연결(상위 ← 하위 투입). 물리 Lot·Serial 원본은 WMS 소유이며
+// 여기에는 값 참조만 둔다. append-only이고 정정은 voidsLinkId 무효 기록으로 남긴다.
+model TraceLink {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  parentSystem String @map("parent_system") @db.VarChar(32)
+  parentType String @map("parent_type") @db.VarChar(64)
+  parentId String @map("parent_id") @db.VarChar(128)
+  childSystem String @map("child_system") @db.VarChar(32)
+  childType String @map("child_type") @db.VarChar(64)
+  childId String @map("child_id") @db.VarChar(128)
+  quantity Decimal? @db.Decimal(18,6)
+  note String? @db.VarChar(1000)
+  voidsLinkId String? @unique @map("voids_link_id") @db.Uuid
+  voidReason String? @map("void_reason") @db.VarChar(1000)
+  recordedBy String @map("recorded_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, parentSystem, parentType, parentId])
+  @@index([companyCode, childSystem, childType, childId])
+  @@map("trace_links")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-009. 문서관리. 개정은 DRAFT → IN_REVIEW → APPROVED → EFFECTIVE → SUPERSEDED|OBSOLETE.
+enum DocumentStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  EFFECTIVE
+  SUPERSEDED
+  OBSOLETE
+  @@schema("qms")
+}
+
+model ControlledDocument {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  docNo String @map("doc_no") @db.VarChar(64)
+  title String @db.VarChar(300)
+  category String @db.VarChar(32)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  versions DocumentVersion[]
+  @@unique([companyCode, docNo])
+  @@map("controlled_documents")
+  @@schema("qms")
+}
+
+model DocumentVersion {
+  id String @id @db.Uuid
+  documentId String @map("document_id") @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  revision String @db.VarChar(16)
+  changeSummary String @map("change_summary") @db.VarChar(2000)
+  status DocumentStatus @default(DRAFT)
+  fileName String? @map("file_name") @db.VarChar(255)
+  fileMime String? @map("file_mime") @db.VarChar(100)
+  fileSize Int? @map("file_size")
+  fileSha256 String? @map("file_sha256") @db.VarChar(64)
+  storageKey String? @map("storage_key") @db.VarChar(300)
+  uploadedBy String? @map("uploaded_by") @db.VarChar(100)
+  authoredBy String @map("authored_by") @db.VarChar(100)
+  reviewedBy String? @map("reviewed_by") @db.VarChar(100)
+  approvedBy String? @map("approved_by") @db.VarChar(100)
+  releasedBy String? @map("released_by") @db.VarChar(100)
+  effectiveAt DateTime? @map("effective_at") @db.Timestamptz(3)
+  supersededAt DateTime? @map("superseded_at") @db.Timestamptz(3)
+  obsoletedAt DateTime? @map("obsoleted_at") @db.Timestamptz(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  document ControlledDocument @relation(fields: [documentId], references: [id])
+  signatures DocumentSignature[]
+  @@unique([documentId, revision])
+  @@index([companyCode, status])
+  @@map("document_versions")
+  @@schema("qms")
+}
+
+// 전자서명 기록. 로그인 세션의 서명자·역할·의미와 서명 시점 본문 SHA-256을 묶는다. append-only.
+model DocumentSignature {
+  id String @id @db.Uuid
+  versionId String @map("version_id") @db.Uuid
+  signerId String @map("signer_id") @db.VarChar(100)
+  signerName String @map("signer_name") @db.VarChar(200)
+  role String @db.VarChar(64)
+  meaning String @db.VarChar(32)
+  contentSha256 String @map("content_sha256") @db.VarChar(64)
+  comment String? @db.VarChar(2000)
+  signedAt DateTime @default(now()) @map("signed_at") @db.Timestamptz(3)
+  documentVersion DocumentVersion @relation(fields: [versionId], references: [id])
+  @@index([versionId, signedAt])
+  @@map("document_signatures")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-015. 회사별 불량 유형(DEFECT)·위치(LOCATION) 코드. 쓰인 코드가 사라지지 않게 삭제 대신 비활성화한다.
+model DefectCatalogItem {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  kind String @db.VarChar(16)
+  code String @db.VarChar(64)
+  name String @db.VarChar(200)
+  category String? @db.VarChar(64)
+  active Boolean @default(true)
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, kind, code])
+  @@map("defect_catalog_items")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-016. NCR 증적 파일. 문서 저장소에 내용 해시 경로로 저장하고 append-only로 남긴다.
+model NcrAttachment {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  nonconformanceId String @map("nonconformance_id") @db.Uuid
+  fileName String @map("file_name") @db.VarChar(255)
+  fileMime String @map("file_mime") @db.VarChar(100)
+  fileSize Int @map("file_size")
+  fileSha256 String @map("file_sha256") @db.VarChar(64)
+  storageKey String @map("storage_key") @db.VarChar(300)
+  note String? @db.VarChar(1000)
+  uploadedBy String @map("uploaded_by") @db.VarChar(100)
+  uploadedByName String? @map("uploaded_by_name") @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([nonconformanceId, fileSha256])
+  @@index([nonconformanceId, createdAt])
+  @@map("ncr_attachments")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-018. 측정 즉시 판정한 SPC 규칙 위반. 측정 1건당 최대 1건, 확인(ACKNOWLEDGED)만 가능하고 지우지 않는다.
+model SpcSignal {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  specificationCode String @map("specification_code") @db.VarChar(64)
+  characteristicCode String @map("characteristic_code") @db.VarChar(64)
+  inspectionLotId String @map("inspection_lot_id") @db.Uuid
+  measurementId String @unique @map("measurement_id") @db.Uuid
+  chart String @db.VarChar(16)
+  rules Int[]
+  value Float
+  centerLine Float @map("center_line")
+  ucl Float
+  lcl Float
+  action String @db.VarChar(16)
+  status String @default("OPEN") @db.VarChar(16)
+  nonconformanceId String? @map("nonconformance_id") @db.Uuid
+  acknowledgedBy String? @map("acknowledged_by") @db.VarChar(100)
+  acknowledgedAt DateTime? @map("acknowledged_at") @db.Timestamptz(3)
+  acknowledgementNote String? @map("acknowledgement_note") @db.VarChar(2000)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, status, createdAt])
+  @@index([inspectionLotId, status])
+  @@index([companyCode, specificationCode, characteristicCode])
+  @@map("spc_signals")
+  @@schema("qms")
+}
+
+// ISO 2859-1 전환 규칙 상태. 검사기준 코드(개정 무관)마다 1행.
+model SamplingState {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  specificationCode String @map("specification_code") @db.VarChar(64)
+  severity String @default("NORMAL") @db.VarChar(16)
+  recent Boolean[]
+  consecutiveAccepted Int @default(0) @map("consecutive_accepted")
+  switchingScore Int @default(0) @map("switching_score")
+  tightenedRejected Int @default(0) @map("tightened_rejected")
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, specificationCode])
+  @@map("sampling_states")
+  @@schema("qms")
+}
+
+// P4 계측기 마스터. calibrationResult·calibrationDueAt은 유효 교정 기록에서 계산한 캐시이며 교정 등록 트랜잭션에서만 갱신한다.
+// P4b: equipmentCategory(GAUGE·PRODUCTION·JIG·FIXTURE), 예방보전 주기·만료 캐시, 지그·치공구 수명(usageLimit·usageCount) 추가.
+model Equipment {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  code String @db.VarChar(64)
+  name String @db.VarChar(200)
+  equipmentCategory String @default("GAUGE") @map("equipment_category") @db.VarChar(16)
+  equipmentType String? @map("equipment_type") @db.VarChar(64)
+  location String? @db.VarChar(128)
+  resolution Decimal? @db.Decimal(24,10)
+  calibrationIntervalDays Int @default(0) @map("calibration_interval_days")
+  status String @default("ACTIVE") @db.VarChar(16)
+  calibrationResult String? @map("calibration_result") @db.VarChar(16)
+  calibrationDueAt DateTime? @map("calibration_due_at") @db.Timestamptz(3)
+  maintenanceIntervalDays Int? @map("maintenance_interval_days")
+  maintenanceResult String? @map("maintenance_result") @db.VarChar(16)
+  maintenanceDueAt DateTime? @map("maintenance_due_at") @db.Timestamptz(3)
+  usageLimit Int? @map("usage_limit")
+  usageCount Int @default(0) @map("usage_count")
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  calibrations CalibrationRecord[]
+  maintenances MaintenanceRecord[]
+  studies MsaStudy[]
+  measurements Measurement[]
+  @@unique([companyCode, code])
+  @@index([companyCode, calibrationDueAt])
+  @@index([companyCode, maintenanceDueAt])
+  @@map("equipment")
+  @@schema("qms")
+}
+
+// P4b 예방보전 기록. 교정 기록과 동일한 append-only + 정정 계보 패턴.
+model MaintenanceRecord {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  equipmentId String @map("equipment_id") @db.Uuid
+  maintainedAt DateTime @map("maintained_at") @db.Timestamptz(3)
+  result String @db.VarChar(16)
+  note String? @db.VarChar(2000)
+  dueAt DateTime? @map("due_at") @db.Timestamptz(3)
+  performedBy String @map("performed_by") @db.VarChar(100)
+  correctsRecordId String? @unique @map("corrects_record_id") @db.Uuid
+  correctionReason String? @map("correction_reason") @db.VarChar(1000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  equipment Equipment @relation(fields: [equipmentId], references: [id])
+  @@index([equipmentId, maintainedAt])
+  @@map("maintenance_records")
+  @@schema("qms")
+}
+
+// 교정 기록은 수정·삭제하지 않는다. 오류는 correctsRecordId로 정정 기록을 추가하고 원기록을 보존한다.
+model CalibrationRecord {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  equipmentId String @map("equipment_id") @db.Uuid
+  calibratedAt DateTime @map("calibrated_at") @db.Timestamptz(3)
+  result String @db.VarChar(16)
+  dueAt DateTime? @map("due_at") @db.Timestamptz(3)
+  certificateReference Json? @map("certificate_reference")
+  note String? @db.VarChar(2000)
+  performedBy String @map("performed_by") @db.VarChar(100)
+  correctsRecordId String? @unique @map("corrects_record_id") @db.Uuid
+  correctionReason String? @map("correction_reason") @db.VarChar(1000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  equipment Equipment @relation(fields: [equipmentId], references: [id])
+  @@index([equipmentId, calibratedAt])
+  @@map("calibration_records")
+  @@schema("qms")
+}
+
+// MSA 연구(입력·결과 append-only). TYPE1은 기준 시편 반복, GRR은 부품×평가자×반복 교차 설계.
+model MsaStudy {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  equipmentId String @map("equipment_id") @db.Uuid
+  studyType String @map("study_type") @db.VarChar(16)
+  characteristicCode String? @map("characteristic_code") @db.VarChar(64)
+  input Json
+  result Json
+  verdict String @db.VarChar(16)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  equipment Equipment @relation(fields: [equipmentId], references: [id])
+  @@index([equipmentId, createdAt])
+  @@map("msa_studies")
+  @@schema("qms")
+}
+
+// P6 고객 불만(DEC-QMS-WEB-030). 8D 단계는 접수일 기준 기한을 가지며 순서대로 완료한다. 다건 묶기는 자식이 부모의 8D를 따른다.
+model Complaint {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  complaintNo String @map("complaint_no") @db.VarChar(64)
+  customerCode String @map("customer_code") @db.VarChar(64)
+  customerReference String? @map("customer_reference") @db.VarChar(128)
+  productId String? @map("product_id") @db.Uuid
+  lotNo String? @map("lot_no") @db.VarChar(128)
+  defectCodes String[] @default([]) @map("defect_codes") @db.VarChar(64)
+  description String @db.VarChar(4000)
+  quantity Decimal? @db.Decimal(18,6)
+  severity Severity
+  receivedAt DateTime @map("received_at") @db.Timestamptz(3)
+  status String @default("OPEN") @db.VarChar(16)
+  // { D0: { summary, completedAt, completedBy }, ... } — 완료된 단계만 기록한다.
+  stages Json @default("{}")
+  parentComplaintId String? @map("parent_complaint_id") @db.Uuid
+  nonconformanceId String? @map("nonconformance_id") @db.Uuid
+  createdBy String @map("created_by") @db.VarChar(100)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(3)
+  closedBy String? @map("closed_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, complaintNo])
+  @@index([companyCode, status, receivedAt])
+  @@index([companyCode, parentComplaintId])
+  @@map("complaints")
+  @@schema("qms")
+}
+
+// 협력사 시정조치 요청(SCAR). 응답은 사내 엔지니어가 대리 입력하고, 검토(수용·반려)는 발행자·응답 입력자가 아닌 검토자가 한다.
+model Scar {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  scarNo String @map("scar_no") @db.VarChar(64)
+  supplierCode String @map("supplier_code") @db.VarChar(64)
+  title String @db.VarChar(300)
+  description String @db.VarChar(4000)
+  nonconformanceId String? @map("nonconformance_id") @db.Uuid
+  complaintId String? @map("complaint_id") @db.Uuid
+  dueAt DateTime @map("due_at") @db.Timestamptz(3)
+  status String @default("ISSUED") @db.VarChar(16)
+  // 응답·검토 이력(추가만). [{ containment, rootCause, correctiveAction, preventiveAction, respondedAt, enteredBy }]
+  responses Json @default("[]")
+  reviews Json @default("[]")
+  firstRespondedAt DateTime? @map("first_responded_at") @db.Timestamptz(3)
+  issuedBy String @map("issued_by") @db.VarChar(100)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(3)
+  closedBy String? @map("closed_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, scarNo])
+  @@index([companyCode, supplierCode, createdAt])
+  @@index([companyCode, status, dueAt])
+  @@map("scars")
+  @@schema("qms")
+}
+
+// P7 내부감사(DEC-QMS-WEB-033). 점검표는 생성 시 템플릿(ISO 9001·IATF 16949·VDA 6.3)에서 복사해 감사별로 고정한다.
+model InternalAudit {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  auditNo String @map("audit_no") @db.VarChar(64)
+  title String @db.VarChar(300)
+  standard String @db.VarChar(16)
+  auditType String @map("audit_type") @db.VarChar(16)
+  area String @db.VarChar(128)
+  scope String @db.VarChar(2000)
+  plannedDate DateTime @map("planned_date") @db.Date
+  status String @default("PLANNED") @db.VarChar(16)
+  // [{ code, clause, question, result?, note?, answeredBy?, answeredAt? }]
+  checklist Json
+  leadAuditorId String @map("lead_auditor_id") @db.VarChar(100)
+  startedAt DateTime? @map("started_at") @db.Timestamptz(3)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(3)
+  closedBy String? @map("closed_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  findings AuditFinding[]
+  @@unique([companyCode, auditNo])
+  @@index([companyCode, status, plannedDate])
+  @@map("internal_audits")
+  @@schema("qms")
+}
+
+model AuditFinding {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  auditId String @map("audit_id") @db.Uuid
+  findingNo String @map("finding_no") @db.VarChar(80)
+  checklistCode String? @map("checklist_code") @db.VarChar(32)
+  clause String @db.VarChar(32)
+  grade String @db.VarChar(16)
+  description String @db.VarChar(4000)
+  status String @default("OPEN") @db.VarChar(16)
+  createdBy String @map("created_by") @db.VarChar(100)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(3)
+  closedBy String? @map("closed_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  audit InternalAudit @relation(fields: [auditId], references: [id], onDelete: Restrict)
+  @@unique([companyCode, findingNo])
+  @@index([companyCode, status])
+  @@index([auditId])
+  @@map("audit_findings")
+  @@schema("qms")
+}
+
+// 통합 조치(DEC-QMS-WEB-033). 출처는 외부 행 참조(NCR·감사 지적·고객 불만·SCAR). CAPA 조치는 기존 CapaAction을 그대로 쓰고 조회에서만 합친다.
+model QualityAction {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  sourceType String @map("source_type") @db.VarChar(20)
+  sourceId String @map("source_id") @db.Uuid
+  title String @db.VarChar(300)
+  description String? @db.VarChar(4000)
+  ownerId String @map("owner_id") @db.VarChar(100)
+  dueDate DateTime @map("due_date") @db.Date
+  status String @default("OPEN") @db.VarChar(16)
+  // 완료·검증 이력(추가만). [{ kind: COMPLETED|VERIFIED|REJECTED|CANCELLED, note, evidenceUri?, at, by }]
+  history Json @default("[]")
+  completedBy String? @map("completed_by") @db.VarChar(100)
+  verifiedBy String? @map("verified_by") @db.VarChar(100)
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([companyCode, sourceType, sourceId])
+  @@index([companyCode, ownerId, status])
+  @@index([companyCode, status, dueDate])
+  @@map("quality_actions")
   @@schema("qms")
 }
