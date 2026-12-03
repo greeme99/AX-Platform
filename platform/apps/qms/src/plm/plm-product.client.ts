@@ -1,13 +1,41 @@
-// PLM 제품 마스터를 서비스 토큰으로 조회해 QMS 쓰기의 productId·productRevisionId를 검증하고 표시명을 준다(DEC-QMS-WEB-032).
+// PLM 제품 마스터(PartMaster·PartRevision)를 서비스 토큰으로 조회해 QMS 쓰기의 productId·productRevisionId를 검증하고 표시명을 준다(DEC-QMS-WEB-032, DEC-QP-001).
 import { Injectable, Logger, ServiceUnavailableException, UnprocessableEntityException } from "@nestjs/common";
 
-export type PlmProduct = { id: string; companyCode: string; productCode: string; productName: string; status: string; currentRevisionId: string | null };
-export type PlmRevision = { id: string; productId: string; revisionCode: string; status: string };
+// PLM 실제 계약(AX-PLM docs/contracts/openapi.json)의 필요한 필드만.
+type PlmPart = { id: string; part_number: string; name: string; site_id: string | null; project_id: string | null };
+type PlmRevision = { id: string; part_master_id: string; revision: string; state: string };
+type PlmSearch = { items: { object_type: string; id: string; number: string; title: string; site_id: string | null }[] };
+// QMS 쪽 표시 모델. 필드 이름은 기존 QMS 계약을 유지한다(DEC-QP-001 §2.1).
+export type PlmProduct = { id: string; productCode: string; productName: string; status: string; currentRevisionId: string | null; discontinued: boolean };
+export type PlmProductHit = { id: string; productCode: string; productName: string };
 type Cached<T> = { value: T | null; expiresAt: number };
 
 const TTL_MS = 5 * 60_000;
 const MAX_ENTRIES = 1000;
 const TIMEOUT_MS = 3000;
+
+// "1000=SITE-A,SITE-B;2000=SITE-C" → 회사코드별 PLM site_id 집합(DEC-QP-001 §2.2).
+export function parseSiteMap(raw: string | undefined): Map<string, Set<string>> {
+  const map = new Map<string, Set<string>>();
+  for (const entry of (raw ?? "").split(";")) {
+    const [company, sites] = entry.split("=").map((v) => v?.trim());
+    if (!company || !sites) continue;
+    map.set(company, new Set(sites.split(",").map((s) => s.trim()).filter(Boolean)));
+  }
+  return map;
+}
+
+// 리비전 목록(최신순)으로 표시 상태·현재 리비전·단종 여부를 정한다(DEC-QP-001 §2.3).
+export function revisionSummary(revisions: PlmRevision[] | null) {
+  if (revisions === null) return { status: "UNKNOWN", currentRevisionId: null, discontinued: false };
+  if (revisions.length === 0) return { status: "NO_REVISION", currentRevisionId: null, discontinued: false };
+  const released = revisions.find((r) => r.state === "Released");
+  return {
+    status: released ? "RELEASED" : revisions[0].state.toUpperCase(),
+    currentRevisionId: released?.id ?? null,
+    discontinued: revisions.every((r) => r.state === "Obsolete"),
+  };
+}
 
 @Injectable()
 export class PlmProductClient {
@@ -16,35 +44,45 @@ export class PlmProductClient {
   private readonly tokenUrl = process.env.PLM_TOKEN_URL;
   private readonly clientId = process.env.PLM_CLIENT_ID;
   private readonly clientSecret = process.env.PLM_CLIENT_SECRET;
+  private readonly sites = parseSiteMap(process.env.PLM_SITE_IDS);
   private token?: { value: string; expiresAt: number };
   // ponytail: 프로세스 내 TTL 캐시(5분·1000건), 다중 인스턴스에서 변경 즉시 반영이 필요하면 PLM 이벤트 무효화로 교체.
   private readonly cache = new Map<string, Cached<unknown>>();
 
   get enabled() { return Boolean(this.baseUrl && this.tokenUrl && this.clientId && this.clientSecret); }
 
-  // 쓰기 검증. 미연계(개발)면 통과, PLM 장애면 503(fail-closed), 없거나 타사 제품이면 422.
+  // 회사에 배정된 PLM 사업장의 part만 참조할 수 있다. site_id 없는 part는 참조 불가.
+  private inCompany(companyCode: string, siteId: string | null) { return Boolean(siteId && this.sites.get(companyCode)?.has(siteId)); }
+
+  // 쓰기 검증. 미연계(개발)면 통과, PLM 장애면 503(fail-closed), 없거나 타사·단종이면 422.
   async assertProduct(companyCode: string, productId?: string, productRevisionId?: string) {
     if (!productId && !productRevisionId) return;
     if (!this.enabled) return;
     if (productRevisionId && !productId) throw new UnprocessableEntityException("productRevisionId requires productId");
     const product = await this.product(companyCode, productId!, true);
     if (!product) throw new UnprocessableEntityException(`Product ${productId} not found in PLM`);
-    if (product.status === "OBSOLETE") throw new UnprocessableEntityException(`Product ${product.productCode} is obsolete in PLM`);
     if (productRevisionId) {
       const revision = await this.get<PlmRevision>(`revisions/${productRevisionId}`, true);
-      if (!revision || revision.productId !== productId) throw new UnprocessableEntityException(`Revision ${productRevisionId} does not belong to product ${product.productCode}`);
+      if (!revision || revision.part_master_id !== productId) throw new UnprocessableEntityException(`Revision ${productRevisionId} does not belong to product ${product.productCode}`);
+      if (revision.state === "Obsolete") throw new UnprocessableEntityException(`Revision ${revision.revision} of ${product.productCode} is obsolete in PLM`);
+    } else if (product.discontinued) {
+      throw new UnprocessableEntityException(`Product ${product.productCode} is obsolete in PLM`);
     }
   }
 
-  // 표시용 조회. 장애·미연계면 null(fail-open), 회사가 다르면 없는 것으로 본다.
+  // 표시용 조회. 장애·미연계면 null(fail-open), 회사 사업장 밖이면 없는 것으로 본다.
   async product(companyCode: string, id: string, strict = false): Promise<PlmProduct | null> {
-    const row = await this.get<PlmProduct>(`products/${id}`, strict);
-    return row && row.companyCode === companyCode ? row : null;
+    const part = await this.get<PlmPart>(`parts/${id}`, strict);
+    if (!part || !this.inCompany(companyCode, part.site_id)) return null;
+    const revisions = await this.get<PlmRevision[]>(`parts/${id}/revisions`, strict);
+    return { id: part.id, productCode: part.part_number, productName: part.name, ...revisionSummary(revisions) };
   }
 
-  async search(companyCode: string, q: string): Promise<PlmProduct[]> {
-    const page = await this.get<{ items: PlmProduct[] }>(`products?${new URLSearchParams({ q, size: "20" })}`, true, false);
-    return (page?.items ?? []).filter((p) => p.companyCode === companyCode);
+  async search(companyCode: string, q: string): Promise<PlmProductHit[]> {
+    const page = await this.get<PlmSearch>(`search?${new URLSearchParams({ q, object_type: "PartMaster", limit: "20" })}`, true, false);
+    return (page?.items ?? [])
+      .filter((item) => item.object_type === "PartMaster" && this.inCompany(companyCode, item.site_id))
+      .map((item) => ({ id: item.id, productCode: item.number, productName: item.title }));
   }
 
   private async get<T>(path: string, strict: boolean, useCache = true): Promise<T | null> {
@@ -53,7 +91,7 @@ export class PlmProductClient {
     if (hit && hit.expiresAt > Date.now()) return hit.value as T | null;
     try {
       const response = await fetch(`${this.baseUrl}/${path}`, { headers: { Authorization: `Bearer ${await this.accessToken()}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
-      // 404는 "없음"으로 캐시한다. 그 밖의 오류는 장애로 본다.
+      // 404는 "없음"(PLM 열람 범위 밖 포함)으로 캐시한다. 그 밖의 오류는 장애로 본다.
       if (response.status === 404) return this.remember(path, null, useCache);
       if (!response.ok) throw new Error(`PLM returned HTTP ${response.status}`);
       return this.remember(path, (await response.json()) as T, useCache);

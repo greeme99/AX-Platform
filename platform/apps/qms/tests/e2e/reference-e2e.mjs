@@ -23,8 +23,10 @@ async function step(label, fn) { await fn(); passed++; console.log(`  OK  ${labe
 
 const run = Date.now().toString(36).toUpperCase();
 const iso = (offset = 0) => new Date(Date.now() + offset).toISOString();
-const P = { active: "0190f5f8-7c20-7000-8000-00000000a001", obsolete: "0190f5f8-7c20-7000-8000-00000000a002", other: "0190f5f8-7c20-7000-8000-00000000a003", missing: "0190f5f8-7c20-7000-8000-00000000a0ff" };
-const REV = "0190f5f8-7c20-7000-8000-00000000b001";
+// Mock PLM 고정값(mock-plm.mjs). QMS는 PLM_SITE_IDS="1000=SITE-1000-A"로 띄운다.
+const id = (n) => `0190f5f8-7c20-7000-8000-00000000${n}`;
+const P = { active: id("a001"), obsolete: id("a002"), other: id("a003"), noRevision: id("a004"), noSite: id("a005"), missing: id("a0ff") };
+const REV = { released: id("b001"), obsolete: id("b003"), superseded: id("b000"), otherPart: id("b002") };
 const complaint = (no, productId) => call("qms.engineer", "POST", "complaints", { body: { complaintNo: `${no}-${run}`, customerCode: `CUST-${run}`, description: "제품 연계", severity: "MINOR", receivedAt: iso(), ...(productId ? { productId } : {}) } });
 await fetch(`${PLM}/__down?on=0`);
 
@@ -44,27 +46,35 @@ await step("사용자명 디렉터리: 쓰기 시점 이름 기록, 같은 회�
   await expect(400, call("qms.viewer", "GET", "actors?ids=bad%20id"), "bad id");
 });
 
-await step("PLM 제품 검증: 활성 제품 통과, 없음·타사·단종 422, 리비전 소속 검사", async () => {
+await step("PLM 제품 검증: 활성·신규 통과, 없음·타 사업장·사업장 없음·단종 422, 리비전 소속·상태 검사", async () => {
   const c = ok(await complaint("REF2", P.active), "active product");
   assert.equal(c.productId, P.active);
+  ok(await complaint("REF2N", P.noRevision), "new part without revision");
   assert.match(detail(await expect(422, complaint("REF3", P.missing), "missing")), /not found in PLM/);
-  assert.match(detail(await expect(422, complaint("REF4", P.other), "other company")), /not found in PLM/);
-  assert.match(detail(await expect(422, complaint("REF5", P.obsolete), "obsolete")), /obsolete/);
+  assert.match(detail(await expect(422, complaint("REF4", P.other), "other site")), /not found in PLM/);
+  assert.match(detail(await expect(422, complaint("REF4S", P.noSite), "no site")), /not found in PLM/);
+  assert.match(detail(await expect(422, complaint("REF5", P.obsolete), "all revisions obsolete")), /obsolete/);
   const characteristics = [{ code: "T1", name: "두께", valueType: "NUMERIC", required: false, lowerSpecLimit: "1", upperSpecLimit: "2" }];
   const spec = (code, extra) => call("qms.engineer", "POST", "inspection-specifications", { body: { code: `${code}-${run}`, revision: "A", inspectionType: "FINAL", productId: P.active, effectiveFrom: iso(), characteristics, ...extra } });
-  ok(await spec("REFS1", { productRevisionId: REV }), "spec with revision");
-  assert.match(detail(await expect(422, spec("REFS2", { productRevisionId: crypto.randomUUID() }), "foreign revision")), /does not belong/);
+  ok(await spec("REFS1", { productRevisionId: REV.released }), "spec with released revision");
+  ok(await spec("REFS1S", { productRevisionId: REV.superseded }), "superseded revision allowed");
+  assert.match(detail(await expect(422, spec("REFS1O", { productRevisionId: REV.obsolete }), "obsolete revision")), /obsolete/);
+  assert.match(detail(await expect(422, spec("REFS2", { productRevisionId: REV.otherPart }), "revision of other part")), /does not belong/);
+  assert.match(detail(await expect(422, spec("REFS3", { productRevisionId: crypto.randomUUID() }), "unknown revision")), /does not belong/);
   assert.match(detail(await expect(422, call("qms.inspector", "POST", "inspection-lots", { body: { inspectionType: "FINAL", productId: P.missing, lotNo: `REF-${run}`, quantity: "5", sourceReference: { sourceSystem: "MES", referenceType: "WO", referenceId: `WO-${run}` } } }), "lot missing product")), /not found in PLM/);
 });
 
-await step("PLM 조회 프록시: 이름 표시·검색 회사 필터, 미존재 404", async () => {
+await step("PLM 조회 프록시: 이름·상태 표시, 검색 사업장 필터, 타 사업장 404, 검색어 2자", async () => {
   const p = ok(await call("qms.viewer", "GET", `plm/products/${P.active}`), "product");
-  assert.deepEqual([p.productCode, p.productName], ["PCB-A100", "제어 보드 A100"]);
-  assert.equal(p.companyCode, undefined, "proxy returns display fields only");
-  await expect(404, call("qms.viewer", "GET", `plm/products/${P.other}`), "other company hidden");
+  assert.deepEqual([p.productCode, p.productName, p.status, p.currentRevisionId], ["PCB-A100", "제어 보드 A100", "RELEASED", REV.released]);
+  assert.equal(p.site_id, undefined, "proxy returns display fields only");
+  assert.equal(ok(await call("qms.viewer", "GET", `plm/products/${P.noRevision}`), "new").status, "NO_REVISION");
+  assert.equal(ok(await call("qms.viewer", "GET", `plm/products/${P.obsolete}`), "obsolete").status, "OBSOLETE");
+  await expect(404, call("qms.viewer", "GET", `plm/products/${P.other}`), "other site hidden");
   const found = ok(await call("qms.viewer", "GET", "plm/products?q=PCB"), "search");
-  assert.deepEqual(found.map((r) => r.productCode).sort(), ["PCB-A100", "PCB-OLD"], "other company filtered");
+  assert.deepEqual(found.map((r) => r.productCode).sort(), ["PCB-A100", "PCB-NEW", "PCB-OLD"], "other site and no-site filtered");
   await expect(400, call("qms.viewer", "GET", "plm/products?q="), "empty q");
+  await expect(400, call("qms.viewer", "GET", "plm/products?q=P"), "1-char q");
 });
 
 await step("PLM 장애: 쓰기 503(fail-closed), 캐시된 제품 표시는 유지", async () => {

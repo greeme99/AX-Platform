@@ -34,11 +34,13 @@ node tests/e2e/p6-e2e.mjs
 node tests/e2e/p7-e2e.mjs
 # DEC-031/032 열람 범위·사용자명·PLM 제품 연계. Mock PLM(4041)과 PLM 연계를 켠 API(4071)가 따로 필요하다.
 node tests/e2e/mock-plm.mjs
-PORT=4071 PLM_API_BASE_URL=http://127.0.0.1:4041/api/v1 PLM_TOKEN_URL=http://127.0.0.1:4041/token PLM_CLIENT_ID=svc-qms-plm PLM_CLIENT_SECRET=mock-plm-secret <3번과 같은 환경> node dist/main.js
+PORT=4071 PLM_API_BASE_URL=http://127.0.0.1:4041/api/v1 PLM_TOKEN_URL=http://127.0.0.1:4041/token PLM_CLIENT_ID=svc-qms-plm PLM_CLIENT_SECRET=mock-plm-secret PLM_SITE_IDS="1000=SITE-1000-A" <3번과 같은 환경> node dist/main.js
 node tests/e2e/reference-e2e.mjs
 ```
 
-reference-e2e 범위. P6 조회의 검사원 403·조회자 200, actors 디렉터리(같은 회사·형식 400·101개 400), PLM 제품 검증(없음·타사·단종 422, 다른 제품 리비전 422), 조회 프록시(회사 필터·타사 404), PLM 장애 시 쓰기 503·캐시 표시 유지·검색 503. PLM_* 미설정 API(4070)는 제품 검증을 건너뛴다(개발 전용).
+Mock PLM은 AX-PLM 실제 계약 모양(`/parts/{id}`, `/parts/{id}/revisions`, `/revisions/{id}`, `/search?q&object_type=PartMaster`, `site_id`, Revision `state`)을 따른다(DEC-QP-001). `PLM_SITE_IDS`는 `회사코드=site_id,site_id;…` 형식이며, 회사에 배정된 사업장의 part만 참조된다.
+
+reference-e2e 범위. P6 조회의 검사원 403·조회자 200, actors 디렉터리(같은 회사·형식 400·101개 400), PLM 제품 검증(없음·타 사업장·사업장 없음·리비전 전부 Obsolete 422, 리비전 없는 신규 part 허용, 다른 제품 리비전·Obsolete 리비전 422, Superseded 허용), 조회 프록시(상태 RELEASED·NO_REVISION·OBSOLETE, 사업장 필터·타 사업장 404, 검색어 2자), PLM 장애 시 쓰기 503·캐시 표시 유지·검색 503. PLM_* 미설정 API(4070)는 제품 검증을 건너뛴다(개발 전용).
 
 문서관리 E2E 범위. 제정·개정, 파일 없는 제출·허용 외 확장자 422, 버전 불일치 409, 한글 파일명 보존, 작성·검토·승인·발효 서명과 본문 SHA-256 결속, 다중 역할 사용자의 자기 검토·승인 403, 현장 역할의 발효본 한정 노출(그 외 404), 개정 발효 시 이전 발효본 SUPERSEDED, 저장 파일 변조 409, 폐지 후 현장 비노출.
 

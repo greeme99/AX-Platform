@@ -26,7 +26,8 @@ export class ReferenceController {
 
   @Get("plm/products") async products(@Req() r: AuthenticatedRequest, @Query("q") q?: string) {
     const term = (q ?? "").trim();
-    if (term.length < 1 || term.length > 64) throw new BadRequestException("q must be 1-64 characters");
+    // PLM 검색 최소 길이(2자)에 맞춘다(DEC-QP-001 §2.4).
+    if (term.length < 2 || term.length > 64) throw new BadRequestException("q must be 2-64 characters");
     return this.plm.search(actorContext(r).companyCode, term);
   }
 
