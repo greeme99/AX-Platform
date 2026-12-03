@@ -4,7 +4,7 @@ import { Injectable, Logger, ServiceUnavailableException, UnprocessableEntityExc
 // PLM 실제 계약(AX-PLM docs/contracts/openapi.json)의 필요한 필드만.
 type PlmPart = { id: string; part_number: string; name: string; site_id: string | null; project_id: string | null };
 type PlmRevision = { id: string; part_master_id: string; revision: string; state: string };
-type PlmSearch = { items: { object_type: string; id: string; number: string; title: string; site_id: string | null }[] };
+type PlmSearch = { items: { object_type: string; id: string; number: string; title: string; site_id: string | null; project_id?: string | null }[] };
 // QMS 쪽 표시 모델. 필드 이름은 기존 QMS 계약을 유지한다(DEC-QP-001 §2.1).
 export type PlmProduct = { id: string; productCode: string; productName: string; status: string; currentRevisionId: string | null; discontinued: boolean };
 export type PlmProductHit = { id: string; productCode: string; productName: string };
@@ -80,8 +80,9 @@ export class PlmProductClient {
 
   async search(companyCode: string, q: string): Promise<PlmProductHit[]> {
     const page = await this.get<PlmSearch>(`search?${new URLSearchParams({ q, object_type: "PartMaster", limit: "20" })}`, true, false);
+    // project part는 서비스 계정 project 범위(REQ-QP-001 R1) 전까지 상세가 404라 선택할 수 없으므로 후보에서 뺀다(B-03 F-01).
     return (page?.items ?? [])
-      .filter((item) => item.object_type === "PartMaster" && this.inCompany(companyCode, item.site_id))
+      .filter((item) => item.object_type === "PartMaster" && !item.project_id && this.inCompany(companyCode, item.site_id))
       .map((item) => ({ id: item.id, productCode: item.number, productName: item.title }));
   }
 
