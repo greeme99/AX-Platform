@@ -15,6 +15,9 @@ type HistoryEntry = { kind: string; note: string; evidenceUri?: string; at: stri
 const today = () => new Date(new Date().toISOString().slice(0, 10));
 // CapaAction 상태를 통합 조치 상태로 맞춘다(CAPA 조치는 CAPA 화면에서만 처리, 여기서는 읽기 전용).
 const CAPA_STATUS: Record<string, string> = { OPEN: "OPEN", IN_PROGRESS: "OPEN", COMPLETED: "COMPLETED", CANCELLED: "CANCELLED" };
+// 열람 역할이 없는 사용자(현장 검사원)는 본인 담당 조치만 본다(P7 보안 검토 M1).
+const ACTION_READERS = new Set(["qms:engineer", "qms:reviewer", "qms:approver", "qms:effectiveness-reviewer", "qms:viewer"]);
+const ownActionsOnly = (actor: ActorContext) => !actor.roles.some((r) => ACTION_READERS.has(r));
 
 @Injectable()
 export class AuditService {
@@ -64,6 +67,8 @@ export class AuditService {
       const list = row.checklist as ChecklistItem[];
       const item = list.find((i) => i.code === code);
       if (!item) throw new NotFoundException(`Checklist item ${code} not found`);
+      // MAJOR·MINOR 지적이 걸린 문항은 부적합 판정을 유지해야 한다(보고서 모순 방지).
+      if (dto.result !== "NONCONFORM" && row.findings.some((f) => f.checklistCode === code && f.grade !== "OBSERVATION")) throw new UnprocessableEntityException(`Checklist item ${code} has a MAJOR or MINOR finding and must stay NONCONFORM`);
       const next = { ...item, result: dto.result, note: dto.note || undefined, answeredBy: actor.actorId, answeredAt: new Date().toISOString() };
       return { data: { checklist: json(list.map((i) => (i.code === code ? next : i))) }, action: "ANSWER", reason: code, change: { before: { result: item.result ?? null, note: item.note ?? null }, after: { result: next.result, note: next.note ?? null } } };
     });
@@ -73,6 +78,8 @@ export class AuditService {
     return this.mutateAudit(actor, id, v, "IN_PROGRESS", async (tx, row) => {
       const item = dto.checklistCode ? (row.checklist as ChecklistItem[]).find((i) => i.code === dto.checklistCode) : undefined;
       if (dto.checklistCode && !item) throw new UnprocessableEntityException(`Checklist item ${dto.checklistCode} not found`);
+      if (item && !item.result) throw new UnprocessableEntityException(`Checklist item ${item.code} must be answered before raising a finding`);
+      if (item && dto.grade !== "OBSERVATION" && item.result !== "NONCONFORM") throw new UnprocessableEntityException(`A ${dto.grade} finding needs checklist item ${item.code} judged NONCONFORM`);
       const clause = dto.clause ?? item?.clause;
       if (!clause) throw new UnprocessableEntityException("clause is required when no checklist item is given");
       const findingNo = `${row.auditNo}-F${String(row.findings.length + 1).padStart(2, "0")}`;
@@ -138,7 +145,8 @@ export class AuditService {
     if (row.status === "CLOSED") throw new UnprocessableEntityException(`${type} ${id} is closed`);
   }
 
-  async listActions(actor: ActorContext, q: ActionQueryDto) {
+  async listActions(actor: ActorContext, rawQuery: ActionQueryDto) {
+    const q = ownActionsOnly(actor) ? { ...rawQuery, ownerId: actor.actorId } : rawQuery;
     const now = today().getTime();
     const own = q.sourceType === "CAPA" ? [] : await this.prisma.qualityAction.findMany({ where: { companyCode: actor.companyCode, sourceType: q.sourceType, sourceId: q.sourceId, status: q.status, ownerId: q.ownerId }, orderBy: { dueDate: "asc" }, take: 500 });
     const capaStatuses = q.status ? Object.keys(CAPA_STATUS).filter((k) => CAPA_STATUS[k] === q.status) : undefined;
@@ -151,7 +159,7 @@ export class AuditService {
   }
 
   async getAction(actor: ActorContext, id: string, tx: Tx | PrismaService = this.prisma) {
-    const row = await tx.qualityAction.findFirst({ where: { id, companyCode: actor.companyCode } });
+    const row = await tx.qualityAction.findFirst({ where: { id, companyCode: actor.companyCode, ...(ownActionsOnly(actor) ? { ownerId: actor.actorId } : {}) } });
     if (!row) throw new NotFoundException("Action not found");
     // 감사 지적 출처는 화면 링크용으로 감사 ID·지적 번호를 붙인다.
     const finding = row.sourceType === "AUDIT_FINDING" ? await tx.auditFinding.findFirst({ where: { id: row.sourceId, companyCode: actor.companyCode }, select: { auditId: true, findingNo: true } }) : null;

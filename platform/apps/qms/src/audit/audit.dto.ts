@@ -53,7 +53,7 @@ export class ActionQueryDto {
 }
 export class CompleteActionDto {
   @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) note!: string;
-  @IsOptional() @IsUrl() @MaxLength(2000) evidenceUri?: string;
+  @IsOptional() @IsUrl({ protocols: ["http", "https"], require_protocol: true }) @MaxLength(2000) evidenceUri?: string;
 }
 export class VerifyActionDto {
   @IsIn(["VERIFIED", "REJECTED"]) result!: "VERIFIED" | "REJECTED";

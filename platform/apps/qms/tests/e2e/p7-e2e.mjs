@@ -60,6 +60,8 @@ await step("감사 완료: 부적합 문항에 MAJOR·MINOR 지적이 있어야 
   audit = ok(await call("qms.reviewer", "POST", `audits/${audit.id}/findings`, { version: audit.version, body: { checklistCode: "Q03", grade: "MAJOR", description: "관리계획에 특별특성 기호 미표시" } }), "major");
   assert.deepEqual(audit.findings.map((f) => [f.findingNo, f.clause]), [[`IA-${run}-F01`, "10.2.4"], [`IA-${run}-F02`, "8.3.3.3"]]);
   [findingObs, findingMajor] = audit.findings;
+  assert.match(detail(await expect(422, call("qms.reviewer", "POST", `audits/${audit.id}/checklist/Q03`, { version: audit.version, body: { result: "CONFORM" } }), "rejudge item with major")), /must stay NONCONFORM/);
+  assert.match(detail(await expect(422, call("qms.reviewer", "POST", `audits/${audit.id}/findings`, { version: audit.version, body: { checklistCode: "Q01", grade: "MINOR", description: "적합 문항 지적" } }), "minor on conform item")), /judged NONCONFORM/);
   audit = ok(await call("qms.reviewer", "POST", `audits/${audit.id}/complete`, { version: audit.version }), "complete");
   assert.equal(audit.status, "COMPLETED");
   await expect(409, call("qms.reviewer", "POST", `audits/${audit.id}/findings`, { version: audit.version, body: { clause: "8.5.1", grade: "MINOR", description: "늦은 지적" } }), "finding after completion");
@@ -73,6 +75,8 @@ await step("통합 조치: 출처·담당자 검증, 담당자만 완료, 완료
   action = ok(await call("qms.reviewer", "POST", "actions", { body: base }), "create action");
   assert.equal(action.status, "OPEN");
   await expect(403, call("qms.reviewer", "POST", `actions/${action.id}/complete`, { version: action.version, body: { note: "대리 완료" } }), "non-owner complete");
+  await expect(400, call("qms.engineer", "POST", `actions/${action.id}/complete`, { version: action.version, body: { note: "증빙", evidenceUri: "ftp://files.example/cp" } }), "non-http evidence");
+  await expect(404, call("qms.inspector", "GET", `actions/${action.id}`), "inspector cannot read others' action");
   action = ok(await call("qms.engineer", "POST", `actions/${action.id}/complete`, { version: action.version, body: { note: "관리계획 Rev.D 반영", evidenceUri: "https://dms.example/cp/rev-d" } }), "owner complete");
   assert.equal(action.status, "COMPLETED");
   await expect(403, call("qms.engineer", "POST", `actions/${action.id}/verify`, { version: action.version, body: { result: "VERIFIED" } }), "engineer lacks reviewer role");
@@ -124,6 +128,9 @@ await step("출처 공통 조치·Queue 조회: 불만·SCAR 출처, CAPA 조치
   const capa = ok(await call("qms.viewer", "GET", "actions?sourceType=CAPA"), "capa merged");
   assert.ok(capa.every((a) => a.readOnly && a.sourceType === "CAPA"));
   ok(await call("qms.inspector", "GET", "actions?ownerId=sub-qms.inspector"), "inspector reads own actions");
+  const forced = ok(await call("qms.inspector", "GET", `actions?ownerId=${ENGINEER}`), "inspector asks for others");
+  assert.ok(forced.every((a) => a.ownerId === "sub-qms.inspector"), "inspector only sees own actions");
+  assert.ok((await call("qms.viewer", "GET", "actors?q=a&q=b")).status < 500, "repeated q must not 500");
   const findings = ok(await call("qms.viewer", "GET", "audit-findings?status=CLOSED"), "findings");
   const major = findings.find((f) => f.id === findingMajor.id);
   assert.deepEqual(major.actionCounts, { VERIFIED: 1, CANCELLED: 1 });

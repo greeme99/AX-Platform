@@ -14,6 +14,7 @@ export class ReferenceController {
   // ids=a,b,c (최대 100). 같은 회사 디렉터리에 있는 것만 돌려준다. q=이름 일부(1-64자)는 조치 담당자 선택용 검색(20건, P7).
   @Get("actors") async actors(@Req() r: AuthenticatedRequest, @Query("ids") raw?: string, @Query("q") q?: string) {
     if (q !== undefined) {
+      if (typeof q !== "string") throw new BadRequestException("q must be 1-64 characters");
       const term = q.trim();
       if (term.length < 1 || term.length > 64) throw new BadRequestException("q must be 1-64 characters");
       return this.prisma.actorDirectory.findMany({ where: { companyCode: actorContext(r).companyCode, displayName: { contains: term, mode: "insensitive" } }, select: { actorId: true, displayName: true }, orderBy: { displayName: "asc" }, take: 20 });
