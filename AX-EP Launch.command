@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  AX-Portal Launch  ·  더블클릭 실행 (macOS)
+#  AX-EP Launch  ·  더블클릭 실행 (macOS)
 #  E2E 계통도 순서로 Keycloak → 시드 → 프런트 9종 + 포털을 기동하고 Chrome을 연다.
 #  범위: frontends + Keycloak (백엔드 API는 선택 — 없어도 화면·SSO 카드 분기는 동작).
-#  배포 전 임시 통일 계정: greeme / moon4606.
+#  배포 전 임시 통일 계정: greeme / <AX_TEMP_PASSWORD 값, platform/.env.dev>.
 # ============================================================================
 set -uo pipefail
 
@@ -16,7 +16,16 @@ LOG="$ROOT/.ax-portal-logs"; mkdir -p "$LOG"
 PIDS="$LOG/pids.txt"; : > "$PIDS"
 
 export AX_TEMP_USER="${AX_TEMP_USER:-greeme}"
-export AX_TEMP_PASSWORD="${AX_TEMP_PASSWORD:-moon4606}"
+# 임시 비밀번호는 커밋하지 않는다: 환경변수 → AX-Platform/platform/.env.dev(AX_TEMP_PASSWORD=) 순으로 읽는다.
+if [ -z "${AX_TEMP_PASSWORD:-}" ] && [ -f "$ROOT/AX-Platform/platform/.env.dev" ]; then
+  AX_TEMP_PASSWORD="$(sed -n 's/^AX_TEMP_PASSWORD=//p' "$ROOT/AX-Platform/platform/.env.dev" | tail -n 1 | tr -d '\r"')"
+fi
+if [ -z "${AX_TEMP_PASSWORD:-}" ]; then
+  echo "AX_TEMP_PASSWORD가 없습니다. AX-Platform/platform/.env.dev에 AX_TEMP_PASSWORD=... 를 넣거나 환경변수로 지정하세요."
+  if [ -t 0 ]; then read -r -p "엔터로 창을 닫습니다. " _; fi
+  exit 1
+fi
+export AX_TEMP_PASSWORD
 export KEYCLOAK_BASE="${KEYCLOAK_BASE:-http://localhost:8081}"
 
 # 편집 등으로 실행 비트가 떨어져도 자체 복구한다.
@@ -73,7 +82,7 @@ wait_port(){ # name port seconds
 }
 
 echo "════════════════════════════════════════════════"
-echo "  AX-Portal Launch  —  $(date '+%Y-%m-%d %H:%M')"
+echo "  AX-EP Launch  —  $(date '+%Y-%m-%d %H:%M')"
 echo "════════════════════════════════════════════════"
 
 # ── 티어 0: Keycloak + RBAC/SSO 시드 ────────────────────────────────────────
@@ -278,7 +287,7 @@ fi
 
 echo
 echo "  로그인:  ID $AX_TEMP_USER  ·  PW $AX_TEMP_PASSWORD   (배포 전 임시 통일 계정)"
-echo "  종료:    'AX-Portal Stop.command' 실행"
+echo "  종료:    'AX-EP Stop.command' 실행"
 echo "  로그:    $LOG"
 echo "  참고:    위에서 x 표시된 시스템은 해당 로그를 확인한다."
 echo "           서버는 이 창을 닫아도 계속 실행된다(nohup)."
