@@ -96,10 +96,11 @@ export class AuditService {
     });
   }
 
-  // 감사 종결은 승인자 중 감사 책임자가 아닌 사람이, 모든 지적이 종결된 뒤에 한다.
+  // 감사 종결은 승인자 중 감사에 참여하지 않은 사람(책임자·판정자·지적 등록자 제외)이, 모든 지적이 종결된 뒤에 한다.
   closeAudit(actor: ActorContext, id: string, v?: string) {
     return this.mutateAudit(actor, id, v, "COMPLETED", async (_tx, row) => {
       if (row.leadAuditorId === actor.actorId) throw new ForbiddenException("The lead auditor cannot close their own audit");
+      if ((row.checklist as ChecklistItem[]).some((i) => i.answeredBy === actor.actorId) || row.findings.some((f) => f.createdBy === actor.actorId)) throw new ForbiddenException("An auditor who answered items or raised findings cannot close the audit");
       const open = row.findings.filter((f) => f.status !== "CLOSED");
       if (open.length) throw new UnprocessableEntityException(`Findings still open: ${open.map((f) => f.findingNo).join(", ")}`);
       return { data: { status: "CLOSED", closedAt: new Date(), closedBy: actor.actorId }, action: "CLOSE", change: { before: { status: "COMPLETED" }, after: { status: "CLOSED" } } };
@@ -211,6 +212,7 @@ export class AuditService {
   cancelAction(actor: ActorContext, id: string, v: string | undefined, dto: CancelActionDto) {
     return this.mutateAction(actor, id, v, (row) => {
       if (row.status !== "OPEN" && row.status !== "COMPLETED") throw new ConflictException(`Action is ${row.status}`);
+      if (row.ownerId === actor.actorId || row.completedBy === actor.actorId) throw new ForbiddenException("The owner or completer cannot cancel the action");
       return { status: "CANCELLED", entry: { kind: "CANCELLED", note: dto.reason, at: new Date().toISOString(), by: actor.actorId } };
     });
   }

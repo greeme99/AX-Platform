@@ -46,9 +46,11 @@ await step("감사 실시: 시작 전 판정 409, 부적합 메모 필수, 지�
   assert.equal(audit.status, "IN_PROGRESS");
   assert.match(detail(await expect(422, call("qms.reviewer", "POST", `audits/${audit.id}/checklist/Q03`, { version: audit.version, body: { result: "NONCONFORM" } }), "nonconform without note")), /needs a note/);
   await expect(404, call("qms.reviewer", "POST", `audits/${audit.id}/checklist/Q99`, { version: audit.version, body: { result: "CONFORM" } }), "unknown item");
+  const lastCode = audit.checklist.at(-1).code;
   for (const item of audit.checklist) {
     const body = item.code === "Q03" ? { result: "NONCONFORM", note: "특별특성 표시 누락(관리계획 Rev.C)" } : item.code === "Q12" ? { result: "OBSERVATION", note: "실수방지 점검 주기 불명확" } : { result: "CONFORM" };
-    audit = ok(await call("qms.reviewer", "POST", `audits/${audit.id}/checklist/${item.code}`, { version: audit.version, body }), `answer ${item.code}`);
+    // 마지막 문항은 승인 역할도 가진 공동 감사원이 판정한다(감사 종결 직무분리 확인용).
+    audit = ok(await call(item.code === lastCode ? "qms.allrounder" : "qms.reviewer", "POST", `audits/${audit.id}/checklist/${item.code}`, { version: audit.version, body }), `answer ${item.code}`);
   }
   await expect(409, call("qms.reviewer", "POST", `audits/${audit.id}/checklist/Q01`, { version: audit.version - 1, body: { result: "CONFORM" } }), "stale version");
 });
@@ -96,6 +98,9 @@ await step("지적 종결: 미결 조치 422, 취소는 승인자, 검증 후 �
   assert.match(detail(await expect(422, call("qms.approver", "POST", `audit-findings/${findingMajor.id}/close`, { version: findingMajor.version }), "open action")), /verified or cancelled/);
   await expect(403, call("qms.reviewer", "POST", `actions/${extra.id}/cancel`, { version: extra.version, body: { reason: "x" } }), "reviewer cannot cancel");
   ok(await call("qms.approver", "POST", `actions/${extra.id}/cancel`, { version: extra.version, body: { reason: "본 조치에 포함" } }), "cancel extra");
+  const mine = ok(await call("qms.reviewer", "POST", "actions", { body: { sourceType: "AUDIT_FINDING", sourceId: findingMajor.id, title: "승인자 담당 조치", ownerId: "sub-qms.allrounder", dueDate: day(3) } }), "approver-owned action");
+  assert.match(detail(await expect(403, call("qms.allrounder", "POST", `actions/${mine.id}/cancel`, { version: mine.version, body: { reason: "본인 취소" } }), "owner cancels own")), /owner or completer/);
+  ok(await call("qms.approver", "POST", `actions/${mine.id}/cancel`, { version: mine.version, body: { reason: "중복" } }), "other approver cancels");
   const closed = ok(await call("qms.approver", "POST", `audit-findings/${findingMajor.id}/close`, { version: findingMajor.version }), "close major");
   assert.equal(closed.status, "CLOSED");
   await expect(422, call("qms.reviewer", "POST", "actions", { body: { sourceType: "AUDIT_FINDING", sourceId: findingMajor.id, title: "늦은 조치", ownerId: ENGINEER, dueDate: day(3) } }), "closed finding");
@@ -115,6 +120,7 @@ await step("감사 종결: 지적자·감사 책임자 본인 403, 다른 승인
   a = ok(await call("qms.viewer", "GET", `audits/${a.id}`), "reload");
   await expect(403, call("qms.allrounder", "POST", `audits/${a.id}/close`, { version: a.version }), "lead auditor closes own");
   ok(await call("qms.approver", "POST", `audits/${a.id}/close`, { version: a.version }), "other approver closes");
+  assert.match(detail(await expect(403, call("qms.allrounder", "POST", `audits/${audit.id}/close`, { version: audit.version }), "co-auditor closes")), /answered items or raised findings/);
   audit = ok(await call("qms.approver", "POST", `audits/${audit.id}/close`, { version: audit.version }), "close main audit");
   assert.equal(audit.status, "CLOSED");
 });
@@ -131,9 +137,10 @@ await step("출처 공통 조치·Queue 조회: 불만·SCAR 출처, CAPA 조치
   const forced = ok(await call("qms.inspector", "GET", `actions?ownerId=${ENGINEER}`), "inspector asks for others");
   assert.ok(forced.every((a) => a.ownerId === "sub-qms.inspector"), "inspector only sees own actions");
   assert.ok((await call("qms.viewer", "GET", "actors?q=a&q=b")).status < 500, "repeated q must not 500");
+  await expect(400, call("qms.viewer", "GET", "actors?q=a"), "one-char owner search");
   const findings = ok(await call("qms.viewer", "GET", "audit-findings?status=CLOSED"), "findings");
   const major = findings.find((f) => f.id === findingMajor.id);
-  assert.deepEqual(major.actionCounts, { VERIFIED: 1, CANCELLED: 1 });
+  assert.deepEqual(major.actionCounts, { VERIFIED: 1, CANCELLED: 2 });
   const users = ok(await call("qms.viewer", "GET", "actors?q=engineer"), "owner search");
   assert.ok(users.some((u) => u.actorId === ENGINEER));
 });
