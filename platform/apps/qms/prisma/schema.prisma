@@ -804,3 +804,22 @@ model FirstArticleInspection {
   @@map("first_article_inspections")
   @@schema("qms")
 }
+
+// P9 AI-assistant 질의 기록(DEC-QMS-WEB-035). 추가 전용, 수정·삭제 API 없음. 본인 대화만 조회한다.
+model AssistantExchange {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  actorId String @map("actor_id") @db.VarChar(100)
+  question String @db.VarChar(1000)
+  answer String
+  citations Json
+  droppedCitations Json @map("dropped_citations")
+  provider String @db.VarChar(16)
+  model String? @db.VarChar(100)
+  latencyMs Int @map("latency_ms")
+  recordCount Int @map("record_count")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, actorId, createdAt])
+  @@map("assistant_exchanges")
+  @@schema("qms")
+}
