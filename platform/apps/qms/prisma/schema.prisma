@@ -823,3 +823,27 @@ model AssistantExchange {
   @@map("assistant_exchanges")
   @@schema("qms")
 }
+
+// DEC-QMS-WEB-036. 알림 발송 기록. key×channel 유일키로 같은 이벤트·요약의 중복 발송을 막고, 상태·재시도 이력을 남긴다.
+// 비밀값(Webhook URL·봇 토큰)은 저장하지 않는다. message는 최소 정보(사건 종류·기록 ID·상태·링크)만 담는다.
+model NotificationDelivery {
+  id String @id @db.Uuid
+  companyCode String? @map("company_code") @db.VarChar(32)
+  key String @db.VarChar(200)
+  eventType String @map("event_type") @db.VarChar(200)
+  channel String @db.VarChar(16)
+  status String @default("PENDING") @db.VarChar(16)
+  attempts Int @default(0)
+  nextAttemptAt DateTime @map("next_attempt_at") @db.Timestamptz(3)
+  lastError String? @map("last_error") @db.VarChar(200)
+  recordRef String? @map("record_ref") @db.VarChar(128)
+  message String @db.VarChar(1000)
+  sentAt DateTime? @map("sent_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([key, channel])
+  @@index([status, nextAttemptAt])
+  @@index([companyCode, createdAt])
+  @@map("notification_deliveries")
+  @@schema("qms")
+}
