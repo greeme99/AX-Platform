@@ -731,3 +731,76 @@ model QualityAction {
   @@map("quality_actions")
   @@schema("qms")
 }
+
+// P8 양산 전 품질계획 경량판(DEC-QMS-WEB-034). PFMEA·관리계획은 검사기준과 같은 상태 흐름(SpecificationStatus 재사용).
+model Pfmea {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  pfmeaNo String @map("pfmea_no") @db.VarChar(64)
+  revision String @db.VarChar(32)
+  title String @db.VarChar(300)
+  productId String @map("product_id") @db.Uuid
+  productRevisionId String? @map("product_revision_id") @db.Uuid
+  // 행별 S·O·D와 서버 산정 ap(H|M|L)
+  items Json
+  status SpecificationStatus @default(DRAFT)
+  createdBy String @map("created_by") @db.VarChar(100)
+  reviewedBy String? @map("reviewed_by") @db.VarChar(100)
+  approvedBy String? @map("approved_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, pfmeaNo, revision])
+  @@index([companyCode, status, productId])
+  @@map("pfmeas")
+  @@schema("qms")
+}
+
+model ControlPlan {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  planNo String @map("plan_no") @db.VarChar(64)
+  revision String @db.VarChar(32)
+  phase String @db.VarChar(16)
+  productId String @map("product_id") @db.Uuid
+  pfmeaId String? @map("pfmea_id") @db.Uuid
+  items Json
+  status SpecificationStatus @default(DRAFT)
+  createdBy String @map("created_by") @db.VarChar(100)
+  reviewedBy String? @map("reviewed_by") @db.VarChar(100)
+  approvedBy String? @map("approved_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, planNo, revision])
+  @@index([companyCode, status, productId])
+  @@map("control_plans")
+  @@schema("qms")
+}
+
+model FirstArticleInspection {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  faiNo String @map("fai_no") @db.VarChar(64)
+  controlPlanId String @map("control_plan_id") @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  reason String @db.VarChar(24)
+  // 생성 시점 관리계획 특성 + 검사기준 특성 정의(한계값 등) 스냅샷
+  snapshot Json
+  // 특성별 측정(최신 값이 유효)과 서버 판정 PASS|FAIL
+  measurements Json @default("[]")
+  status String @default("DRAFT") @db.VarChar(16)
+  ncrId String? @map("ncr_id") @db.Uuid
+  evidenceUri String? @map("evidence_uri") @db.VarChar(2000)
+  rejectReason String? @map("reject_reason") @db.VarChar(2000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  submittedBy String? @map("submitted_by") @db.VarChar(100)
+  decidedBy String? @map("decided_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, faiNo])
+  @@index([companyCode, status])
+  @@map("first_article_inspections")
+  @@schema("qms")
+}
