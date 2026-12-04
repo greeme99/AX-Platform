@@ -8,6 +8,9 @@ import { AssistantController } from "./assistant/assistant.controller";
 import { AssistantService } from "./assistant/assistant.service";
 import { AuditController } from "./audit/audit.controller";
 import { AuditService } from "./audit/audit.service";
+import { NotificationController } from "./notification/notification.controller";
+import { NotificationRelay } from "./notification/notification.relay";
+import { NotificationService } from "./notification/notification.service";
 import { QualityPlanController } from "./qualityplan/qualityplan.controller";
 import { QualityPlanService } from "./qualityplan/qualityplan.service";
 import { ComplaintController } from "./complaint/complaint.controller";
@@ -33,7 +36,7 @@ import { SamplingService } from "./sampling/sampling.service";
 import { SpcService } from "./spc/spc.service";
 
 @Module({
-  imports: [PrismaModule], controllers: [HealthController, QualityController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, QualityPlanController, AssistantController, ReferenceController],
-  providers: [ArchiveRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, PlmProductClient, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
+  imports: [PrismaModule], controllers: [HealthController, QualityController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, QualityPlanController, AssistantController, NotificationController, ReferenceController],
+  providers: [ArchiveRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, NotificationService, NotificationRelay, PlmProductClient, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
 })
 export class AppModule {}
