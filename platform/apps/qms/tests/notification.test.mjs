@@ -1,0 +1,65 @@
+// 알림 메시지 최소 정보, 백오프, 요약 키, 오류 정제를 검증한다(P10, DEC-QMS-WEB-036).
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loadNotifyConfig, enabledChannels } from "../dist/notification/notification.channels.js";
+import { buildDigest, buildMessage, DEFAULT_EVENTS, digestKey, MAX_ATTEMPTS, nextDelayMs, sanitizeError } from "../dist/notification/notification.policy.js";
+
+const ID = "0190f5f8-7c20-7000-8000-00000000a001";
+const BASE = "http://localhost:3004";
+
+test("message carries only kind, record id, status and link, never description or person ids", () => {
+  const data = { nonconformanceId: ID, inspectionLotId: ID, description: "SECRET-DESC", ownerId: "user-42", raisedBy: "kim", companyCode: "1000", disposition: "SECRET-DISP" };
+  for (const type of DEFAULT_EVENTS) {
+    const msg = buildMessage(type, { ...data, specificationId: ID, capaId: ID, decision: "FAIL" }, BASE);
+    assert.ok(msg, type);
+    assert.ok(msg.text.includes(ID) && msg.text.includes(BASE) && msg.text.startsWith("[AX-QMS]"), msg.text);
+    for (const leak of ["SECRET-DESC", "SECRET-DISP", "user-42", "kim", "1000"]) assert.ok(!msg.text.includes(leak), `${type} leaks ${leak}`);
+  }
+  assert.equal(buildMessage("com.ax.qms.nonconformance.raised.v1", data, BASE).text, `[AX-QMS] 부적합 발행 | 기록: ${ID} | 상태: 발행 | ${BASE}/nonconformances/${ID}`);
+});
+
+test("unknown event is skipped, bad ids and free-text decisions are not echoed", () => {
+  assert.equal(buildMessage("com.ax.other.v1", {}, BASE), null);
+  const msg = buildMessage("com.ax.qms.inspection.completed.v1", { inspectionLotId: "<script>", decision: "free text" }, BASE);
+  assert.equal(msg.recordRef, null);
+  assert.ok(!msg.text.includes("script") && !msg.text.includes("free text"));
+});
+
+test("backoff doubles 1,2,4,8,16 minutes and the 6th failure (5th retry) is final", () => {
+  assert.deepEqual([1, 2, 3, 4, 5].map((n) => nextDelayMs(n)), [60_000, 120_000, 240_000, 480_000, 960_000]);
+  assert.equal(nextDelayMs(MAX_ATTEMPTS), null);
+  assert.equal(nextDelayMs(9), null);
+  assert.equal(nextDelayMs(3, 10), 40);
+});
+
+test("digest key is per date and company, and zero counts are omitted", () => {
+  assert.equal(digestKey("2026-12-04", "1000"), "digest:2026-12-04:1000");
+  const zero = { actionOverdue: 0, capaActionOverdue: 0, calibrationSoon: 0, calibrationExpired: 0 };
+  assert.equal(buildDigest(zero, BASE), null);
+  const text = buildDigest({ ...zero, actionOverdue: 2, calibrationSoon: 1 }, BASE);
+  assert.match(text, /조치 기한 초과 2건/);
+  assert.match(text, /7일 이내 1건/);
+});
+
+test("error text drops urls, bot tokens and known secrets and is capped at 200 chars", () => {
+  const token = "123456:ABC-def_GHI";
+  const hook = "https://hooks.example.com/services/T000/B000/XXXX";
+  const err = new Error(`connect failed ${hook} and https://api.telegram.org/bot${token}/sendMessage with ${token}`);
+  const out = sanitizeError(err, [token, hook]);
+  assert.ok(!out.includes(token) && !out.includes("hooks.example.com") && !out.includes("XXXX") && !out.includes("telegram.org"), out);
+  assert.equal(sanitizeError(new Error("x".repeat(500))).length, 200);
+  assert.ok(!sanitizeError(new Error(`bot${token}/x`)).includes(token));
+});
+
+test("channels are enabled only when fully configured; defaults apply", () => {
+  const empty = loadNotifyConfig({});
+  assert.deepEqual(enabledChannels(empty), []);
+  assert.deepEqual(empty.events, [...DEFAULT_EVENTS]);
+  assert.equal(empty.pollMs, 30_000); assert.equal(empty.digestHour, 8); assert.equal(empty.backoffBaseMs, 60_000);
+  assert.equal(empty.telegramBase, "https://api.telegram.org");
+  assert.deepEqual(enabledChannels(loadNotifyConfig({ NOTIFY_TELEGRAM_BOT_TOKEN: "t" })), []);
+  const both = loadNotifyConfig({ NOTIFY_SLACK_WEBHOOK_URL: "http://x", NOTIFY_TELEGRAM_BOT_TOKEN: "t", NOTIFY_TELEGRAM_CHAT_ID: "1", NOTIFY_EVENTS: " a , b ", NOTIFY_DIGEST_HOUR: "99" });
+  assert.deepEqual(enabledChannels(both), ["SLACK", "TELEGRAM"]);
+  assert.deepEqual(both.events, ["a", "b"]);
+  assert.equal(both.digestHour, 8);
+});

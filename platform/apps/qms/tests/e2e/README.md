@@ -61,3 +61,9 @@ p4b-e2e 범위. 계측기 교정 주기 누락 422·잘못된 구분 400, 구분
 검증 범위(api-e2e). azp 허용 목록, 검사기준 SoD 3-actor, 역할 403, 자동 판정·NCR 자동 생성, Idempotency 재전송·충돌, 추적 연결 기록·자기참조·중복·순환·무효화, 역추적·순추적과 노드별 검사·NCR, 깊이 상한·truncated, 부품 200종 역추적 응답 시간.
 
 Mock Keycloak은 `/__token?user=`로 비밀번호 없이 토큰을 발급하므로 개발·검증 PC에서만 실행한다.
+
+# P10 알림(Slack·Telegram). 외부 발송 없이 Mock 수신기(4051)로만 검증한다(H-05). API(4071)는 NOTIFY_* 를 Mock으로 두고 짧은 폴링·백오프로 기동한다.
+node tests/e2e/mock-notify.mjs
+NOTIFY_SLACK_WEBHOOK_URL=http://127.0.0.1:4051/slack NOTIFY_TELEGRAM_BOT_TOKEN=tg-secret-token-123 NOTIFY_TELEGRAM_CHAT_ID=chat-1 NOTIFY_TELEGRAM_API_BASE=http://127.0.0.1:4051 NOTIFY_POLL_MS=1000 NOTIFY_BACKOFF_BASE_MS=500 NOTIFY_DIGEST_HOUR=0 <4071 기존 환경> node dist/main.js
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/p10-e2e.mjs
+# 운영 env: NOTIFY_SLACK_WEBHOOK_URL, NOTIFY_TELEGRAM_BOT_TOKEN+NOTIFY_TELEGRAM_CHAT_ID, NOTIFY_EVENTS(기본 Outbox 5종), NOTIFY_POLL_MS(30000), NOTIFY_DIGEST_HOUR(8), NOTIFY_BACKOFF_BASE_MS(60000), QMS_WEB_BASE_URL(http://localhost:3004). 채널 미설정이면 비활성.
