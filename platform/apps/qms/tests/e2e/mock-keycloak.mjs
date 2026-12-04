@@ -28,18 +28,18 @@ const refreshes = new Map();
 const log = [];
 
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
-function sign(user, azp) {
+function sign(user, azp, company = "1000") {
   const now = Math.floor(Date.now() / 1000);
-  const payload = { iss: ISSUER, sub: `sub-${user}`, azp, aud: "account", typ: "Bearer", iat: now, exp: now + 900, jti: crypto.randomUUID(), preferred_username: user, company_code: "1000", plant_codes: ["P100"], portal_roles: [], ...USERS[user] };
+  const payload = { iss: ISSUER, sub: `sub-${user}`, azp, aud: "account", typ: "Bearer", iat: now, exp: now + 900, jti: crypto.randomUUID(), preferred_username: user, company_code: company, plant_codes: ["P100"], portal_roles: [], ...USERS[user] };
   const head = b64({ alg: "RS256", typ: "JWT", kid: KID });
   const body = b64(payload);
   const signature = crypto.sign("RSA-SHA256", Buffer.from(`${head}.${body}`), privateKey).toString("base64url");
   return `${head}.${body}.${signature}`;
 }
-function tokens(user, azp) {
+function tokens(user, azp, company) {
   const refresh = crypto.randomUUID();
   refreshes.set(refresh, { user, azp });
-  return { access_token: sign(user, azp), refresh_token: refresh, token_type: "Bearer", expires_in: 900 };
+  return { access_token: sign(user, azp, company), refresh_token: refresh, token_type: "Bearer", expires_in: 900 };
 }
 const cookieUser = (req) => /kc=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
 function redirectWithCode(res, q, user) {
@@ -58,7 +58,7 @@ http.createServer((req, res) => {
     res.setHeader("access-control-allow-origin", "http://localhost:3004");
     if (url.pathname === "/__log") { res.end(JSON.stringify(log)); return; }
     // 하네스용 direct grant 대체(ax-qms-api 토큰)
-    if (url.pathname === "/__token") { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(tokens(url.searchParams.get("user"), url.searchParams.get("azp") ?? "ax-qms-api"))); return; }
+    if (url.pathname === "/__token") { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(tokens(url.searchParams.get("user"), url.searchParams.get("azp") ?? "ax-qms-api", url.searchParams.get("company") ?? undefined))); return; }
     if (url.pathname === "/__set-session") { res.writeHead(302, { location: url.searchParams.get("next") ?? "http://localhost:3004/", "set-cookie": `kc=${url.searchParams.get("user")}; Path=/` }); res.end(); return; }
     if (url.pathname === `${BASE}/certs`) { res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ keys: [jwk] })); return; }
     if (url.pathname === `${BASE}/auth`) {
