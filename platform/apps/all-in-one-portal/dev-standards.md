@@ -3,7 +3,7 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 ID | AX-EP-STD-001 |
-| 버전 | v1.3 (2026-11-27) |
+| 버전 | v1.4 (2026-12-02) |
 | 관리 주체 | **AX-IMP** (전산팀 MIS). 이 문서는 IMP 화면의 `6. 개발 표준 규칙집` 탭에서 열람하며 개정도 IMP 담당이 수행한다. |
 | 원본 파일 | `AX-Platform/platform/apps/all-in-one-portal/dev-standards.md` (단일 원본, 복제 금지) |
 | 적용 대상 | 기존 13개 모듈과 향후 추가되는 모든 신규 모듈 (Codex Rust 모듈 AX-IMP, AX-AMP, AX-HRP 포함) |
@@ -42,6 +42,7 @@
 | AX-EP Portal | 3010 | - | `ax-platform-web` | All-in-One 진입점 |
 | AX-MES | 3000 | 4000 | `ax-mes-web` | |
 | AX-PLM | 3001 | 4040 | (예정) `ax-plm-web` | |
+| AX-PM | 3005 | (Next route handlers, 3005 동일 포트) | (예정) `ax-pm-web` | 기술특허 게이트 · 포털 순서 R&D↔PLM 사이 · 스키마 `pm` |
 | AX-WMS | 3002 | 4030 | (예정) `ax-wms-web` | |
 | AX-CRM | 3003 | 4060 | (예정) `ax-crm-web` | |
 | AX-QMS | 3004 | 4070 | (예정) `ax-qms-web` | |
@@ -162,6 +163,7 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 | R&D | 적용(`pushState`+메뉴속성) | 적용 | 적용 | 적용 | 적용(집 SVG) | 적용(중복 제거) | 적용 | 적용(중복 제거) | SSO (`ax-rnd-web`) |
 | EIS | 적용 | 적용 | 적용(`0.9rem`) | 기준(다크 팔레트) | 적용(집 SVG) | 적용(아바타 대체) | 적용 | 적용 | 미적용(무인증) |
 | PLM, WMS, CRM, QMS | 적용 | 적용 | 적용(`0.9rem`) | 적용 | 적용(집 SVG) | 적용 | 적용 | 적용 | 미적용(토큰 수동 입력) |
+| AX-PM | 예정 | 예정 | 예정 | 예정 | 예정 | 예정 | 예정 | 예정 | 온보딩 중 (SSO·`ax-common.js` 추가 예정) |
 | FPnMRP, SCM | 적용(실존 라우트 링크) | 적용 | 적용(`0.9rem`) | 적용 | 적용(집 SVG) | 적용 | 적용 | 적용 | 미적용(무인증) |
 
 미적용 항목은 STD-AUTH-04 에 따라 PKCE 로그인 전환 과제로 관리한다.
@@ -172,4 +174,5 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 |---|---|---|---|
 | v1.0 | 2026-11-26 | 최초 제정. 기존 ADR·AGENTS·포털 표준 승계 + STD-UI-01~07, STD-AUTH-01~06 신설 | 전체 모듈 공통 항목 표준화와 신규 모듈 개발 규칙집 일원화 |
 | v1.1 | 2026-11-27 | 3장 포트 정정(`IMP 4110`, `AMP 4120`, `HRP 4130`), EIS 시맨틱 다크 팔레트 전환, `pushState`/`data-ax-current-menu`/`/login` 비간섭 규약 추가, SSO 스코프(`openid email profile ax-claims`) 및 9장 준수 현황 갱신 | EDP-SPEC-028 포트 충돌 해소, 반전 필터 결함 제거, R&D·MES SSO 접속 오류 해결 |
+| v1.4 | 2026-12-02 | 3장 레지스트리에 AX-PM(기술특허 게이트, Web `3005`, `ax-pm-web`, 스키마 `pm`, 포털 순서 R&D↔PLM 사이) 등록, 9장 준수 현황에 AX-PM 온보딩 행 추가 | AX-PM 신규 모듈 온보딩 착수 |
 | v1.3 | 2026-11-27 | `STD-UI-06` 사용자 메뉴(`AX-EP` 포털 포함 전 모듈 상시 노출 + 4대 핵심 영역, 4.4절) 및 `STD-UI-04` 화면 모드 토글 배지의 사용자 `환경 설정 > 화면 테마` 단일 일원화, 모듈 열기 방식(`openMode`) 공통 구현 및 `AX-MES` 공통 메뉴 통합 | 글로벌 엔터프라이즈 4대 표준(SAP Fiori·Oracle Fusion·ServiceNow·Microsoft 365) 반영, 중복 UI 제거 및 AX-EP 13개 모듈 창 열기 일원화 |

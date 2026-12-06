@@ -22,7 +22,7 @@
       </div>
     </header>
 
-    <!-- 2단: 통합 네비게이션 탭바 (홈, MY, 기간시스템 11종, 관리 지원 시스템 2종) -->
+    <!-- 2단: 통합 네비게이션 탭바 (홈, MY, 기간시스템 12종, 관리 지원 시스템 2종) -->
     <nav class="domain-nav" aria-label="업무 도메인">
       <a href="#overview" class="active" aria-current="page" title="통합 포털 홈"><svg class="ax-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></a>
       <a href="#overview" title="즐겨찾기">☆ MY</a>
@@ -31,6 +31,7 @@
       <a href="http://localhost:5183/" target="_blank" rel="noreferrer">ERP</a>
       <a href="http://localhost:3003/" target="_blank" rel="noreferrer">CRM</a>
       <a href="http://localhost:3007/" target="_blank" rel="noreferrer">R&amp;D</a>
+      <a href="http://localhost:3005/" target="_blank" rel="noreferrer" title="Technology Patent Gate (AX-PM)">PM</a>
       <a href="http://localhost:3001/" target="_blank" rel="noreferrer">PLM</a>
       <a href="http://localhost:3009/" target="_blank" rel="noreferrer">SCM</a>
       <a href="http://localhost:3000/" target="_blank" rel="noreferrer">MES</a>
@@ -53,12 +54,12 @@
           <span>전사 기간계 시스템과 공통 기능(SSO 인증, 권한, 결재, 인사 마스터, I/F 허브)을 중앙에서 관제하고 통합 제어합니다.</span>
         </div>
         <div class="live">
-          <strong>13</strong>
+          <strong>14</strong>
           <span>통합 연계 모듈</span>
         </div>
       </section>
 
-      <!-- 업무 시스템 그리드 (11종 기간계 시스템: WMS 뒤 HRP 위치) -->
+      <!-- 업무 시스템 그리드 (12종 기간계 시스템: R&D·PLM 사이 AX-PM, WMS 뒤 HRP 위치) -->
       <section>
         <div class="section-heading">
           <div>
@@ -89,6 +90,12 @@
           <a class="system-card" data-sys="rnd" data-home="http://localhost:3007/" data-login="http://localhost:3007/login" href="http://localhost:3007/" target="_blank" rel="noreferrer">
             <span class="icon">R&amp;D</span>
             <div><h3>Research &amp; Development</h3><p>과제, 문서, 시험, 승인</p></div>
+            <em class="access" data-access></em>
+            <b>열기 →</b>
+          </a>
+          <a class="system-card" data-sys="pm" data-home="http://localhost:3005/" data-login="http://localhost:3005/" href="http://localhost:3005/" target="_blank" rel="noreferrer">
+            <span class="icon">PM</span>
+            <div><h3>Technology Patent Gate</h3><p>기술특허 출원·게이트 승인</p></div>
             <em class="access" data-access></em>
             <b>열기 →</b>
           </a>
