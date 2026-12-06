@@ -272,7 +272,7 @@
           "config": {
             "user.attribute": "plant_codes",
             "claim.name": "plant_codes",
-            "jsonType.label": "JSON",
+            "jsonType.label": "String",
             "multivalued": "true",
             "access.token.claim": "true"
           }

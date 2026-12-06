@@ -23,6 +23,7 @@ import { DocumentStorage } from "./document/document.storage";
 import { GenealogyController } from "./genealogy/genealogy.controller";
 import { GenealogyService } from "./genealogy/genealogy.service";
 import { HealthController } from "./health.controller";
+import { QmsEventsController } from "./integration/qms-events.controller";
 import { PrismaModule } from "./prisma/prisma";
 import { PlmProductClient } from "./plm/plm-product.client";
 import { ReferenceController } from "./plm/reference.controller";
@@ -36,7 +37,7 @@ import { SamplingService } from "./sampling/sampling.service";
 import { SpcService } from "./spc/spc.service";
 
 @Module({
-  imports: [PrismaModule], controllers: [HealthController, QualityController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, QualityPlanController, AssistantController, NotificationController, ReferenceController],
+  imports: [PrismaModule], controllers: [HealthController, QualityController, QmsEventsController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, QualityPlanController, AssistantController, NotificationController, ReferenceController],
   providers: [ArchiveRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, NotificationService, NotificationRelay, PlmProductClient, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
 })
 export class AppModule {}

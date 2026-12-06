@@ -283,7 +283,7 @@
     PLANT_MES: { companyCode: '1000', plantCode: 'P200', storageLoc: 'WH04', lineCode: 'L03', costCenter: 'CC-2400', purchOrg: 'PO-20', currency: 'KRW' },
     GLOBAL_USD: { companyCode: '2000', plantCode: 'P300', storageLoc: 'WH10', lineCode: 'L01', costCenter: 'CC-3100', purchOrg: 'PO-30', currency: 'USD' },
   };
-  const MODULE_ACCESS_LIST = ['EP', 'ERP', 'MES', 'PLM', 'WMS', 'CRM', 'QMS', 'FPnMRP', 'R&D', 'EIS', 'SCM', 'IMP', 'AMP', 'HRP'];
+  const MODULE_ACCESS_LIST = ['EP', 'ERP', 'MES', 'PLM', 'PM', 'WMS', 'CRM', 'QMS', 'FPnMRP', 'R&D', 'EIS', 'SCM', 'IMP', 'AMP', 'HRP'];
 
   function currentUser() {
     const live = window.AX_USER;

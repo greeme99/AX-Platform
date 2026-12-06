@@ -21,10 +21,28 @@ export interface ProductionResultPayload {
   reportedAt: string; // RFC3339
 }
 
+// 공정·설비 자원 동기화(ADR-009·025). PP/MRP가 ProductionLine·Facility를 MES 기준으로 동기화한다.
+export interface ResourceSyncedPayload {
+  companyCode: string;
+  plantCode?: string;
+  workCenterCode: string;
+  workCenterName: string;
+  weeklyCapacity?: number;
+  dailyCapacity?: number;
+  isActive: boolean;
+  machines?: Array<{
+    machineCode: string;
+    name: string;
+    isActive: boolean;
+  }>;
+  syncedAt: string; // RFC3339
+}
+
 // ---------- Event Types (Catalog 등록 명칭) ----------
 
 export const MES_EVENT_TYPES = {
   PRODUCTION_RESULT_RECORDED: "com.ax.mes.production-result.recorded.v1",
+  RESOURCE_SYNCED: "com.ax.mes.resource.synced.v1",
 } as const;
 
 export type MesEventType = (typeof MES_EVENT_TYPES)[keyof typeof MES_EVENT_TYPES];
@@ -35,4 +53,8 @@ export type ProductionResultRecordedEvent = DomainEventEnvelope<ProductionResult
   type: typeof MES_EVENT_TYPES.PRODUCTION_RESULT_RECORDED;
 };
 
-export type MesEvent = ProductionResultRecordedEvent;
+export type ResourceSyncedEvent = DomainEventEnvelope<ResourceSyncedPayload> & {
+  type: typeof MES_EVENT_TYPES.RESOURCE_SYNCED;
+};
+
+export type MesEvent = ProductionResultRecordedEvent | ResourceSyncedEvent;
