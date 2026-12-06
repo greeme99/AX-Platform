@@ -1,10 +1,13 @@
 // PLM 제품 마스터(PartMaster·PartRevision)를 서비스 토큰으로 조회해 QMS 쓰기의 productId·productRevisionId를 검증하고 표시명을 준다(DEC-QMS-WEB-032, DEC-QP-001).
 import { Injectable, Logger, ServiceUnavailableException, UnprocessableEntityException } from "@nestjs/common";
 
-// PLM 실제 계약(AX-PLM docs/contracts/openapi.json)의 필요한 필드만.
+// PLM 실제 계약(AX-PLM docs/contracts/openapi.json 또는 Platform PLM 정본 /products)의 필요한 필드만.
 type PlmPart = { id: string; part_number: string; name: string; site_id: string | null; project_id: string | null };
 type PlmRevision = { id: string; part_master_id: string; revision: string; state: string };
 type PlmSearch = { items: { object_type: string; id: string; number: string; title: string; site_id: string | null; project_id?: string | null }[] };
+type PlatformProduct = { id: string; companyCode: string; productCode: string; productName: string; status: string; currentRevisionId: string | null };
+type PlatformRevision = { id: string; productId: string; revisionCode: string; status: string; effectiveFrom?: string | null; effectiveTo?: string | null };
+type PlatformProductPage = { items: PlatformProduct[] };
 // QMS 쪽 표시 모델. 필드 이름은 기존 QMS 계약을 유지한다(DEC-QP-001 §2.1).
 export type PlmProduct = { id: string; productCode: string; productName: string; status: string; currentRevisionId: string | null; discontinued: boolean };
 export type PlmProductHit = { id: string; productCode: string; productName: string };
@@ -45,6 +48,7 @@ export class PlmProductClient {
   private readonly clientId = process.env.PLM_CLIENT_ID;
   private readonly clientSecret = process.env.PLM_CLIENT_SECRET;
   private readonly sites = parseSiteMap(process.env.PLM_SITE_IDS);
+  private readonly contractMode = (process.env.PLM_API_CONTRACT ?? "parts").toLowerCase();
   private token?: { value: string; expiresAt: number };
   // ponytail: 프로세스 내 TTL 캐시(5분·1000건), 다중 인스턴스에서 변경 즉시 반영이 필요하면 PLM 이벤트 무효화로 교체.
   private readonly cache = new Map<string, Cached<unknown>>();
@@ -62,9 +66,15 @@ export class PlmProductClient {
     const product = await this.product(companyCode, productId!, true);
     if (!product) throw new UnprocessableEntityException(`Product ${productId} not found in PLM`);
     if (productRevisionId) {
-      const revision = await this.get<PlmRevision>(`revisions/${productRevisionId}`, true);
-      if (!revision || revision.part_master_id !== productId) throw new UnprocessableEntityException(`Revision ${productRevisionId} does not belong to product ${product.productCode}`);
-      if (revision.state === "Obsolete") throw new UnprocessableEntityException(`Revision ${revision.revision} of ${product.productCode} is obsolete in PLM`);
+      if (this.contractMode === "platform") {
+        const revision = await this.get<PlatformRevision>(`revisions/${productRevisionId}`, true);
+        if (!revision || revision.productId !== productId) throw new UnprocessableEntityException(`Revision ${productRevisionId} does not belong to product ${product.productCode}`);
+        if (revision.status === "CANCELLED") throw new UnprocessableEntityException(`Revision ${revision.revisionCode} of ${product.productCode} is cancelled in PLM`);
+      } else {
+        const revision = await this.get<PlmRevision>(`revisions/${productRevisionId}`, true);
+        if (!revision || revision.part_master_id !== productId) throw new UnprocessableEntityException(`Revision ${productRevisionId} does not belong to product ${product.productCode}`);
+        if (revision.state === "Obsolete") throw new UnprocessableEntityException(`Revision ${revision.revision} of ${product.productCode} is obsolete in PLM`);
+      }
     } else if (product.discontinued) {
       throw new UnprocessableEntityException(`Product ${product.productCode} is obsolete in PLM`);
     }
@@ -72,6 +82,18 @@ export class PlmProductClient {
 
   // 표시용 조회. 장애·미연계면 null(fail-open), 회사 사업장 밖이면 없는 것으로 본다.
   async product(companyCode: string, id: string, strict = false): Promise<PlmProduct | null> {
+    if (this.contractMode === "platform") {
+      const p = await this.get<PlatformProduct>(`products/${id}`, strict);
+      if (!p || p.companyCode !== companyCode) return null;
+      return {
+        id: p.id,
+        productCode: p.productCode,
+        productName: p.productName,
+        status: p.status,
+        currentRevisionId: p.currentRevisionId ?? null,
+        discontinued: p.status === "OBSOLETE",
+      };
+    }
     const part = await this.get<PlmPart>(`parts/${id}`, strict);
     if (!part || !this.inCompany(companyCode, part.site_id)) return null;
     const revisions = await this.get<PlmRevision[]>(`parts/${id}/revisions`, strict);
@@ -79,11 +101,28 @@ export class PlmProductClient {
   }
 
   async search(companyCode: string, q: string): Promise<PlmProductHit[]> {
+    if (this.contractMode === "platform") {
+      const page = await this.get<PlatformProductPage>(`products?${new URLSearchParams({ q, size: "20" })}`, true, false);
+      return (page?.items ?? [])
+        .filter((item) => item.companyCode === companyCode && item.status !== "OBSOLETE")
+        .map((item) => ({ id: item.id, productCode: item.productCode, productName: item.productName }));
+    }
     const page = await this.get<PlmSearch>(`search?${new URLSearchParams({ q, object_type: "PartMaster", limit: "20" })}`, true, false);
     // project part는 서비스 계정 project 범위(REQ-QP-001 R1) 전까지 상세가 404라 선택할 수 없으므로 후보에서 뺀다(B-03 F-01).
     return (page?.items ?? [])
       .filter((item) => item.object_type === "PartMaster" && !item.project_id && this.inCompany(companyCode, item.site_id))
       .map((item) => ({ id: item.id, productCode: item.number, productName: item.title }));
+  }
+
+  // R3 일자별 유효 리비전 조회 (Platform PLM 정본 전용).
+  async effectiveRevisions(productId: string, asOf: string): Promise<PlatformRevision[]> {
+    if (this.contractMode !== "platform") return [];
+    const rows = await this.get<PlatformRevision[]>(
+      `products/${productId}/revisions?${new URLSearchParams({ status: "RELEASED", asOf })}`,
+      false,
+      false,
+    );
+    return rows ?? [];
   }
 
   private async get<T>(path: string, strict: boolean, useCache = true): Promise<T | null> {

@@ -379,3 +379,68 @@ model ChangeAction {
   @@map("change_actions")
   @@schema("plm")
 }
+
+enum DocumentStatus {
+  DRAFT
+  IN_REVIEW
+  RELEASED
+  SUPERSEDED
+  CANCELLED
+
+  @@schema("plm")
+}
+
+enum CharacteristicCategory {
+  CC
+  SC
+  KPC
+
+  @@schema("plm")
+}
+
+model EngineeringDocument {
+  id           String         @id @db.Uuid
+  companyCode  String         @map("company_code") @db.VarChar(10)
+  documentNo   String         @map("document_no") @db.VarChar(100)
+  revision     String         @db.VarChar(20)
+  title        String         @db.VarChar(200)
+  storageUri   String         @map("storage_uri") @db.VarChar(2000)
+  checksum     String         @db.VarChar(64)
+  mimeType     String?        @map("mime_type") @db.VarChar(100)
+  status       DocumentStatus @default(DRAFT)
+  productId    String?        @map("product_id") @db.Uuid
+  revisionId   String?        @map("revision_id") @db.Uuid
+  sourceSystem String?        @map("source_system") @db.VarChar(30)
+  sourceRefId  String?        @map("source_ref_id") @db.VarChar(100)
+  createdBy    String         @map("created_by") @db.VarChar(100)
+  releasedBy   String?        @map("released_by") @db.VarChar(100)
+  releasedAt   DateTime?      @map("released_at") @db.Timestamptz(3)
+  version      Int            @default(1)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime?      @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([companyCode, documentNo, revision])
+  @@index([companyCode, productId, revisionId])
+  @@map("engineering_documents")
+  @@schema("plm")
+}
+
+model SpecialCharacteristic {
+  id           String                 @id @db.Uuid
+  revisionId   String                 @map("revision_id") @db.Uuid
+  code         String                 @db.VarChar(50)
+  name         String                 @db.VarChar(200)
+  category     CharacteristicCategory
+  nominalValue String?                @map("nominal_value") @db.VarChar(50)
+  lowerLimit   String?                @map("lower_limit") @db.VarChar(50)
+  upperLimit   String?                @map("upper_limit") @db.VarChar(50)
+  unit         String?                @db.VarChar(20)
+  drawingRef   String?                @map("drawing_ref") @db.VarChar(100)
+  createdBy    String                 @map("created_by") @db.VarChar(100)
+  createdAt    DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([revisionId, code])
+  @@index([revisionId, category])
+  @@map("special_characteristics")
+  @@schema("plm")
+}
