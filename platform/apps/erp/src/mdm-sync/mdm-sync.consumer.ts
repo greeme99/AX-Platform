@@ -190,14 +190,16 @@ export class MdmSyncConsumer {
         return { applied: false, reason: 'DUPLICATE_EVENT' };
       }
 
-      const existing = await tx.warehouseReference.findUnique({ where: { warehouseId: data.id } });
+      const existing = await tx.warehouseReference.findUnique({
+        where: { companyCode_warehouseCode: { companyCode: data.companyCode, warehouseCode: data.warehouseCode } },
+      });
       if (existing && existing.sourceUpdatedAt > eventTime) {
         await tx.inboxEvent.create({ data: { eventId: envelope.id, type: envelope.type } });
         return { applied: false, reason: 'NOOP_STALE', entityId: existing.warehouseId };
       }
 
       await tx.warehouseReference.upsert({
-        where: { warehouseId: data.id },
+        where: { companyCode_warehouseCode: { companyCode: data.companyCode, warehouseCode: data.warehouseCode } },
         create: {
           warehouseId: data.id,
           companyCode: data.companyCode,
@@ -207,8 +209,6 @@ export class MdmSyncConsumer {
           sourceUpdatedAt: eventTime,
         },
         update: {
-          companyCode: data.companyCode,
-          warehouseCode: data.warehouseCode,
           warehouseName: data.warehouseName,
           status: data.status ?? 'ACTIVE',
           sourceUpdatedAt: eventTime,

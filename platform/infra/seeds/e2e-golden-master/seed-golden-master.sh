@@ -165,6 +165,11 @@ for item in seed["items"]:
         print(f"  [EXISTS] item {item['itemCode']} -> {found['id']}")
     else:
         raise SystemExit(f"item seed failed ({status}): {res}")
+    # MDM D9: 신규 품목은 DRAFT로 생성되므로 ACTIVE 승격(PATCH)해 전 모듈에 ACTIVE 전파
+    iid = item_ids[item["itemCode"]]
+    p_status, p_res = call("PATCH", f"/items/{iid}", {"status": "ACTIVE"}, idem_key=f"golden-item-act-{item['itemCode']}")
+    if p_status in (200, 201):
+        print(f"  [ACTIVE] item {item['itemCode']} -> ACTIVE")
 
 print("=== [3/4] MDM 거래처 2종 적재 ===")
 for partner in seed["partners"]:
@@ -239,7 +244,40 @@ def post_event(url, event_type, source, data):
         print(f"  [WARN] {event_type} -> {url}: {e}")
 
 for wh in seed.get("warehouses", []):
+    # 1) WMS SSOT 창고·로케이션 생성 (dual 모드, 멱등)
+    wh_req = urllib.request.Request(
+        "http://127.0.0.1:4030/api/v1/warehouses",
+        data=json.dumps({"warehouseCode": wh["code"], "warehouseName": wh["name"], "companyCode": company}).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Idempotency-Key": f"golden-wh-{company}-{wh['code']}"},
+        method="POST",
+    )
     wh_uuid = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"ax-wms-{company}-{wh['code']}"))
+    try:
+        with urllib.request.urlopen(wh_req, timeout=8) as r:
+            created_wh = json.loads(r.read().decode("utf-8"))
+            if isinstance(created_wh, dict) and created_wh.get("id"):
+                wh_uuid = created_wh["id"]
+            print(f"  [OK] WMS warehouse {wh['code']} -> {wh_uuid}")
+    except urllib.error.HTTPError as e:
+        if e.code == 409:
+            print(f"  [EXISTS] WMS warehouse {wh['code']}")
+        else:
+            print(f"  [WARN] WMS warehouse {wh['code']}: HTTP {e.code}")
+
+    if wh.get("locationCode"):
+        loc_req = urllib.request.Request(
+            "http://127.0.0.1:4030/api/v1/locations",
+            data=json.dumps({"warehouseCode": wh["code"], "locationCode": wh["locationCode"], "locationType": "STORAGE"}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Idempotency-Key": f"golden-loc-{company}-{wh['locationCode']}"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(loc_req, timeout=8) as r:
+                print(f"  [OK] WMS location {wh['locationCode']}")
+        except urllib.error.HTTPError as e:
+            if e.code != 409:
+                print(f"  [WARN] WMS location {wh['locationCode']}: HTTP {e.code}")
+
     payload = {
         "id": wh_uuid,
         "companyCode": company,
