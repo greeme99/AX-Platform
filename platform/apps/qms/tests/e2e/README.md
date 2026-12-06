@@ -67,3 +67,7 @@ node tests/e2e/mock-notify.mjs
 NOTIFY_SLACK_WEBHOOK_URL=http://127.0.0.1:4051/slack NOTIFY_TELEGRAM_BOT_TOKEN=tg-secret-token-123 NOTIFY_TELEGRAM_CHAT_ID=chat-1 NOTIFY_TELEGRAM_API_BASE=http://127.0.0.1:4051 NOTIFY_POLL_MS=1000 NOTIFY_BACKOFF_BASE_MS=500 NOTIFY_DIGEST_HOUR=0 <4071 기존 환경> node dist/main.js
 QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/p10-e2e.mjs
 # 운영 env: NOTIFY_SLACK_WEBHOOK_URL, NOTIFY_TELEGRAM_BOT_TOKEN+NOTIFY_TELEGRAM_CHAT_ID, NOTIFY_EVENTS(기본 Outbox 5종), NOTIFY_POLL_MS(30000), NOTIFY_DIGEST_HOUR(8), NOTIFY_BACKOFF_BASE_MS(60000), QMS_WEB_BASE_URL(http://localhost:3004). 채널 미설정이면 비활성.
+
+# P11 BI 뷰·롤 권한 시험. API 불필요, DATABASE_URL(qms 소유자)만 필요. 시험용 비밀번호는 스크립트가 무작위 생성해 bi/apply-bi.mjs에 env로만 넘기고, 매핑 없는 시험 롤 qms_ro_zz는 끝에 DROP한다. 접속 지연이 커서 수 분 걸릴 수 있다.
+DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connect_timeout=30&pool_timeout=90" node tests/e2e/p11-bi-e2e.mjs
+# 운영 적용: bi/README.md(QMS_BI_ROLES, QMS_BI_PASSWORD_<회사>). 대시보드 질의는 AX-QMS/domains/core/g2-web/bi-dashboards.md.
