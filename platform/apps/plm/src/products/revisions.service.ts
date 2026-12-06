@@ -9,7 +9,7 @@ import { EventPublisher } from "../common/event-publisher.service";
 import { jsonSnapshot } from "../common/json-snapshot";
 import { ProblemException } from "../common/problem-details";
 import { PrismaService } from "../prisma/prisma.service";
-import type { CreateRevisionDto, ReviewRevisionDto, UpdateRevisionDto } from "./dto/revision.dto";
+import type { CreateRevisionDto, ListRevisionsQuery, ReviewRevisionDto, UpdateRevisionDto } from "./dto/revision.dto";
 import {
   assertEffectiveDates,
   assertRevisionEditable,
@@ -27,9 +27,21 @@ export class RevisionsService {
     private readonly events: EventPublisher,
   ) {}
 
-  async list(productId: string, context: ActorContext): Promise<ItemRevision[]> {
+  async list(productId: string, context: ActorContext, query: ListRevisionsQuery = {}): Promise<ItemRevision[]> {
     await this.product(productId, context);
-    return this.prisma.itemRevision.findMany({ where: { productId }, orderBy: { revisionCode: "asc" } });
+    const asOfDate = query.asOf ? this.date(query.asOf) : undefined;
+    if (query.asOf && (!asOfDate || Number.isNaN(asOfDate.getTime()) || asOfDate.toISOString().slice(0, 10) !== query.asOf)) {
+      throw this.conflict("asOf must be a valid YYYY-MM-DD date", 400);
+    }
+    const where: Prisma.ItemRevisionWhereInput = {
+      productId,
+      ...(query.status ? { status: query.status } : {}),
+      ...(asOfDate ? {
+        effectiveFrom: { lte: asOfDate },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gte: asOfDate } }],
+      } : {}),
+    };
+    return this.prisma.itemRevision.findMany({ where, orderBy: { revisionCode: "asc" } });
   }
 
   async get(id: string, context: ActorContext): Promise<ItemRevision> {

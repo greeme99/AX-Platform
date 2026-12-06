@@ -10,12 +10,15 @@ import {
   assertRevisionReviewable,
 } from "../dist/products/product-revision.policy.js";
 
-test("allows only approved Product transitions and blocks obsolete before G2-3", () => {
+test("allows only approved Product transitions including G2-3 OBSOLETE from ACTIVE or INACTIVE", () => {
   assert.doesNotThrow(() => assertProductTransition(ProductStatus.DRAFT, ProductStatus.ACTIVE));
   assert.doesNotThrow(() => assertProductTransition(ProductStatus.ACTIVE, ProductStatus.INACTIVE));
   assert.doesNotThrow(() => assertProductTransition(ProductStatus.INACTIVE, ProductStatus.ACTIVE));
+  assert.doesNotThrow(() => assertProductTransition(ProductStatus.ACTIVE, ProductStatus.OBSOLETE));
+  assert.doesNotThrow(() => assertProductTransition(ProductStatus.INACTIVE, ProductStatus.OBSOLETE));
   assert.throws(() => assertProductTransition(ProductStatus.DRAFT, ProductStatus.INACTIVE), /cannot transition/);
-  assert.throws(() => assertProductTransition(ProductStatus.INACTIVE, ProductStatus.OBSOLETE), /G2-3/);
+  assert.throws(() => assertProductTransition(ProductStatus.DRAFT, ProductStatus.OBSOLETE), /cannot transition/);
+  assert.throws(() => assertProductTransition(ProductStatus.OBSOLETE, ProductStatus.ACTIVE), /cannot transition/);
 });
 
 test("released Revision is immutable", () => {

@@ -8,13 +8,10 @@ function conflict(title: string, detail: string): ProblemException {
 
 export function assertProductTransition(current: ProductStatus, next: ProductStatus): void {
   if (current === next) return;
-  if (next === ProductStatus.OBSOLETE) {
-    throw conflict("Product transition blocked", "OBSOLETE is disabled until G2-3 reference checks are available");
-  }
   const allowed =
     (current === ProductStatus.DRAFT && next === ProductStatus.ACTIVE) ||
-    (current === ProductStatus.ACTIVE && next === ProductStatus.INACTIVE) ||
-    (current === ProductStatus.INACTIVE && next === ProductStatus.ACTIVE);
+    (current === ProductStatus.ACTIVE && (next === ProductStatus.INACTIVE || next === ProductStatus.OBSOLETE)) ||
+    (current === ProductStatus.INACTIVE && (next === ProductStatus.ACTIVE || next === ProductStatus.OBSOLETE));
   if (!allowed) throw conflict("Invalid Product transition", `${current} cannot transition to ${next}`);
 }
 

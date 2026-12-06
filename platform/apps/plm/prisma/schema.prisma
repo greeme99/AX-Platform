@@ -222,3 +222,160 @@ model ProductStructureLine {
   @@map("product_structure_lines")
   @@schema("plm")
 }
+
+enum ChangeType {
+  ECR
+  ECO
+
+  @@schema("plm")
+}
+
+enum ChangeStatus {
+  DRAFT
+  SUBMITTED
+  IMPACT_ANALYSIS
+  APPROVED
+  CONVERTED
+  REJECTED
+  IN_IMPLEMENTATION
+  COMPLETED
+  CANCELLED
+
+  @@schema("plm")
+}
+
+enum ChangePriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+
+  @@schema("plm")
+}
+
+enum ImpactTargetType {
+  PRODUCT
+  REVISION
+  STRUCTURE
+  DOCUMENT
+  EXTERNAL_REF
+
+  @@schema("plm")
+}
+
+enum ImpactType {
+  FORM
+  FIT
+  FUNCTION
+  COST
+  QUALITY
+  SUPPLY
+  MANUFACTURING
+  COMPLIANCE
+
+  @@schema("plm")
+}
+
+enum ImpactDisposition {
+  CHANGE_REQUIRED
+  REVIEW_REQUIRED
+  NO_IMPACT
+
+  @@schema("plm")
+}
+
+enum ChangeActionType {
+  CREATE_REVISION
+  UPDATE_EBOM
+  UPDATE_DOCUMENT
+  REQUEST_EXTERNAL_REVIEW
+
+  @@schema("plm")
+}
+
+enum ChangeActionStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+
+  @@schema("plm")
+}
+
+model EngineeringChange {
+  id                String              @id @db.Uuid
+  companyCode       String              @map("company_code") @db.VarChar(10)
+  changeNo          String              @map("change_no") @db.VarChar(50)
+  type              ChangeType
+  status            ChangeStatus        @default(DRAFT)
+  title             String              @db.VarChar(200)
+  reason            String              @db.VarChar(2000)
+  priority          ChangePriority
+  requestedBy       String              @map("requested_by") @db.VarChar(100)
+  submittedBy       String?             @map("submitted_by") @db.VarChar(100)
+  submittedAt       DateTime?           @map("submitted_at") @db.Timestamptz(3)
+  approvedBy        String?             @map("approved_by") @db.VarChar(100)
+  approvedAt        DateTime?           @map("approved_at") @db.Timestamptz(3)
+  approvalComment   String?             @map("approval_comment") @db.VarChar(2000)
+  rejectedBy        String?             @map("rejected_by") @db.VarChar(100)
+  rejectedAt        DateTime?           @map("rejected_at") @db.Timestamptz(3)
+  rejectionReason   String?             @map("rejection_reason") @db.VarChar(2000)
+  startedBy         String?             @map("started_by") @db.VarChar(100)
+  startedAt         DateTime?           @map("started_at") @db.Timestamptz(3)
+  completedBy       String?             @map("completed_by") @db.VarChar(100)
+  completedAt       DateTime?           @map("completed_at") @db.Timestamptz(3)
+  completionComment String?             @map("completion_comment") @db.VarChar(2000)
+  sourceSystem      String?             @map("source_system") @db.VarChar(30)
+  sourceRefType     String?             @map("source_ref_type") @db.VarChar(50)
+  sourceRefId       String?             @map("source_ref_id") @db.VarChar(100)
+  parentEcrId       String?             @map("parent_ecr_id") @db.Uuid
+  version           Int                 @default(1)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime?           @map("updated_at") @db.Timestamptz(3)
+  parentEcr         EngineeringChange?  @relation("EcrToEco", fields: [parentEcrId], references: [id])
+  derivedEcos       EngineeringChange[] @relation("EcrToEco")
+  impacts           ChangeImpact[]
+  actions           ChangeAction[]
+
+  @@unique([companyCode, changeNo])
+  @@index([companyCode, type, status])
+  @@index([companyCode, sourceSystem, sourceRefId])
+  @@map("engineering_changes")
+  @@schema("plm")
+}
+
+model ChangeImpact {
+  id          String            @id @db.Uuid
+  changeId    String            @map("change_id") @db.Uuid
+  targetType  ImpactTargetType  @map("target_type")
+  targetId    String            @map("target_id") @db.VarChar(100)
+  snapshot    Json
+  impactType  ImpactType        @map("impact_type")
+  disposition ImpactDisposition
+  comment     String?           @db.VarChar(2000)
+  createdBy   String            @map("created_by") @db.VarChar(100)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  change      EngineeringChange @relation(fields: [changeId], references: [id], onDelete: Cascade)
+
+  @@index([changeId])
+  @@index([targetType, targetId])
+  @@map("change_impacts")
+  @@schema("plm")
+}
+
+model ChangeAction {
+  id         String             @id @db.Uuid
+  changeId   String             @map("change_id") @db.Uuid
+  actionType ChangeActionType   @map("action_type")
+  ownerId    String             @map("owner_id") @db.VarChar(100)
+  dueAt      DateTime?          @map("due_at") @db.Timestamptz(3)
+  status     ChangeActionStatus @default(OPEN)
+  resultRef  String?            @map("result_ref") @db.VarChar(200)
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime?          @map("updated_at") @db.Timestamptz(3)
+  change     EngineeringChange  @relation(fields: [changeId], references: [id], onDelete: Cascade)
+
+  @@index([changeId, status])
+  @@map("change_actions")
+  @@schema("plm")
+}

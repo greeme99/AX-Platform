@@ -41,12 +41,15 @@ export class PlmAuthGuard implements CanActivate {
       throw new UnauthorizedException("Token verification failed");
     }
 
-    const businessRole = this.reflector.getAllAndOverride<PlmBusinessRole>(REQUIRED_BUSINESS_ROLE_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (businessRole) {
-      if (!hasRole(request.claims, businessRole)) throw new ForbiddenException(`${businessRole} role is required`);
+    const businessRoles = this.reflector.getAllAndOverride<PlmBusinessRole | PlmBusinessRole[]>(
+      REQUIRED_BUSINESS_ROLE_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (businessRoles) {
+      const allowed = Array.isArray(businessRoles) ? businessRoles : [businessRoles];
+      if (!allowed.some((role) => hasRole(request.claims!, role))) {
+        throw new ForbiddenException(`${allowed.join(" or ")} role is required`);
+      }
       return true;
     }
 
