@@ -204,6 +204,79 @@ else:
     raise SystemExit(f"bom seed failed ({status}): {res}")
 PY
 
+echo "=== [5/5] Phase 2 창고(WMS→ERP)·공정자원(MES→FPnMRP)·작업자(HRP→MES) 동기화 ==="
+INTERNAL_SECRET="${INTERNAL_EVENT_SECRET:-ax-internal-dev-secret}"
+python3 - "$SEED_FILE" "$INTERNAL_SECRET" <<'PY2'
+import json, sys, urllib.request, urllib.error, uuid
+from datetime import datetime, timezone
+
+seed_path, secret = sys.argv[1], sys.argv[2]
+seed = json.load(open(seed_path, encoding="utf-8"))
+company = seed["companyCode"]
+plant = seed["plantCode"]
+now = datetime.now(timezone.utc).isoformat()
+
+def post_event(url, event_type, source, data):
+    ev = {
+        "specversion": "1.0",
+        "id": str(uuid.uuid4()),
+        "source": source,
+        "type": event_type,
+        "time": now,
+        "datacontenttype": "application/json",
+        "data": data,
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(ev).encode("utf-8"),
+        headers={"Content-Type": "application/json", "X-Internal-Event-Secret": secret},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            print(f"  [OK] {event_type} -> {url} (HTTP {r.status})")
+    except Exception as e:
+        print(f"  [WARN] {event_type} -> {url}: {e}")
+
+for wh in seed.get("warehouses", []):
+    wh_uuid = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"ax-wms-{company}-{wh['code']}"))
+    payload = {
+        "id": wh_uuid,
+        "companyCode": company,
+        "warehouseCode": wh["code"],
+        "warehouseName": wh["name"],
+        "status": "ACTIVE",
+        "syncedAt": now,
+    }
+    post_event("http://127.0.0.1:4020/api/v1/internal/events/wms-warehouse-synced", "com.ax.wms.warehouse.synced.v1", "/domains/wms", payload)
+    post_event("http://127.0.0.1:8000/api/v1/internal/events/wms-warehouse-synced", "com.ax.wms.warehouse.synced.v1", "/domains/wms", payload)
+
+for wc in seed.get("workCenters", []):
+    payload = {
+        "companyCode": company,
+        "plantCode": plant,
+        "workCenterCode": wc["code"],
+        "workCenterName": wc["name"],
+        "weeklyCapacity": 5000,
+        "dailyCapacity": 1000,
+        "isActive": True,
+        "machines": [{"machineCode": wc["machineCode"], "name": f"{wc['name']} 설비", "isActive": True}],
+        "syncedAt": now,
+    }
+    post_event("http://127.0.0.1:3006/api/internal/events/mes-resource-synced", "com.ax.mes.resource.synced.v1", "/domains/mes", payload)
+
+emp_payload = {
+    "companyCode": company,
+    "empNo": "EMP-E2E-001",
+    "name": "김표준(E2E 작업자)",
+    "deptCode": "PROD-01",
+    "status": "ACTIVE",
+    "skills": ["SMT", "ASSY"],
+    "syncedAt": now,
+}
+post_event("http://127.0.0.1:4000/api/internal/events/hrp-employee-synced", "com.ax.hrp.employee.synced.v1", "/domains/hrp", emp_payload)
+PY2
+
 echo "=== Fan-Out Relay 전파 대기 (5초) ==="
 sleep 5
 echo "[DONE] Golden Master Seed 완료. verify-master-sync.sh로 전 모듈 대사를 실행하세요."

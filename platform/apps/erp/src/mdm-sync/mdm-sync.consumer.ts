@@ -7,6 +7,7 @@ import {
   type DomainEventEnvelope,
   type ItemPayload,
   type PartnerPayload,
+  type WarehouseSyncedPayload,
 } from '@ax/event-schema';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventPublisher } from '../common/event-publisher';
@@ -173,6 +174,49 @@ export class MdmSyncConsumer {
       await tx.inboxEvent.create({ data: { eventId: envelope.id, type: envelope.type } });
 
       return { applied: true, entityId: saved.id };
+    });
+  }
+
+  async handleWarehouseSynced(envelope: DomainEventEnvelope<WarehouseSyncedPayload>): Promise<SyncResult> {
+    this.assertEnvelope(envelope);
+    const data = envelope.data;
+    if (!data?.id || !data.warehouseCode || !data.warehouseName || !data.companyCode) {
+      throw new BadRequestException('warehouse payload 필수 필드(id, warehouseCode, warehouseName, companyCode)가 누락되었습니다');
+    }
+    const eventTime = this.parseEventTime(envelope.time);
+
+    return this.prisma.$transaction(async (tx) => {
+      if (await tx.inboxEvent.findUnique({ where: { eventId: envelope.id } })) {
+        return { applied: false, reason: 'DUPLICATE_EVENT' };
+      }
+
+      const existing = await tx.warehouseReference.findUnique({ where: { warehouseId: data.id } });
+      if (existing && existing.sourceUpdatedAt > eventTime) {
+        await tx.inboxEvent.create({ data: { eventId: envelope.id, type: envelope.type } });
+        return { applied: false, reason: 'NOOP_STALE', entityId: existing.warehouseId };
+      }
+
+      await tx.warehouseReference.upsert({
+        where: { warehouseId: data.id },
+        create: {
+          warehouseId: data.id,
+          companyCode: data.companyCode,
+          warehouseCode: data.warehouseCode,
+          warehouseName: data.warehouseName,
+          status: data.status ?? 'ACTIVE',
+          sourceUpdatedAt: eventTime,
+        },
+        update: {
+          companyCode: data.companyCode,
+          warehouseCode: data.warehouseCode,
+          warehouseName: data.warehouseName,
+          status: data.status ?? 'ACTIVE',
+          sourceUpdatedAt: eventTime,
+        },
+      });
+
+      await tx.inboxEvent.create({ data: { eventId: envelope.id, type: envelope.type } });
+      return { applied: true, entityId: data.id };
     });
   }
 

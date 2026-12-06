@@ -31,6 +31,7 @@ export interface ItemPayload {
 export interface BomReleasedPayload {
   id: string; // BOM header UUID
   parentItemId: string;
+  parentItemCode?: string; // 비즈니스 키 병행 전달 (ADR-025)
   bomType: "EBOM";
   version: string;
   effectiveFrom: string; // ISO date
@@ -38,6 +39,7 @@ export interface BomReleasedPayload {
   lines: Array<{
     sequence: number;
     componentItemId: string;
+    componentItemCode?: string; // 비즈니스 키 병행 전달 (ADR-025)
     quantity: string; // Decimal 문자열 직렬화 (정밀도 보존)
     scrapRate: string;
   }>;
