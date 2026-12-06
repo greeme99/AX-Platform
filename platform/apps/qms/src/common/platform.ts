@@ -47,7 +47,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
     if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method) || req.originalUrl.includes("/internal/events/")) return next.handle();
     const key = req.header("Idempotency-Key")?.trim();
     if (!key || key.length > 128) throw problem(400, "Idempotency-Key required");
-    const scope = `${req.claims?.companyCode ?? "dual-mode"}:${req.method}:${req.originalUrl}:${key}`;
+    // O1 하드닝: 멱등성 범위에 companyCode뿐 아니라 actor(sub)도 포함해 타 행위자 캐시 재사용을 막는다.
+    const scope = `${req.claims?.companyCode ?? "dual-mode"}:${req.claims?.sub ?? "dual-actor"}:${req.method}:${req.originalUrl}:${key}`;
     const requestHash = createHash("sha256").update(JSON.stringify({ body: req.body ?? null, version: req.header("If-Match-Version") ?? null })).digest("hex");
     const existing = await this.prisma.idempotencyRecord.findUnique({ where: { scope } });
     if (existing && existing.requestHash !== requestHash) throw problem(409, "Idempotency conflict");

@@ -862,3 +862,89 @@ model NotificationDelivery {
   @@map("notification_deliveries")
   @@schema("qms")
 }
+
+// P12 제품 신뢰성 보증(DEC-QMS-WEB-027). ORT·환경·수명 시험 계획과 실행 결과(불합격 시 NCR 연결).
+model ReliabilityTestPlan {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  planNo String @map("plan_no") @db.VarChar(64)
+  productId String @map("product_id") @db.Uuid
+  testType String @map("test_type") @db.VarChar(24)
+  title String @db.VarChar(300)
+  intervalDays Int @map("interval_days")
+  sampleSize Int @map("sample_size")
+  acceptanceCriteria String @map("acceptance_criteria") @db.VarChar(500)
+  nextDueAt DateTime @map("next_due_at") @db.Timestamptz(3)
+  status String @default("ACTIVE") @db.VarChar(16)
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  runs ReliabilityTestRun[]
+  @@unique([companyCode, planNo])
+  @@index([companyCode, status, nextDueAt])
+  @@map("reliability_test_plans")
+  @@schema("qms")
+}
+
+model ReliabilityTestRun {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  planId String @map("plan_id") @db.Uuid
+  plan ReliabilityTestPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  runNo String @map("run_no") @db.VarChar(64)
+  sampleTested Int @map("sample_tested")
+  failedCount Int @map("failed_count")
+  failureMode String? @map("failure_mode") @db.VarChar(120)
+  decision String @db.VarChar(16)
+  ncrId String? @map("ncr_id") @db.Uuid
+  notes String? @db.VarChar(1000)
+  testedBy String @map("tested_by") @db.VarChar(100)
+  testedAt DateTime @map("tested_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([companyCode, runNo])
+  @@index([companyCode, planId, testedAt])
+  @@map("reliability_test_runs")
+  @@schema("qms")
+}
+
+// P13 교육체계(DEC-QMS-WEB-027). 역할·작업장별 필수 교육, 문서 개정 연동 재교육, 자격 만료 판정.
+model TrainingCourse {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  courseCode String @map("course_code") @db.VarChar(64)
+  title String @db.VarChar(300)
+  targetRole String @map("target_role") @db.VarChar(64)
+  workCenter String? @map("work_center") @db.VarChar(64)
+  documentId String? @map("document_id") @db.Uuid
+  documentVersion Int? @map("document_version")
+  validityDays Int @map("validity_days")
+  mandatory Boolean @default(true)
+  status String @default("ACTIVE") @db.VarChar(16)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  records TrainingRecord[]
+  @@unique([companyCode, courseCode])
+  @@index([companyCode, targetRole, status])
+  @@map("training_courses")
+  @@schema("qms")
+}
+
+model TrainingRecord {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  courseId String @map("course_id") @db.Uuid
+  course TrainingCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  traineeId String @map("trainee_id") @db.VarChar(100)
+  completedAt DateTime @map("completed_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  score Int?
+  status String @default("VALID") @db.VarChar(24)
+  verifiedBy String @map("verified_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, traineeId, status])
+  @@index([companyCode, courseId, traineeId])
+  @@map("training_records")
+  @@schema("qms")
+}
