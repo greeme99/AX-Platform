@@ -10,9 +10,18 @@ import { ItemsModule } from './items/items.module';
 import { PartnersModule } from './partners/partners.module';
 import { BomsModule } from './boms/boms.module';
 import { DelegationModule } from './delegation/delegation.module';
+import { SnapshotModule } from './snapshot/snapshot.module';
 
 @Module({
-  imports: [PrismaModule, CommonModule, ItemsModule, PartnersModule, BomsModule, DelegationModule],
+  imports: [
+    PrismaModule,
+    CommonModule,
+    ItemsModule,
+    PartnersModule,
+    BomsModule,
+    DelegationModule,
+    SnapshotModule,
+  ],
   controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: AxJwtGuard },

@@ -1,0 +1,77 @@
+{
+  "version": "1.0",
+  "companyCode": "AX",
+  "plantCode": "P01",
+  "items": [
+    {
+      "itemCode": "PRD-E2E-001",
+      "itemName": "스마트 제어모듈 A1",
+      "itemNameEn": "Smart Control Module A1",
+      "itemType": "PRODUCT",
+      "baseUom": "EA",
+      "spec": "24V / 4CH / Industrial",
+      "revision": "A",
+      "drawingNo": "DWG-PRD-E2E-001-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "SEMI-E2E-001",
+      "itemName": "메인 PCBA 보드",
+      "itemNameEn": "Main PCBA Board",
+      "itemType": "SEMI_PRODUCT",
+      "baseUom": "EA",
+      "spec": "4-Layer FR4 SMT",
+      "revision": "A",
+      "drawingNo": "DWG-SEMI-E2E-001-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "RM-E2E-001",
+      "itemName": "MCU 칩셋 32bit",
+      "itemNameEn": "32-bit MCU Chipset",
+      "itemType": "RAW_MATERIAL",
+      "baseUom": "EA",
+      "spec": "ARM Cortex-M4 168MHz",
+      "revision": "A",
+      "drawingNo": "DWG-RM-E2E-001-A",
+      "status": "ACTIVE"
+    }
+  ],
+  "bom": {
+    "parentItemCode": "PRD-E2E-001",
+    "version": "1",
+    "effectiveFrom": "2026-01-01",
+    "lines": [
+      { "sequence": 10, "componentItemCode": "SEMI-E2E-001", "quantity": "1.000000", "scrapRate": "0.0000" },
+      { "sequence": 20, "componentItemCode": "RM-E2E-001", "quantity": "2.000000", "scrapRate": "0.0200" }
+    ]
+  },
+  "partners": [
+    {
+      "partnerCode": "CUST-E2E-001",
+      "partnerName": "한빛전자(주)",
+      "bizRegNo": "110-81-10001",
+      "countryCode": "KR",
+      "contact": "sales@hanbit-elec.example",
+      "status": "ACTIVE",
+      "roles": [{ "role": "CUSTOMER", "paymentTerm": "NET30", "currency": "KRW", "isActive": true }]
+    },
+    {
+      "partnerCode": "VEND-E2E-001",
+      "partnerName": "코리아반도체(주)",
+      "bizRegNo": "220-81-20002",
+      "countryCode": "KR",
+      "contact": "supply@korea-semi.example",
+      "status": "ACTIVE",
+      "roles": [{ "role": "VENDOR", "paymentTerm": "NET45", "currency": "KRW", "isActive": true }]
+    }
+  ],
+  "warehouses": [
+    { "code": "WH-FG-01", "name": "완제품창고", "locationCode": "LOC-FG-A1" },
+    { "code": "WH-RM-01", "name": "원자재창고", "locationCode": "LOC-RM-A1" }
+  ],
+  "workCenters": [
+    { "code": "WC-SMT-01", "name": "SMT 1라인", "machineCode": "MC-SMT-01" },
+    { "code": "WC-ASSY-01", "name": "조립 1라인", "machineCode": "MC-ASSY-01" }
+  ]
+}

@@ -1,6 +1,6 @@
 // MES 생산실적 및 CRM 고객클레임 CloudEvent를 QMS에 멱등 수신·기록한다.
 import { createHash } from "node:crypto";
-import { Body, Controller, HttpCode, Post } from "@nestjs/common";
+import { Body, Controller, Headers, HttpCode, Post } from "@nestjs/common";
 import { v7 as uuidv7 } from "uuid";
 import { problem } from "../common/platform";
 import { PrismaService } from "../prisma/prisma";
@@ -43,6 +43,103 @@ export class QmsEventsController {
       return { status: "IGNORED", eventId: event.id, type: event.type };
     }
     return this.recordEvent(event, "CRM_CUSTOMER_CLAIM", String(event.data.claimId ?? event.id));
+  }
+
+  @Post("mdm-item-upserted")
+  @HttpCode(200)
+  async onMdmItemUpserted(
+    @Headers("x-internal-event-secret") secret: string | undefined,
+    @Body() event: CloudEventEnvelope,
+  ) {
+    this.verifySecret(secret);
+    if (!event?.id || !event?.type || !event?.data) {
+      throw problem(400, "Invalid CloudEvent", "id, type, data are required");
+    }
+    const d = event.data;
+    const itemId = String(d.id ?? "");
+    const itemCode = String(d.itemCode ?? "");
+    const itemName = String(d.itemName ?? "");
+    if (!itemId || !itemCode || !itemName) {
+      throw problem(400, "Invalid MDM Item", "id, itemCode, itemName are required");
+    }
+    const existing = await this.prisma.processedEvent.findUnique({ where: { eventId: event.id } });
+    if (existing) {
+      return { status: "DUPLICATE", eventId: event.id };
+    }
+    const payloadHash = createHash("sha256").update(JSON.stringify(d)).digest("hex");
+    const eventTime = event.time ? new Date(event.time) : new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`
+        INSERT INTO qms.item_references (item_id, item_code, item_name, item_type, base_uom, revision, status, company_code, source_updated_at)
+        VALUES (${itemId}::uuid, ${itemCode}, ${itemName}, ${String(d.itemType ?? "PRODUCT")}, ${String(d.baseUom ?? "EA")}, ${String(d.revision ?? "A")}, ${String(d.status ?? "ACTIVE")}, ${String(d.companyCode ?? "AX")}, ${eventTime})
+        ON CONFLICT (item_id) DO UPDATE SET
+          item_code = EXCLUDED.item_code,
+          item_name = EXCLUDED.item_name,
+          item_type = EXCLUDED.item_type,
+          base_uom = EXCLUDED.base_uom,
+          revision = EXCLUDED.revision,
+          status = EXCLUDED.status,
+          company_code = EXCLUDED.company_code,
+          source_updated_at = EXCLUDED.source_updated_at
+        WHERE qms.item_references.source_updated_at <= EXCLUDED.source_updated_at
+      `;
+      await tx.processedEvent.create({
+        data: {
+          eventId: event.id!,
+          eventType: event.type!,
+          eventSource: event.source ?? "/domains/mdm",
+          businessKey: itemCode,
+          payloadHash,
+        },
+      });
+    });
+    return { status: "APPLIED", eventId: event.id, itemCode };
+  }
+
+  @Post("mdm-item-deactivated")
+  @HttpCode(200)
+  async onMdmItemDeactivated(
+    @Headers("x-internal-event-secret") secret: string | undefined,
+    @Body() event: CloudEventEnvelope,
+  ) {
+    this.verifySecret(secret);
+    if (!event?.id || !event?.type || !event?.data) {
+      throw problem(400, "Invalid CloudEvent", "id, type, data are required");
+    }
+    const itemId = String(event.data.id ?? "");
+    if (!itemId) {
+      throw problem(400, "Invalid MDM Item", "id is required");
+    }
+    const existing = await this.prisma.processedEvent.findUnique({ where: { eventId: event.id } });
+    if (existing) {
+      return { status: "DUPLICATE", eventId: event.id };
+    }
+    const payloadHash = createHash("sha256").update(JSON.stringify(event.data)).digest("hex");
+    const eventTime = event.time ? new Date(event.time) : new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`
+        UPDATE qms.item_references
+        SET status = ${String(event.data?.status ?? "INACTIVE")}, source_updated_at = ${eventTime}
+        WHERE item_id = ${itemId}::uuid AND source_updated_at <= ${eventTime}
+      `;
+      await tx.processedEvent.create({
+        data: {
+          eventId: event.id!,
+          eventType: event.type!,
+          eventSource: event.source ?? "/domains/mdm",
+          businessKey: String(event.data?.itemCode ?? itemId),
+          payloadHash,
+        },
+      });
+    });
+    return { status: "APPLIED", eventId: event.id, itemId };
+  }
+
+  private verifySecret(provided: string | undefined): void {
+    const expected = process.env.INTERNAL_EVENT_SECRET?.trim() || "";
+    if (expected && provided !== expected) {
+      throw problem(401, "Unauthorized", "invalid X-Internal-Event-Secret");
+    }
   }
 
   private async recordEvent(event: CloudEventEnvelope, resource: string, businessKey: string) {

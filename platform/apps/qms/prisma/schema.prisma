@@ -38,6 +38,21 @@ model ProcessedEvent {
   @@schema("qms")
 }
 
+model ItemReference {
+  itemId String @id @map("item_id") @db.Uuid
+  itemCode String @unique @map("item_code") @db.VarChar(50)
+  itemName String @map("item_name") @db.VarChar(200)
+  itemType String @default("PRODUCT") @map("item_type") @db.VarChar(20)
+  baseUom String @default("EA") @map("base_uom") @db.VarChar(10)
+  revision String @default("A") @db.VarChar(20)
+  status String @default("ACTIVE") @db.VarChar(20)
+  companyCode String @default("AX") @map("company_code") @db.VarChar(32)
+  sourceUpdatedAt DateTime @default(now()) @map("source_updated_at") @db.Timestamptz(3)
+  @@index([companyCode, status])
+  @@map("item_references")
+  @@schema("qms")
+}
+
 model IdempotencyRecord {
   scope String @id @db.VarChar(700)
   requestHash String @map("request_hash") @db.VarChar(64)

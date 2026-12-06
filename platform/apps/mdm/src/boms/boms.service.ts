@@ -60,7 +60,13 @@ export class BomsService {
       const bom = await tx.bom.update({
         where: { id },
         data: { status: 'ACTIVE', updatedAt: new Date() },
-        include: { lines: { orderBy: { sequence: 'asc' } } },
+        include: {
+          parentItem: { select: { itemCode: true } },
+          lines: {
+            include: { component: { select: { itemCode: true } } },
+            orderBy: { sequence: 'asc' },
+          },
+        },
       });
       await this.events.enqueue<BomReleasedPayload>(tx, MDM_EVENT_TYPES.BOM_RELEASED, this.toPayload(bom));
       return bom;
@@ -75,10 +81,16 @@ export class BomsService {
     return item;
   }
 
-  private toPayload(bom: BomWithLines): BomReleasedPayload {
+  private toPayload(
+    bom: Omit<BomWithLines, 'lines'> & {
+      parentItem?: { itemCode: string };
+      lines: Array<BomLine & { component?: { itemCode: string } }>;
+    },
+  ): BomReleasedPayload {
     return {
       id: bom.id,
       parentItemId: bom.parentItemId,
+      ...(bom.parentItem?.itemCode ? { parentItemCode: bom.parentItem.itemCode } : {}),
       bomType: 'EBOM',
       version: bom.version,
       effectiveFrom: bom.effectiveFrom.toISOString().slice(0, 10),
@@ -86,9 +98,10 @@ export class BomsService {
       lines: bom.lines.map((l) => ({
         sequence: l.sequence,
         componentItemId: l.componentItemId,
+        ...(l.component?.itemCode ? { componentItemCode: l.component.itemCode } : {}),
         quantity: l.quantity.toString(),
         scrapRate: l.scrapRate.toString(),
       })),
-    };
+    } as BomReleasedPayload;
   }
 }
