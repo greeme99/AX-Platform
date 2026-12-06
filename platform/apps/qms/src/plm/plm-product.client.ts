@@ -7,6 +7,7 @@ type PlmRevision = { id: string; part_master_id: string; revision: string; state
 type PlmSearch = { items: { object_type: string; id: string; number: string; title: string; site_id: string | null; project_id?: string | null }[] };
 type PlatformProduct = { id: string; companyCode: string; productCode: string; productName: string; status: string; currentRevisionId: string | null };
 type PlatformRevision = { id: string; productId: string; revisionCode: string; status: string; effectiveFrom?: string | null; effectiveTo?: string | null };
+type PlatformCharacteristic = { id: string; revisionId: string; code: string; name: string; category: string; nominalValue?: string | null; lowerLimit?: string | null; upperLimit?: string | null; unit?: string | null; drawingRef?: string | null };
 type PlatformProductPage = { items: PlatformProduct[] };
 // QMS 쪽 표시 모델. 필드 이름은 기존 QMS 계약을 유지한다(DEC-QP-001 §2.1).
 export type PlmProduct = { id: string; productCode: string; productName: string; status: string; currentRevisionId: string | null; discontinued: boolean };
@@ -123,6 +124,22 @@ export class PlmProductClient {
       false,
     );
     return rows ?? [];
+  }
+
+  // R4 리비전별 특별특성(CC/SC/KPC) 조회 (Platform PLM 정본 전용, DEC-QP-002).
+  async characteristics(revisionId: string): Promise<PlatformCharacteristic[]> {
+    if (this.contractMode !== "platform") return [];
+    const rows = await this.get<PlatformCharacteristic[]>(`revisions/${revisionId}/characteristics`, false, false);
+    return rows ?? [];
+  }
+
+  // R5 리비전 릴리즈 이벤트 수신 시 해당 제품 캐시 즉시 무효화.
+  invalidateProduct(productId: string): number {
+    let removed = 0;
+    for (const key of [`products/${productId}`, `parts/${productId}`, `parts/${productId}/revisions`]) {
+      if (this.cache.delete(key)) removed += 1;
+    }
+    return removed;
   }
 
   private async get<T>(path: string, strict: boolean, useCache = true): Promise<T | null> {

@@ -9,6 +9,7 @@ export interface AppConfig {
   outboxRelayIntervalMs: number;
   outboxTransport: "log" | "http";
   outboxHttpRevisionReleasedUrl?: string;
+  outboxHttpQmsRevisionReleasedUrl?: string;
   outboxHttpMdmItemProjectionUrl?: string;
   mdmRelayTokenUrl?: string;
   mdmRelayClientId?: string;
@@ -57,6 +58,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     outboxRelayIntervalMs: positiveInteger(env.OUTBOX_RELAY_INTERVAL_MS, 2000, "OUTBOX_RELAY_INTERVAL_MS"),
     outboxTransport,
     outboxHttpRevisionReleasedUrl: env.OUTBOX_HTTP_REVISION_RELEASED_URL,
+    outboxHttpQmsRevisionReleasedUrl: env.OUTBOX_HTTP_QMS_REVISION_RELEASED_URL,
     outboxHttpMdmItemProjectionUrl: mdmRelay.url,
     mdmRelayTokenUrl: mdmRelay.tokenUrl,
     mdmRelayClientId: mdmRelay.clientId,

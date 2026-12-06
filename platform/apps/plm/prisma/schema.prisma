@@ -444,3 +444,40 @@ model SpecialCharacteristic {
   @@map("special_characteristics")
   @@schema("plm")
 }
+
+enum ComplianceStatus {
+  COMPLIANT
+  NON_COMPLIANT
+  EXEMPT
+  UNKNOWN
+
+  @@schema("plm")
+}
+
+enum LifecycleRisk {
+  ACTIVE
+  NRND
+  LTB
+  EOL
+
+  @@schema("plm")
+}
+
+model PartCompliance {
+  id                   String           @id @db.Uuid
+  companyCode          String           @map("company_code") @db.VarChar(10)
+  productId            String           @unique @map("product_id") @db.Uuid
+  rohsStatus           ComplianceStatus @default(UNKNOWN) @map("rohs_status")
+  reachStatus          ComplianceStatus @default(UNKNOWN) @map("reach_status")
+  certificateRef       String?          @map("certificate_ref") @db.VarChar(200)
+  certificateExpiresAt DateTime?        @map("certificate_expires_at") @db.Date
+  lifecycleRisk        LifecycleRisk    @default(ACTIVE) @map("lifecycle_risk")
+  eolDate              DateTime?        @map("eol_date") @db.Date
+  replacementProductId String?          @map("replacement_product_id") @db.Uuid
+  updatedBy            String           @map("updated_by") @db.VarChar(100)
+  updatedAt            DateTime         @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@index([companyCode, rohsStatus, lifecycleRisk])
+  @@map("part_compliance")
+  @@schema("plm")
+}

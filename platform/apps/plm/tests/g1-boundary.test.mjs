@@ -47,6 +47,7 @@ test("application retains G1 infrastructure and adds approved Product, Structure
   assert.match(app, /StructuresModule/);
   assert.match(app, /EngineeringChangeModule/);
   assert.match(app, /EngineeringDocumentsModule/);
+  assert.match(app, /ComplianceModule/);
 });
 
 test("OIDC production safety and PLM role boundary are explicit", async () => {
@@ -72,6 +73,6 @@ test("source tree contains only G1 infrastructure and approved G2 modules", asyn
   const directories = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
   assert.deepEqual(
     directories.sort(),
-    ["auth", "changes", "common", "config", "documents", "integration", "prisma", "products", "structures"],
+    ["auth", "changes", "common", "compliance", "config", "documents", "integration", "prisma", "products", "structures"],
   );
 });

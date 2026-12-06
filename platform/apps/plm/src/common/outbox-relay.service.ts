@@ -89,6 +89,7 @@ export class OutboxRelay {
     try {
       if (!this.mdmRelay) {
         await this.deliverMes(event);
+        await this.notifyQms(event);
         await this.markPublished(event.id);
         this.logger.log(`Delivered ${event.type} id=${event.id}`);
         return true;
@@ -108,6 +109,7 @@ export class OutboxRelay {
           data: { mdmProjectionDeliveredAt: new Date() },
         });
       }
+      await this.notifyQms(event);
       await this.markPublished(event.id);
       this.logger.log(`Delivered ${event.type} to MES and MDM id=${event.id}`);
       return true;
@@ -138,6 +140,24 @@ export class OutboxRelay {
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) throw new RelayHttpError(`MES consumer returned HTTP ${response.status}`, false);
+  }
+
+  private async notifyQms(event: Outbox): Promise<void> {
+    const qmsUrl = this.config.outboxHttpQmsRevisionReleasedUrl;
+    if (!qmsUrl) return;
+    try {
+      const headers: Record<string, string> = { "Content-Type": "application/json", "X-AX-Relay": "plm-qms-r5" };
+      if (this.serviceToken) headers.Authorization = `Bearer ${await this.getAccessToken(this.serviceToken)}`;
+      const response = await fetch(qmsUrl, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(event.payload),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) this.logger.warn(`QMS R5 notification returned HTTP ${response.status} id=${event.id}`);
+    } catch (error) {
+      this.logger.warn(`QMS R5 notification failed id=${event.id}: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   private async deliverMdmProjection(event: Outbox): Promise<void> {
