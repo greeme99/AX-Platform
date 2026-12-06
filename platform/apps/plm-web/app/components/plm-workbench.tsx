@@ -11,10 +11,11 @@ import {
   type DashboardKpi,
 } from "./ax-dashboard";
 import { ChangePanel, type EngineeringChangeRecord } from "./change-panel";
+import { CompliancePanel } from "./compliance-panel";
 import { DocumentPanel } from "./document-panel";
 import { EbomPanel, type ProductSummary, type RevisionSummary } from "./ebom-panel";
 
-type TabId = "products" | "bom" | "changes" | "documents";
+type TabId = "products" | "bom" | "changes" | "documents" | "compliance";
 
 type Health = {
   status?: string;
@@ -84,6 +85,7 @@ function PortalShell({
         <span className={activeTab === "bom" ? "active" : ""} onClick={() => onSelectTab("bom")}>EBOM·Where-used</span>
         <span className={activeTab === "changes" ? "active" : ""} onClick={() => onSelectTab("changes")}>변경 관리 (ECR/ECO)</span>
         <span className={activeTab === "documents" ? "active" : ""} onClick={() => onSelectTab("documents")}>설계 문서·특별특성</span>
+        <span className={activeTab === "compliance" ? "active" : ""} onClick={() => onSelectTab("compliance")}>규제·EOL</span>
       </nav>
       <div className="mes-layout">
         <aside className="mes-sidebar">
@@ -295,6 +297,7 @@ export function PlmWorkbench() {
               <button className={`button ${activeTab === "bom" ? "" : "secondary"}`} onClick={() => setActiveTab("bom")} type="button">EBOM·Where-used</button>
               <button className={`button ${activeTab === "changes" ? "" : "secondary"}`} onClick={() => setActiveTab("changes")} type="button">ECR/ECO 변경관리</button>
               <button className={`button ${activeTab === "documents" ? "" : "secondary"}`} onClick={() => setActiveTab("documents")} type="button">설계 문서·특별특성</button>
+              <button className={`button ${activeTab === "compliance" ? "" : "secondary"}`} onClick={() => setActiveTab("compliance")} type="button">규제·EOL</button>
               <button className="button secondary" disabled={busy} onClick={checkHealth} type="button">API 상태 {health}</button>
             </div>
           </div>
@@ -421,6 +424,18 @@ export function PlmWorkbench() {
         {activeTab === "documents" && (
           <DocumentPanel
             busy={busy}
+            request={request}
+            selectedProduct={selectedProduct}
+            selectedRevision={selectedRevision}
+            setBusy={setBusy}
+            setNotice={setNotice}
+          />
+        )}
+
+        {activeTab === "compliance" && (
+          <CompliancePanel
+            busy={busy}
+            products={products}
             request={request}
             selectedProduct={selectedProduct}
             selectedRevision={selectedRevision}
