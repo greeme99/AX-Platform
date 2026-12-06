@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ArchiveRelay } from './archive-relay';
 import { parseRelayMap, type RelayMap, type RelayTarget } from './relay-map';
+import { RedisStreamPublisher } from './redis-stream-publisher';
 
 const DEFAULT_HTTP_TIMEOUT_MS = 5000;
 
@@ -11,6 +12,7 @@ export class OutboxRelay {
   private readonly logger = new Logger(OutboxRelay.name);
   private readonly relayMap: RelayMap = this.loadRelayMap();
   private readonly archiveRelay = new ArchiveRelay('mdm');
+  private readonly redisPublisher = new RedisStreamPublisher();
   private readonly internalSecret = process.env.INTERNAL_EVENT_SECRET?.trim() || '';
   private readonly httpTimeoutMs = this.loadTimeoutMs();
   private draining = false;
@@ -54,6 +56,15 @@ export class OutboxRelay {
       }
 
       const deliveredAll = await this.fanOut(row.id, row.type, row.payload, targets, row.deliveries);
+      if (this.redisPublisher.enabled && deliveredAll) {
+        try {
+          const streamId = await this.redisPublisher.publish(row.id, row.type, row.payload);
+          this.logger.log(`relay→Redis ${row.type} id=${row.id} streamId=${streamId}`);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          this.logger.warn(`Redis Stream 발행 경고 id=${row.id}: ${msg}`);
+        }
+      }
       if (deliveredAll) {
         await this.prisma.outbox.update({
           where: { id: row.id },

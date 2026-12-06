@@ -165,9 +165,10 @@ for item in seed["items"]:
         print(f"  [EXISTS] item {item['itemCode']} -> {found['id']}")
     else:
         raise SystemExit(f"item seed failed ({status}): {res}")
-    # MDM D9: 신규 품목은 DRAFT로 생성되므로 ACTIVE 승격(PATCH)해 전 모듈에 ACTIVE 전파
+    # MDM D9: 신규 품목은 DRAFT로 생성되므로 ACTIVE 승격(PATCH)해 전 모듈 및 Redis Streams로 최신 상태 전파
     iid = item_ids[item["itemCode"]]
-    p_status, p_res = call("PATCH", f"/items/{iid}", {"status": "ACTIVE"}, idem_key=f"golden-item-act-{item['itemCode']}")
+    import time
+    p_status, p_res = call("PATCH", f"/items/{iid}", {"status": "ACTIVE"}, idem_key=f"golden-item-act-{item['itemCode']}-{int(time.time())}")
     if p_status in (200, 201):
         print(f"  [ACTIVE] item {item['itemCode']} -> ACTIVE")
 
