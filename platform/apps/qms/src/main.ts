@@ -4,11 +4,13 @@ import { Logger, ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { ArchiveRelay } from "./common/archive-relay.service";
+import { requestContextMiddleware } from "./common/request-context.middleware";
 import { NotificationRelay } from "./notification/notification.relay";
 import { loadAppConfig } from "./config/app-config";
 
 async function bootstrap() {
   const config = loadAppConfig(); const app = await NestFactory.create(AppModule);
+  app.use((req: Parameters<typeof requestContextMiddleware>[0], res: Parameters<typeof requestContextMiddleware>[1], next: Parameters<typeof requestContextMiddleware>[2]) => requestContextMiddleware(req, res, next));
   app.setGlobalPrefix("api/v1"); app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   const archive = app.get(ArchiveRelay); setInterval(() => void archive.flushBatch(), config.outboxRelayIntervalMs).unref();
   await app.listen(config.port); Logger.log(`AX-QMS listening on port ${config.port}`, "Bootstrap");
