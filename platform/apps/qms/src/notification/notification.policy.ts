@@ -43,12 +43,12 @@ export function buildMessage(type: string, data: unknown, base: string): { text:
   return { text: `[AX-QMS] ${meta.label} | 기록: ${ref ?? "-"} | 상태: ${status} | ${link}`, recordRef: ref };
 }
 
-export interface DigestCounts { actionOverdue: number; capaActionOverdue: number; calibrationSoon: number; calibrationExpired: number }
+export interface DigestCounts { actionOverdue: number; capaActionOverdue: number; calibrationSoon: number; calibrationExpired: number; reliabilityOverdue: number }
 export const digestKey = (date: string, company: string) => `digest:${date}:${company}`;
 // 모두 0건이면 null(발송 생략).
 export function buildDigest(c: DigestCounts, base: string): string | null {
-  if (c.actionOverdue + c.capaActionOverdue + c.calibrationSoon + c.calibrationExpired === 0) return null;
-  return `[AX-QMS] 일일 요약 | 조치 기한 초과 ${c.actionOverdue}건 | CAPA 조치 기한 초과 ${c.capaActionOverdue}건 | 교정 만료 7일 이내 ${c.calibrationSoon}건 | 교정 만료 초과 ${c.calibrationExpired}건 | ${base}`;
+  if (c.actionOverdue + c.capaActionOverdue + c.calibrationSoon + c.calibrationExpired + c.reliabilityOverdue === 0) return null;
+  return `[AX-QMS] 일일 요약 | 조치 기한 초과 ${c.actionOverdue}건 | CAPA 조치 기한 초과 ${c.capaActionOverdue}건 | 교정 만료 7일 이내 ${c.calibrationSoon}건 | 교정 만료 초과 ${c.calibrationExpired}건 | 신뢰성 시험 초과 ${c.reliabilityOverdue}건 | ${base}`;
 }
 
 // 실패 횟수(attempts, 이번 실패 포함)에 대한 다음 시도 지연(ms). null이면 FAILED 확정.

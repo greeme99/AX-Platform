@@ -3,6 +3,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { v7 as uuidv7 } from "uuid";
 import { PrismaService } from "../prisma/prisma";
+import { loadDue } from "../reliability/reliability.service";
 import { enabledChannels, loadNotifyConfig, sendChannel } from "./notification.channels";
 import { baseUrl, buildDigest, buildMessage, type Channel, digestKey, nextDelayMs, sanitizeError } from "./notification.policy";
 
@@ -69,12 +70,13 @@ export class NotificationRelay {
     for (const { companyCode } of companies) {
       const company = companyCode!; const key = digestKey(date, company);
       if (this.digestDone.has(key)) continue;
-      // 풀 부담을 줄이려 순차 실행한다(집계 4건뿐).
+      // 풀 부담을 줄이려 순차 실행한다(집계 5건뿐).
       const actionOverdue = await this.prisma.qualityAction.count({ where: { companyCode: company, status: "OPEN", dueDate: { lt: today } } });
       const capaActionOverdue = await this.prisma.capaAction.count({ where: { capa: { companyCode: company }, status: { in: ["OPEN", "IN_PROGRESS"] }, dueDate: { lt: today } } });
       const calibrationSoon = await this.prisma.equipment.count({ where: { companyCode: company, equipmentCategory: "GAUGE", status: "ACTIVE", calibrationDueAt: { gte: now, lte: soon } } });
       const calibrationExpired = await this.prisma.equipment.count({ where: { companyCode: company, equipmentCategory: "GAUGE", status: "ACTIVE", calibrationDueAt: { lt: now } } });
-      const text = buildDigest({ actionOverdue, capaActionOverdue, calibrationSoon, calibrationExpired }, baseUrl());
+      const reliabilityOverdue = (await loadDue(this.prisma, company, now)).filter((r) => r.dueState === "OVERDUE").length;
+      const text = buildDigest({ actionOverdue, capaActionOverdue, calibrationSoon, calibrationExpired, reliabilityOverdue }, baseUrl());
       if (text) await this.prisma.notificationDelivery.createMany({ data: channels.map((channel) => ({ id: uuidv7(), companyCode: company, key, eventType: "digest.daily", channel, nextAttemptAt: now, message: text })), skipDuplicates: true });
       this.digestDone.add(key);
     }
