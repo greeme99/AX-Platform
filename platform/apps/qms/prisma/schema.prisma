@@ -847,3 +847,50 @@ model NotificationDelivery {
   @@map("notification_deliveries")
   @@schema("qms")
 }
+
+// DEC-QMS-WEB-038. 제품 신뢰성 시험 계획(개정식). status: DRAFT|PENDING_APPROVAL|ACTIVE|SUPERSEDED|REJECTED. 같은 제품 ACTIVE는 1개(승인 시 서버가 보장).
+// items: [{ itemNo, testType, name, condition, intervalDays, sampleSize, allowedFailures }]
+model ReliabilityPlan {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  planNo String @map("plan_no") @db.VarChar(64)
+  revision String @db.VarChar(32)
+  productId String @map("product_id") @db.Uuid
+  items Json
+  status String @default("DRAFT") @db.VarChar(24)
+  rejectReason String? @map("reject_reason") @db.VarChar(2000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  approvedBy String? @map("approved_by") @db.VarChar(100)
+  approvedAt DateTime? @map("approved_at") @db.Timestamptz(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, planNo, revision])
+  @@index([companyCode, status, productId])
+  @@map("reliability_plans")
+  @@schema("qms")
+}
+
+// 신뢰성 시험 결과(추가 전용, 수정·삭제 없음). failures: [{ defectCode, count }]. 항목 정의는 등록 시점 스냅샷.
+model ReliabilityTestResult {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  planId String @map("plan_id") @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  itemNo String @map("item_no") @db.VarChar(16)
+  testType String @map("test_type") @db.VarChar(16)
+  itemName String @map("item_name") @db.VarChar(200)
+  allowedFailures Int @map("allowed_failures")
+  testedAt DateTime @map("tested_at") @db.Timestamptz(3)
+  sampleSize Int @map("sample_size")
+  failures Json
+  totalFailures Int @map("total_failures")
+  verdict String @db.VarChar(8)
+  ncrId String? @map("ncr_id") @db.Uuid
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, planId, itemNo, testedAt])
+  @@index([companyCode, productId, testedAt])
+  @@map("reliability_test_results")
+  @@schema("qms")
+}
