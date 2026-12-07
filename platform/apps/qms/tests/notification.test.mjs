@@ -34,11 +34,14 @@ test("backoff doubles 1,2,4,8,16 minutes and the 6th failure (5th retry) is fina
 
 test("digest key is per date and company, and zero counts are omitted", () => {
   assert.equal(digestKey("2026-12-04", "1000"), "digest:2026-12-04:1000");
-  const zero = { actionOverdue: 0, capaActionOverdue: 0, calibrationSoon: 0, calibrationExpired: 0 };
+  const zero = { actionOverdue: 0, capaActionOverdue: 0, calibrationSoon: 0, calibrationExpired: 0, reliabilityOverdue: 0 };
   assert.equal(buildDigest(zero, BASE), null);
   const text = buildDigest({ ...zero, actionOverdue: 2, calibrationSoon: 1 }, BASE);
   assert.match(text, /조치 기한 초과 2건/);
   assert.match(text, /7일 이내 1건/);
+  assert.match(text, /신뢰성 시험 초과 0건/);
+  // 신뢰성 초과만 있어도 발송 대상이며 문구는 '신뢰성 시험 초과 N건'
+  assert.match(buildDigest({ ...zero, reliabilityOverdue: 3 }, BASE), /신뢰성 시험 초과 3건/);
 });
 
 test("error text drops urls, bot tokens and known secrets and is capped at 200 chars", () => {

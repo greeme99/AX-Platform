@@ -36,6 +36,8 @@ node tests/e2e/p7-e2e.mjs
 QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/p8-e2e.mjs
 # P9 AI-assistant. 활성 API(4071, ASSISTANT_PROVIDER=mock 추가 기동)와 비활성 API(4070, 미설정)를 함께 쓴다. codex 실호출은 하지 않는다.
 QMS_API=http://127.0.0.1:4071/api/v1 QMS_API_OFF=http://127.0.0.1:4070/api/v1 node tests/e2e/p9-e2e.mjs
+# P12 제품 신뢰성 보증(시험 계획 승인·결과·NCR 연계·주기·Pareto). PLM 제품 검증을 타므로 Mock PLM 연계 API(4071)에서 실행한다. 불량 코드·타사 확인은 같은 Mock Keycloak을 쓴다.
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/p12-e2e.mjs
 # DEC-031/032 열람 범위·사용자명·PLM 제품 연계. Mock PLM(4041)과 PLM 연계를 켠 API(4071)가 따로 필요하다.
 node tests/e2e/mock-plm.mjs
 PORT=4071 PLM_API_BASE_URL=http://127.0.0.1:4041/api/v1 PLM_TOKEN_URL=http://127.0.0.1:4041/token PLM_CLIENT_ID=svc-qms-plm PLM_CLIENT_SECRET=mock-plm-secret PLM_SITE_IDS="1000=SITE-1000-A" <3번과 같은 환경> node dist/main.js

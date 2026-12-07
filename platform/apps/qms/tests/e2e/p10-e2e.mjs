@@ -134,18 +134,18 @@ await step("이력 응답에 설명·토큰 없음", async () => {
 });
 
 await step("일일 요약: 교정 만료·7일 이내 계측기가 있는 신규 회사에 회사별 요약 1건(양 채널), 타사 비노출", async () => {
-  // 회사 3000: 만료 1대(60일 전 교정·주기 30일), 7일 이내 1대(25일 전 교정). NOTIFY_DIGEST_HOUR=0 으로 띄운 API가 필요하다.
-  const DAY = 86_400_000; const C = "3000";
+  // 실행마다 새 회사(같은 날 재실행 시 digest 키 충돌 방지): 만료 1대(60일 전 교정·주기 30일), 7일 이내 1대(25일 전 교정). NOTIFY_DIGEST_HOUR=0 으로 띄운 API가 필요하다.
+  const DAY = 86_400_000; const C = `D${Date.now().toString(36).toUpperCase()}`;
   for (const [n, ago] of [["EXP", 60], ["SOON", 25]]) {
     const g = ok(await call("qms.engineer", "POST", "equipment", { company: C, body: { code: `${n}-${run}`.toUpperCase(), name: "요약 검증", equipmentType: "CALIPER", calibrationIntervalDays: 30 } }), "gauge");
     ok(await call("qms.engineer", "POST", `equipment/${g.id}/calibrations`, { company: C, body: { calibratedAt: new Date(Date.now() - ago * DAY).toISOString(), result: "PASS" } }), "calibration");
   }
-  await newNcr(C); // 회사 3000 발송 기록이 생겨야 요약 대상 회사가 된다
+  await newNcr(C); // 해당 회사 발송 기록이 생겨야 요약 대상 회사가 된다
   const digest = (rows) => rows.filter((d) => d.eventType === "digest.daily");
   const rows = await until("digest", async () => { const r = digest(ok(await call("qms.viewer", "GET", "notifications/deliveries", { company: C }), "list")); return r.length === 2 && r.every((d) => d.status === "SENT") ? r : null; });
   assert.deepEqual(rows.map((d) => d.channel).sort(), ["SLACK", "TELEGRAM"]);
-  for (const d of rows) { assert.match(d.key, /^digest:\d{4}-\d{2}-\d{2}:3000$/); assert.match(d.message, /교정 만료 7일 이내 1건/); assert.match(d.message, /교정 만료 초과 1건/); }
-  assert.equal(digest(ok(await call("qms.viewer", "GET", "notifications/deliveries"), "list 1000")).filter((d) => d.key.endsWith(":3000")).length, 0);
+  for (const d of rows) { assert.match(d.key, new RegExp(`^digest:\\d{4}-\\d{2}-\\d{2}:${C}$`)); assert.match(d.message, /교정 만료 7일 이내 1건/); assert.match(d.message, /교정 만료 초과 1건/); }
+  assert.equal(digest(ok(await call("qms.viewer", "GET", "notifications/deliveries"), "list 1000")).filter((d) => d.key.endsWith(`:${C}`)).length, 0);
   await sleep(3000);
   assert.equal(digest(ok(await call("qms.viewer", "GET", "notifications/deliveries", { company: C }), "again")).length, 2, "digest sent once per day");
 });
