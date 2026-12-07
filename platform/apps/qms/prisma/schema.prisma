@@ -894,3 +894,59 @@ model ReliabilityTestResult {
   @@map("reliability_test_results")
   @@schema("qms")
 }
+
+// DEC-QMS-WEB-039. 교육 과정(역할+문서 매트릭스). targetRoles: ["qms:inspector", ...]. documentId는 같은 회사 ControlledDocument(선택, 관계 없이 서비스가 검증).
+model TrainingCourse {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  courseNo String @map("course_no") @db.VarChar(64)
+  title String @db.VarChar(200)
+  targetRoles Json @map("target_roles")
+  documentId String? @map("document_id") @db.Uuid
+  validityMonths Int? @map("validity_months")
+  blockInspection Boolean @default(false) @map("block_inspection")
+  active Boolean @default(true)
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, courseNo])
+  @@index([companyCode, documentId])
+  @@map("training_courses")
+  @@schema("qms")
+}
+
+// 이수 기록(추가 전용). documentRevision은 기록 시점 연결 문서의 EFFECTIVE 개정 스냅샷. expiresAt은 PASS + 유효기간이 있을 때만.
+model TrainingRecord {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  courseId String @map("course_id") @db.Uuid
+  traineeId String @map("trainee_id") @db.VarChar(100)
+  completedAt DateTime @map("completed_at") @db.Timestamptz(3)
+  result String @db.VarChar(8)
+  documentRevision String? @map("document_revision") @db.VarChar(16)
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz(3)
+  recordedBy String @map("recorded_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, courseId, traineeId, completedAt])
+  @@index([companyCode, traineeId])
+  @@map("training_records")
+  @@schema("qms")
+}
+
+// 재교육 과제. 연결 문서의 새 개정이 EFFECTIVE 될 때 생성(OPEN), 이후 PASS 기록이 같은 트랜잭션에서 DONE으로 닫는다.
+model RetrainingTask {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  courseId String @map("course_id") @db.Uuid
+  traineeId String @map("trainee_id") @db.VarChar(100)
+  documentRevision String @map("document_revision") @db.VarChar(16)
+  status String @default("OPEN") @db.VarChar(8)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(3)
+  @@unique([courseId, traineeId, documentRevision])
+  @@index([companyCode, status])
+  @@index([companyCode, traineeId, status])
+  @@map("retraining_tasks")
+  @@schema("qms")
+}
