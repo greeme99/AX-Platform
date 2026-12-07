@@ -35,7 +35,11 @@ export async function withDue(prisma: PrismaService | Tx, plans: Plan[], now: Da
   });
 }
 
+// 기간 끝이 날짜만(YYYY-MM-DD)이면 그날 23:59:59.999(UTC)까지 포함한다.
+const endOf = (to: string) => new Date(new Date(to).getTime() + (/^\d{4}-\d{2}-\d{2}$/.test(to) ? 86_400_000 - 1 : 0));
+
 // 회사의 ACTIVE 계획 항목을 평탄화한 도래·초과 목록(일일 요약에서도 쓴다). 예정일 오름차순.
+// ponytail: 회사당 ACTIVE 계획 500건까지(초과 시 요약 초과 건수가 적게 잡힘), 넘으면 SQL 집계로 전환.
 export async function loadDue(prisma: PrismaService, companyCode: string, now: Date, productId?: string) {
   const plans = await prisma.reliabilityPlan.findMany({ where: { companyCode, status: "ACTIVE", productId }, take: 500 });
   const rows = (await withDue(prisma, plans, now)).flatMap((p) => (p.items as unknown as { itemNo: string; testType: string; name: string; intervalDays: number; lastTestedAt: Date | null; nextDueAt: Date; dueState: string }[])
@@ -147,7 +151,7 @@ export class ReliabilityService {
 
   // 기간·제품 내 결과의 고장 코드별 건수. ponytail: 최근 5000건까지 메모리 집계, 초과 시 SQL jsonb 집계로 전환.
   async failurePareto(actor: ActorContext, q: FailureParetoQueryDto) {
-    const rows = await this.prisma.reliabilityTestResult.findMany({ where: { companyCode: actor.companyCode, productId: q.productId, testedAt: { gte: q.from ? new Date(q.from) : undefined, lte: q.to ? new Date(q.to) : undefined } }, select: { failures: true }, orderBy: { testedAt: "desc" }, take: 5000 });
+    const rows = await this.prisma.reliabilityTestResult.findMany({ where: { companyCode: actor.companyCode, productId: q.productId, testedAt: { gte: q.from ? new Date(q.from) : undefined, lte: q.to ? endOf(q.to) : undefined } }, select: { failures: true }, orderBy: { testedAt: "desc" }, take: 5000 });
     const items = pareto(rows.map((r) => ({ failures: r.failures as unknown as Failure[] })));
     return { productId: q.productId ?? null, from: q.from ?? null, to: q.to ?? null, resultCount: rows.length, totalFailures: items.reduce((s, i) => s + i.count, 0), items };
   }
