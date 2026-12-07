@@ -4,6 +4,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { v7 as uuidv7 } from "uuid";
 import { PrismaService } from "../prisma/prisma";
 import { loadDue } from "../reliability/reliability.service";
+import { countTrainingIssues } from "../training/training.service";
 import { enabledChannels, loadNotifyConfig, sendChannel } from "./notification.channels";
 import { baseUrl, buildDigest, buildMessage, type Channel, digestKey, nextDelayMs, sanitizeError } from "./notification.policy";
 
@@ -76,7 +77,8 @@ export class NotificationRelay {
       const calibrationSoon = await this.prisma.equipment.count({ where: { companyCode: company, equipmentCategory: "GAUGE", status: "ACTIVE", calibrationDueAt: { gte: now, lte: soon } } });
       const calibrationExpired = await this.prisma.equipment.count({ where: { companyCode: company, equipmentCategory: "GAUGE", status: "ACTIVE", calibrationDueAt: { lt: now } } });
       const reliabilityOverdue = (await loadDue(this.prisma, company, now)).filter((r) => r.dueState === "OVERDUE").length;
-      const text = buildDigest({ actionOverdue, capaActionOverdue, calibrationSoon, calibrationExpired, reliabilityOverdue }, baseUrl());
+      const trainingIssues = await countTrainingIssues(this.prisma, company, now);
+      const text = buildDigest({ actionOverdue, capaActionOverdue, calibrationSoon, calibrationExpired, reliabilityOverdue, trainingIssues }, baseUrl());
       if (text) await this.prisma.notificationDelivery.createMany({ data: channels.map((channel) => ({ id: uuidv7(), companyCode: company, key, eventType: "digest.daily", channel, nextAttemptAt: now, message: text })), skipDuplicates: true });
       this.digestDone.add(key);
     }
