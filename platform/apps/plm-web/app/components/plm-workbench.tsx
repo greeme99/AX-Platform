@@ -17,6 +17,14 @@ import { EbomPanel, type ProductSummary, type RevisionSummary } from "./ebom-pan
 
 type TabId = "products" | "bom" | "changes" | "documents" | "compliance";
 
+const TAB_LABELS: Record<TabId, string> = {
+  products: "제품·Revision",
+  bom: "EBOM·Where-used",
+  changes: "변경 관리 (ECR/ECO)",
+  documents: "설계 문서·특별특성",
+  compliance: "규제·EOL",
+};
+
 type Health = {
   status?: string;
   service?: string;
@@ -62,14 +70,13 @@ function PortalShell({
 }) {
   return (
     <main className="mes-shell">
-      <header className="mes-header">
+      <header className="mes-header" data-ax-current-menu={TAB_LABELS[activeTab]}>
         <div className="mes-brand">
           <strong>AX-PLM</strong>
           <span>PLM HQ</span>
         </div>
-        <div className="mes-tools">
+        <div className="mes-tools" data-ax-tools>
           <span className="mes-search">⌕ 제품, Revision, BOM, ECR/ECO</span>
-          <span className="mes-user">● PLM 관리자</span>
         </div>
       </header>
       <nav className="mes-nav" aria-label="PLM 업무 메뉴">
@@ -81,17 +88,22 @@ function PortalShell({
         </span>
         <span onClick={() => onSelectTab("products")}>☆ MY</span>
         <div className="mes-nav-divider" />
-        <span className={activeTab === "products" ? "active" : ""} onClick={() => onSelectTab("products")}>제품·Revision</span>
-        <span className={activeTab === "bom" ? "active" : ""} onClick={() => onSelectTab("bom")}>EBOM·Where-used</span>
-        <span className={activeTab === "changes" ? "active" : ""} onClick={() => onSelectTab("changes")}>변경 관리 (ECR/ECO)</span>
-        <span className={activeTab === "documents" ? "active" : ""} onClick={() => onSelectTab("documents")}>설계 문서·특별특성</span>
-        <span className={activeTab === "compliance" ? "active" : ""} onClick={() => onSelectTab("compliance")}>규제·EOL</span>
+        {(Object.keys(TAB_LABELS) as TabId[]).map((tabId) => (
+          <span
+            key={tabId}
+            className={activeTab === tabId ? "active" : ""}
+            aria-current={activeTab === tabId ? "page" : undefined}
+            onClick={() => onSelectTab(tabId)}
+          >
+            {TAB_LABELS[tabId]}
+          </span>
+        ))}
       </nav>
       <div className="mes-layout">
         <aside className="mes-sidebar">
           <div className="mes-sidebar-head">
             <strong>AX-PLM Core</strong>
-            <small>3개 영역 · G2-3 완결</small>
+            <small>5개 영역 · v1.3.0 완결</small>
           </div>
           <section>
             <h2>제품 관리</h2>
@@ -107,6 +119,16 @@ function PortalShell({
             <h2>변경 관리</h2>
             <span onClick={() => onSelectTab("changes")} style={{ cursor: "pointer" }}>• ECR 영향분석·승인</span>
             <span onClick={() => onSelectTab("changes")} style={{ cursor: "pointer" }}>• ECO 시행·Baseline 릴리즈</span>
+          </section>
+          <section>
+            <h2>설계 문서·품질</h2>
+            <span onClick={() => onSelectTab("documents")} style={{ cursor: "pointer" }}>• 설계 문서 릴리즈</span>
+            <span onClick={() => onSelectTab("documents")} style={{ cursor: "pointer" }}>• 특별특성(CC/SC/KPC)</span>
+          </section>
+          <section>
+            <h2>규제·EOL</h2>
+            <span onClick={() => onSelectTab("compliance")} style={{ cursor: "pointer" }}>• RoHS/REACH 롤업</span>
+            <span onClick={() => onSelectTab("compliance")} style={{ cursor: "pointer" }}>• 공용부품·EOL 리스크</span>
           </section>
         </aside>
         <div className="mes-content">{children}</div>
@@ -136,6 +158,37 @@ export function PlmWorkbench() {
   useEffect(() => {
     setToken(sessionStorage.getItem("plm-workbench-access-token") ?? "");
   }, []);
+
+  useEffect(() => {
+    const win = window as unknown as {
+      AX_USER?: Record<string, unknown>;
+      AX_LOGOUT?: () => Promise<void>;
+    };
+    let claims: Record<string, unknown> = {};
+    if (token && token.split(".").length >= 2) {
+      try {
+        const b64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+        claims = JSON.parse(atob(b64)) as Record<string, unknown>;
+      } catch {
+        claims = {};
+      }
+    }
+    const rawRoles = Array.isArray(claims.roles) ? claims.roles.map(String) : ["plm:engineer"];
+    win.AX_USER = {
+      name: String(claims.name ?? claims.preferred_username ?? "PLM 사용자"),
+      email: String(claims.email ?? "plm@ax-edp.local"),
+      empNo: String(claims.emp_no ?? claims.sub ?? "PLM-DEV"),
+      dept: String(claims.dept ?? "PLM 설계팀"),
+      title: String(claims.title ?? "엔지니어"),
+      companyCode: String(claims.company_code ?? "1000"),
+      plantCode: Array.isArray(claims.plant_codes) ? String(claims.plant_codes[0] ?? "P100") : "P100",
+      roles: rawRoles,
+    };
+    win.AX_LOGOUT = async () => {
+      sessionStorage.removeItem("plm-workbench-access-token");
+      setToken("");
+    };
+  }, [token]);
 
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers);
