@@ -5,6 +5,7 @@ import { v7 as uuidv7 } from "uuid";
 import { Prisma, Severity } from "../../node_modules/.prisma-qms/client";
 import type { ActorContext } from "../auth/qms-auth";
 import { parseVersion, PlatformService } from "../common/platform";
+import { CopqService } from "../copq/copq.service";
 import { DefectService } from "../defect/defect.service";
 import { PrismaService } from "../prisma/prisma";
 import type { ComplaintQueryDto, CreateComplaintDto, CreateScarDto, GroupComplaintsDto, ScarResponseDto, ScarReviewDto, ScarQueryDto, ScorecardQueryDto } from "./complaint.dto";
@@ -23,7 +24,7 @@ type ScarResponse ={ containment: string; rootCause: string; correctiveAction: s
 
 @Injectable()
 export class ComplaintService {
-  constructor(private readonly prisma: PrismaService, private readonly platform: PlatformService, private readonly defects: DefectService, private readonly plm: PlmProductClient) {}
+  constructor(private readonly prisma: PrismaService, private readonly platform: PlatformService, private readonly defects: DefectService, private readonly plm: PlmProductClient, private readonly copq: CopqService) {}
 
   // ── 고객 불만 ──
   async listComplaints(actor: ActorContext, query: ComplaintQueryDto) {
@@ -203,15 +204,16 @@ export class ComplaintService {
   async scorecard(actor: ActorContext, query: ScorecardQueryDto) {
     const { start, end } = scorecardRange(query.from, query.to);
     const lotWhere = { companyCode: actor.companyCode, inspectionType: "INCOMING" as const, supplierCode: { not: null }, createdAt: { gte: start, lt: end } };
-    const [lots, rejected, ncr, scars] = await Promise.all([
+    const [lots, rejected, ncr, scars, costs] = await Promise.all([
       this.prisma.inspectionLot.groupBy({ by: ["supplierCode"], where: lotWhere, _count: { _all: true }, _sum: { quantity: true } }),
       this.prisma.inspectionLot.groupBy({ by: ["supplierCode"], where: { ...lotWhere, decision: "FAIL" }, _count: { _all: true } }),
       this.prisma.$queryRaw<{ supplier_code: string; qty: Prisma.Decimal | null }[]>`SELECT l.supplier_code, SUM(n.quantity) AS qty FROM qms.nonconformances n JOIN qms.inspection_lots l ON l.id = n.inspection_lot_id
         WHERE n.company_code = ${actor.companyCode} AND l.company_code = ${actor.companyCode} AND l.inspection_type = 'INCOMING' AND l.supplier_code IS NOT NULL AND l.created_at >= ${start} AND l.created_at < ${end} GROUP BY l.supplier_code`,
       this.prisma.scar.findMany({ where: { companyCode: actor.companyCode, createdAt: { gte: start, lt: end } }, select: { supplierCode: true, dueAt: true, firstRespondedAt: true, status: true }, take: 20_000 }),
+      this.copq.supplierCosts(actor.companyCode, start, end),
     ]);
     const now = Date.now();
-    const suppliers = new Set<string>([...lots.map((l) => l.supplierCode!), ...scars.map((s) => s.supplierCode)]);
+    const suppliers = new Set<string>([...lots.map((l) => l.supplierCode!), ...scars.map((s) => s.supplierCode), ...costs.keys()]);
     const rows = [...suppliers].map((code) => {
       const lot = lots.find((l) => l.supplierCode === code);
       const mine = scars.filter((s) => s.supplierCode === code);
@@ -224,6 +226,8 @@ export class ComplaintService {
           lotsInspected: lot?._count._all ?? 0, lotsRejected: rejected.find((r) => r.supplierCode === code)?._count._all ?? 0,
           scarsIssued: mine.length, scarsDue: due.length, scarsOnTime: mine.filter((s) => s.firstRespondedAt && s.firstRespondedAt.getTime() <= s.dueAt.getTime()).length, scarsClosed: mine.filter((s) => s.status === "CLOSED").length,
         }),
+        // DEC-QMS-WEB-045: 협력사 귀책 실패 비용(COPQ)·구상 청구/회수(면제 제외). 등급 산식에는 넣지 않는다.
+        ...(costs.get(code) ?? { copqAmount: 0, chargebackClaimed: 0, chargebackRecovered: 0 }),
       };
     });
     rows.sort((a, b) => (b.ppm ?? -1) - (a.ppm ?? -1) || a.supplierCode.localeCompare(b.supplierCode));

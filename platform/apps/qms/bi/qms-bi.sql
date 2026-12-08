@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS qms_bi.role_company (
 
 -- 뷰는 매번 다시 만든다(컬럼 변경 허용). 회사 필터: session_user는 SET으로 바꿀 수 없다.
 DROP VIEW IF EXISTS qms_bi.v_inspection_results, qms_bi.v_nonconformances, qms_bi.v_capas,
-  qms_bi.v_complaints, qms_bi.v_supplier_quality, qms_bi.v_quality_actions;
+  qms_bi.v_complaints, qms_bi.v_supplier_quality, qms_bi.v_quality_actions, qms_bi.v_copq;
 
 -- 검사 Lot 합부(Lot 단위). 측정값·Lot 번호·샘플링 JSON 제외.
 CREATE VIEW qms_bi.v_inspection_results WITH (security_barrier) AS
@@ -127,11 +127,24 @@ LEFT JOIN LATERAL (
 ) c ON true
 WHERE q.company_code = (SELECT company_code FROM qms_bi.role_company WHERE role_name = session_user);
 
--- 권한: 원본 스키마·매핑표는 막고 qms_bi 뷰 6종만 SELECT.
+-- 품질비용 기록(DEC-QMS-WEB-045). 입력자·메모 제외. 역분개는 음수 금액(is_reversal). period_closed: 그 달 마감 여부.
+CREATE VIEW qms_bi.v_copq WITH (security_barrier) AS
+SELECT e.id AS entry_id, e.company_code,
+       to_date(e.period || '-01', 'YYYY-MM-DD') AS month,
+       e.category, e.element, e.amount, e.basis, e.source_type, e.source_id,
+       e.product_id, e.defect_code, e.supplier_code,
+       (e.reverses_id IS NOT NULL) AS is_reversal,
+       COALESCE(p.status = 'CLOSED', false) AS period_closed,
+       p.revenue AS month_revenue
+FROM qms.copq_entries e
+LEFT JOIN qms.copq_periods p ON p.company_code = e.company_code AND p.period = e.period
+WHERE e.company_code = (SELECT company_code FROM qms_bi.role_company WHERE role_name = session_user);
+
+-- 권한: 원본 스키마·매핑표는 막고 qms_bi 뷰 7종만 SELECT.
 REVOKE ALL ON SCHEMA qms FROM qms_readonly;
 REVOKE ALL ON ALL TABLES IN SCHEMA qms FROM qms_readonly;
 REVOKE ALL ON SCHEMA qms_bi FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA qms_bi FROM PUBLIC, qms_readonly;
 GRANT USAGE ON SCHEMA qms_bi TO qms_readonly;
 GRANT SELECT ON qms_bi.v_inspection_results, qms_bi.v_nonconformances, qms_bi.v_capas,
-  qms_bi.v_complaints, qms_bi.v_supplier_quality, qms_bi.v_quality_actions TO qms_readonly;
+  qms_bi.v_complaints, qms_bi.v_supplier_quality, qms_bi.v_quality_actions, qms_bi.v_copq TO qms_readonly;

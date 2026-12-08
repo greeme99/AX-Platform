@@ -1,8 +1,8 @@
 # QMS BI (P11, DEC-QMS-WEB-037)
 
-읽기 전용 BI 접속을 위한 별도 스키마 `qms_bi`(뷰 6종 + 회사 매핑표)와 회사별 로그인 롤. Prisma 스키마 밖에서 SQL 파일로만 관리한다.
+읽기 전용 BI 접속을 위한 별도 스키마 `qms_bi`(뷰 7종 + 회사 매핑표)와 회사별 로그인 롤. Prisma 스키마 밖에서 SQL 파일로만 관리한다.
 
-- `qms-bi.sql`: 멱등 SQL(스키마·그룹 롤 `qms_readonly`·매핑표·뷰 6종·권한). 뷰는 매번 DROP 후 재생성.
+- `qms-bi.sql`: 멱등 SQL(스키마·그룹 롤 `qms_readonly`·매핑표·뷰 7종·권한). 뷰는 매번 DROP 후 재생성.
 - `apply-bi.mjs`: SQL 적용 + 회사별 롤 `qms_ro_<회사>` 생성/비밀번호 갱신 + 매핑 upsert.
 
 ## 적용 (apps/qms, qms 소유자 계정)
