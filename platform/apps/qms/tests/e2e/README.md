@@ -12,6 +12,7 @@ node tests/e2e/mock-keycloak.mjs
 # 3. QMS API(4070, OIDC 모드)
 pnpm --filter @ax/qms build
 DATABASE_URL=... AUTH_MODE=oidc OIDC_ISSUER=http://localhost:8081/realms/ax-enterprise OIDC_ALLOWED_AZP=ax-qms-web,ax-qms-api node dist/main.js
+# DATABASE_URL에 connection_limit·pool_timeout이 없으면 API가 10·30초를 붙인다(DEC-QMS-WEB-040). 운영은 DB max_connections ÷ API 인스턴스 수 이하로 connection_limit을 명시하고, 느린 DB는 pool_timeout을 늘린다(P2024 방지).
 
 # 4. E2E
 node tests/e2e/api-e2e.mjs
