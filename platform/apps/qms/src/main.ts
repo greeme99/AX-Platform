@@ -6,9 +6,11 @@ import { AppModule } from "./app.module";
 import { ArchiveRelay } from "./common/archive-relay.service";
 import { NotificationRelay } from "./notification/notification.relay";
 import { loadAppConfig } from "./config/app-config";
+import { requestContextMiddleware } from "./common/request-context.middleware";
 
 async function bootstrap() {
   const config = loadAppConfig(); const app = await NestFactory.create(AppModule);
+  app.use((req: Parameters<typeof requestContextMiddleware>[0], res: Parameters<typeof requestContextMiddleware>[1], next: Parameters<typeof requestContextMiddleware>[2]) => requestContextMiddleware(req, res, next)); // O3: X-Request-Id·구조화 접근 로그(B-PC 이식, DEC-QMS-WEB-042)
   app.setGlobalPrefix("api/v1"); app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   const archive = app.get(ArchiveRelay); setInterval(() => void archive.flushBatch(), config.outboxRelayIntervalMs).unref();
   await app.listen(config.port); Logger.log(`AX-QMS listening on port ${config.port}`, "Bootstrap");
