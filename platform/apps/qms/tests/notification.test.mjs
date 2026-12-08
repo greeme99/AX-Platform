@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadNotifyConfig, enabledChannels } from "../dist/notification/notification.channels.js";
-import { buildDigest, buildMessage, DEFAULT_EVENTS, digestKey, MAX_ATTEMPTS, nextDelayMs, sanitizeError } from "../dist/notification/notification.policy.js";
+import { buildDigest, buildMessage, DEFAULT_EVENTS, digestKey, initialStatus, MAX_ATTEMPTS, nextDelayMs, sanitizeError } from "../dist/notification/notification.policy.js";
 
 const ID = "0190f5f8-7c20-7000-8000-00000000a001";
 const BASE = "http://localhost:3004";
@@ -68,4 +68,11 @@ test("channels are enabled only when fully configured; defaults apply", () => {
   assert.deepEqual(enabledChannels(both), ["SLACK", "TELEGRAM"]);
   assert.deepEqual(both.events, ["a", "b"]);
   assert.equal(both.digestHour, 8);
+});
+
+test("first boot skips events created before process start (DEC-040)", () => {
+  const boot = new Date("2026-12-08T09:00:00Z");
+  assert.equal(initialStatus(true, new Date("2026-12-08T08:59:59Z"), boot), "SKIPPED");
+  assert.equal(initialStatus(true, new Date("2026-12-08T09:00:01Z"), boot), "PENDING");
+  assert.equal(initialStatus(false, new Date("2026-12-01T00:00:00Z"), boot), "PENDING");
 });

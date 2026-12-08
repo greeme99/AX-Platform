@@ -4,7 +4,9 @@
 
 export const CHANNELS = ["SLACK", "TELEGRAM"] as const;
 export type Channel = (typeof CHANNELS)[number];
-export const STATUSES = ["PENDING", "SENT", "FAILED"] as const;
+export const STATUSES = ["PENDING", "SENT", "FAILED", "SKIPPED"] as const; // SKIPPED: 채널 첫 기동 전 이벤트(DEC-040)
+// 채널에 outbox 발송 기록이 없으면(첫 기동) 프로세스 기동 전 이벤트는 보내지 않는다.
+export const initialStatus = (freshChannel: boolean, createdAt: Date, bootAt: Date) => (freshChannel && createdAt < bootAt ? "SKIPPED" : "PENDING");
 export const DEFAULT_EVENTS = [
   "com.ax.qms.nonconformance.raised.v1",
   "com.ax.qms.disposition.decided.v1",

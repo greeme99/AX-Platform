@@ -6,7 +6,7 @@ import { PrismaService } from "../prisma/prisma";
 import { loadDue } from "../reliability/reliability.service";
 import { countTrainingIssues } from "../training/training.service";
 import { enabledChannels, loadNotifyConfig, sendChannel } from "./notification.channels";
-import { baseUrl, buildDigest, buildMessage, type Channel, digestKey, nextDelayMs, sanitizeError } from "./notification.policy";
+import { baseUrl, buildDigest, buildMessage, type Channel, digestKey, initialStatus, nextDelayMs, sanitizeError } from "./notification.policy";
 
 const WINDOW_MS = 7 * 86_400_000;
 const LEASE_MS = 120_000; // 선점한 행이 죽은 프로세스에 묶이지 않도록 하는 시간 제한
@@ -19,6 +19,7 @@ export class NotificationRelay {
   private running = false;
   private lastWarningAt = 0;
   private readonly digestDone = new Set<string>();
+  private readonly bootAt = new Date();
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -42,11 +43,14 @@ export class NotificationRelay {
   }
 
   // 발송 기록이 없는 outbox 이벤트를 채널별로 PENDING 행으로 만든다. unique 충돌은 무시한다.
+  // 채널 첫 기동(그 채널의 outbox 발송 기록이 하나도 없음)이면 이번 프로세스 기동 전 이벤트는 보내지 않고 SKIPPED로 남긴다(DEC-QMS-WEB-040).
+  // 기록이 생긴 뒤의 재기동은 7일 창 안에서 놓친 이벤트를 따라잡는다.
   private async scanOutbox(channels: Channel[]) {
     const base = baseUrl(); const since = new Date(Date.now() - WINDOW_MS);
     for (const channel of channels) {
-      const events = await this.prisma.$queryRaw<{ id: string; type: string; payload: { data?: Record<string, unknown> } }[]>`
-        SELECT o.id, o.type, o.payload FROM qms.outbox o
+      const fresh = !(await this.prisma.notificationDelivery.findFirst({ where: { channel, key: { startsWith: "outbox:" } }, select: { id: true } }));
+      const events = await this.prisma.$queryRaw<{ id: string; type: string; payload: { data?: Record<string, unknown> }; created_at: Date }[]>`
+        SELECT o.id, o.type, o.payload, o.created_at FROM qms.outbox o
         WHERE o.type = ANY(${this.config.events}::text[]) AND o.created_at >= ${since}
           AND NOT EXISTS (SELECT 1 FROM qms.notification_deliveries d WHERE d.key = 'outbox:' || o.id::text AND d.channel = ${channel})
         ORDER BY o.created_at LIMIT 200`;
@@ -54,7 +58,7 @@ export class NotificationRelay {
       const data = events.flatMap((e) => {
         const msg = buildMessage(e.type, e.payload?.data, base);
         const company = e.payload?.data?.companyCode;
-        return msg ? [{ id: uuidv7(), companyCode: typeof company === "string" ? company.slice(0, 32) : null, key: `outbox:${e.id}`, eventType: e.type, channel, nextAttemptAt: now, recordRef: msg.recordRef, message: msg.text }] : [];
+        return msg ? [{ id: uuidv7(), companyCode: typeof company === "string" ? company.slice(0, 32) : null, key: `outbox:${e.id}`, eventType: e.type, channel, status: initialStatus(fresh, e.created_at, this.bootAt), nextAttemptAt: now, recordRef: msg.recordRef, message: msg.text }] : [];
       });
       if (data.length) await this.prisma.notificationDelivery.createMany({ data, skipDuplicates: true });
     }
