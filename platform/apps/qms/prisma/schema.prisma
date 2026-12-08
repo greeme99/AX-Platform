@@ -992,3 +992,90 @@ model ChangeRequest {
   @@map("change_requests")
   @@schema("qms")
 }
+
+// DEC-QMS-WEB-045. 품질비용 표준 단가(추가 전용). kind: PRODUCT_UNIT(제품 1개당, productId 필수)|LABOR_HOUR(시간당 공수).
+// scopeKey = kind:productId 또는 kind:-. 조회 시 effectiveFrom ≤ 기준일 중 가장 최근 단가를 쓴다.
+model CopqRate {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  kind String @db.VarChar(16)
+  productId String? @map("product_id") @db.Uuid
+  scopeKey String @map("scope_key") @db.VarChar(64)
+  amount Decimal @db.Decimal(18,2)
+  effectiveFrom DateTime @map("effective_from") @db.Date
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([companyCode, scopeKey, effectiveFrom])
+  @@map("copq_rates")
+  @@schema("qms")
+}
+
+// 품질비용 기록(추가 전용). category는 element에서 서버가 정한다. 정정은 역분개(reversesId, 원 기록당 1회, 금액 = -원 금액).
+// basis STANDARD_RATE: 서버가 수량×제품 단가 또는 공수×시간 단가로 계산(rateId). source*: NCR|COMPLAINT|SCAR|INSPECTION_LOT|NONE.
+model CopqEntry {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  period String @db.VarChar(7)
+  category String @db.VarChar(24)
+  element String @db.VarChar(32)
+  amount Decimal @db.Decimal(18,2)
+  quantity Decimal? @db.Decimal(18,6)
+  hours Decimal? @db.Decimal(10,2)
+  basis String @db.VarChar(16)
+  rateId String? @map("rate_id") @db.Uuid
+  sourceType String @map("source_type") @db.VarChar(16)
+  sourceId String? @map("source_id") @db.Uuid
+  productId String? @map("product_id") @db.Uuid
+  defectCode String? @map("defect_code") @db.VarChar(64)
+  supplierCode String? @map("supplier_code") @db.VarChar(64)
+  memo String? @db.VarChar(1000)
+  reversesId String? @unique @map("reverses_id") @db.Uuid
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, period])
+  @@index([companyCode, sourceType, sourceId])
+  @@index([companyCode, supplierCode, period])
+  @@map("copq_entries")
+  @@schema("qms")
+}
+
+// 월(YYYY-MM) 상태. 기록·매출 입력 시 OPEN으로 생기고, 승인자가 CLOSED로 마감하면 그 달 기록·매출 변경 불가. revenue: 월 매출(수동).
+model CopqPeriod {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  period String @db.VarChar(7)
+  revenue Decimal? @db.Decimal(18,2)
+  status String @default("OPEN") @db.VarChar(8)
+  closedBy String? @map("closed_by") @db.VarChar(100)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, period])
+  @@map("copq_periods")
+  @@schema("qms")
+}
+
+// 협력사 구상 청구. status: OPEN|SETTLED(회수액 = 청구액)|WAIVED(승인자 면제). scarId 연결 시 협력사 일치.
+model SupplierChargeback {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  supplierCode String @map("supplier_code") @db.VarChar(64)
+  scarId String? @map("scar_id") @db.Uuid
+  period String @db.VarChar(7)
+  claimedAmount Decimal @map("claimed_amount") @db.Decimal(18,2)
+  recoveredAmount Decimal @default(0) @map("recovered_amount") @db.Decimal(18,2)
+  status String @default("OPEN") @db.VarChar(8)
+  memo String? @db.VarChar(1000)
+  waiveReason String? @map("waive_reason") @db.VarChar(2000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  settledBy String? @map("settled_by") @db.VarChar(100)
+  settledAt DateTime? @map("settled_at") @db.Timestamptz(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([companyCode, supplierCode, period])
+  @@index([companyCode, status])
+  @@map("supplier_chargebacks")
+  @@schema("qms")
+}
