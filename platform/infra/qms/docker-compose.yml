@@ -9,6 +9,21 @@ services:
     env_file: qms.env
     command: ["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
     restart: "no"
+  # 백업·검증·복구 1회성 작업(O3, DEC-QMS-WEB-043). pg_dump는 서버 이상 버전이어야 하므로 이미지는 서버에 맞춘다.
+  #   docker compose --profile backup run --rm qms-backup [backup | verify <TS> | restore <TS> --yes <DB>]
+  qms-backup:
+    image: ${QMS_PG_CLIENT_IMAGE:-postgres:16-alpine}
+    profiles: ["backup"]
+    env_file: qms.env
+    environment:
+      QMS_BACKUP_KEEP_DAYS: ${QMS_BACKUP_KEEP_DAYS:-}
+    entrypoint: ["sh", "/scripts/qms-backup.sh"]
+    command: ["backup"]
+    volumes:
+      - ./qms-backup.sh:/scripts/qms-backup.sh:ro
+      - ${QMS_BACKUP_DIR:-./backups}:/backups
+      - qms-documents:/data/documents
+    restart: "no"
   qms-api:
     image: *api-image
     env_file: qms.env
