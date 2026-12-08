@@ -7,7 +7,9 @@ type PlmRevision = { id: string; part_master_id: string; revision: string; state
 type PlmSearch = { items: { object_type: string; id: string; number: string; title: string; site_id: string | null; project_id?: string | null }[] };
 // QMS 쪽 표시 모델. 필드 이름은 기존 QMS 계약을 유지한다(DEC-QP-001 §2.1).
 export type PlmProduct = { id: string; productCode: string; productName: string; status: string; currentRevisionId: string | null; discontinued: boolean };
-export type PlmProductHit = { id: string; productCode: string; productName: string };
+// AX-PLM domains/core/contracts/openapi.yaml EngineeringChange(0.3.0-g2-2)의 필요한 필드만.
+export type PlmEngineeringChange = { id: string; changeNo: string; type: "ECR" | "ECO"; status: string; title: string };
+export type PlmProductHit ={ id: string; productCode: string; productName: string };
 type Cached<T> = { value: T | null; expiresAt: number };
 
 const TTL_MS = 5 * 60_000;
@@ -84,6 +86,19 @@ export class PlmProductClient {
     return (page?.items ?? [])
       .filter((item) => item.object_type === "PartMaster" && !item.project_id && this.inCompany(companyCode, item.site_id))
       .map((item) => ({ id: item.id, productCode: item.number, productName: item.title }));
+  }
+
+  // PLM ECR/ECO 조회(DEC-QMS-WEB-044). 변경 상태는 자주 바뀌므로 캐시하지 않는다. 미연계면 null·빈 목록, 장애면 503.
+  // ponytail: PLM 계약에 사업장 필드가 없어 회사 범위는 서비스 계정 열람 범위에 맡긴다, 계약에 site_id가 생기면 inCompany로 거른다.
+  async engineeringChange(id: string): Promise<PlmEngineeringChange | null> {
+    if (!this.enabled) return null;
+    const c = await this.get<PlmEngineeringChange>(`engineering-changes/${encodeURIComponent(id)}`, true, false);
+    return c && { id: c.id, changeNo: c.changeNo, type: c.type, status: c.status, title: c.title };
+  }
+  async engineeringChanges(status?: string): Promise<PlmEngineeringChange[]> {
+    if (!this.enabled) return [];
+    const page = await this.get<PlmEngineeringChange[]>(`engineering-changes${status ? `?${new URLSearchParams({ status })}` : ""}`, true, false);
+    return (page ?? []).map((c) => ({ id: c.id, changeNo: c.changeNo, type: c.type, status: c.status, title: c.title }));
   }
 
   private async get<T>(path: string, strict: boolean, useCache = true): Promise<T | null> {
