@@ -13,8 +13,8 @@ const { PrismaClient } = require("../../node_modules/.prisma-qms/client");
 const ADMIN_URL = process.env.DATABASE_URL;
 assert.ok(ADMIN_URL, "DATABASE_URL(qms 소유자)이 필요합니다");
 const APPLY = fileURLToPath(new URL("../../bi/apply-bi.mjs", import.meta.url));
-const VIEWS = ["v_inspection_results", "v_nonconformances", "v_capas", "v_complaints", "v_supplier_quality", "v_quality_actions"];
-const RAW_TABLES = ["inspection_lots", "nonconformances", "capas", "complaints", "scars", "quality_actions", "audit_logs"];
+const VIEWS = ["v_inspection_results", "v_nonconformances", "v_capas", "v_complaints", "v_supplier_quality", "v_quality_actions", "v_copq"];
+const RAW_TABLES = ["inspection_lots", "nonconformances", "capas", "complaints", "scars", "quality_actions", "copq_entries", "audit_logs"];
 // 사람 ID·자유 서술로 의심되는 컬럼명 패턴(뷰에 있으면 안 됨)
 const FORBIDDEN = /(_by$|owner|actor|description|title|cause|note|reason|summary|history|responses|reviews|stages|assignee|email|password)/i;
 const pw = () => crypto.randomBytes(18).toString("hex");
@@ -47,17 +47,17 @@ try {
     await Promise.all(Object.values(ro).map((c) => c.$connect())); // 접속 지연이 커서 병렬로 미리 연결
   });
 
-  await step("멱등: apply-bi.mjs 재실행 후에도 매핑 2건·뷰 6종 유지, 비밀번호 없는 회사는 건너뜀 경고", async () => {
+  await step("멱등: apply-bi.mjs 재실행 후에도 매핑 2건·뷰 7종 유지, 비밀번호 없는 회사는 건너뜀 경고", async () => {
     const env = { ...process.env, QMS_BI_ROLES: "1000,3000,4000", QMS_BI_PASSWORD_1000: PASS[1000], QMS_BI_PASSWORD_3000: PASS[3000] };
     delete env.QMS_BI_PASSWORD_4000;
     const r = execFileSync(process.execPath, [APPLY], { env, encoding: "utf8", timeout: 600_000, stdio: ["ignore", "pipe", "pipe"] });
     assert.match(r, /비밀번호 갱신/);
     assert.equal(await count(admin, "qms_bi.role_company WHERE role_name IN ('qms_ro_1000','qms_ro_3000')"), 2);
     assert.equal(await count(admin, "pg_roles WHERE rolname = 'qms_ro_4000'"), 0);
-    assert.equal(await count(admin, `information_schema.views WHERE table_schema = 'qms_bi' AND table_name IN (${VIEWS.map((v) => `'${v}'`).join(",")})`), 6);
+    assert.equal(await count(admin, `information_schema.views WHERE table_schema = 'qms_bi' AND table_name IN (${VIEWS.map((v) => `'${v}'`).join(",")})`), VIEWS.length);
   });
 
-  await step("컬럼: 뷰 6종에 사람 ID·자유 서술 컬럼 없음, 회사·월 축 존재", async () => {
+  await step("컬럼: 뷰 7종에 사람 ID·자유 서술 컬럼 없음, 회사·월 축 존재", async () => {
     const cols = await admin.$queryRawUnsafe("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'qms_bi' AND table_name LIKE 'v\\_%'");
     for (const view of VIEWS) {
       const names = cols.filter((c) => c.table_name === view).map((c) => c.column_name);
@@ -66,13 +66,13 @@ try {
     }
   });
 
-  await step("조회: qms_ro_1000으로 뷰 6종 SELECT 성공", async () => {
+  await step("조회: qms_ro_1000으로 뷰 7종 SELECT 성공", async () => {
     for (const v of VIEWS) await ro[1000].$queryRawUnsafe(`SELECT * FROM qms_bi.${v} LIMIT 1`);
   });
 
   const SOURCE = {
     v_inspection_results: "qms.inspection_lots", v_nonconformances: "qms.nonconformances", v_capas: "qms.capas",
-    v_complaints: "qms.complaints", v_quality_actions: "qms.quality_actions",
+    v_complaints: "qms.complaints", v_quality_actions: "qms.quality_actions", v_copq: "qms.copq_entries",
   };
   const expected = async (view, company) => view === "v_supplier_quality"
     ? await count(admin, `qms.inspection_lots WHERE company_code = '${company}' AND inspection_type = 'INCOMING' AND supplier_code IS NOT NULL`) + await count(admin, `qms.scars WHERE company_code = '${company}'`)
@@ -120,7 +120,7 @@ try {
     await denied(ro[1000], "SELECT * FROM qms_bi.role_company", "SET 후 매핑표");
   });
 
-  await step("매핑 없는 롤(qms_ro_zz): 뷰 6종 모두 0행, 원본·매핑표 거부", async () => {
+  await step("매핑 없는 롤(qms_ro_zz): 뷰 7종 모두 0행, 원본·매핑표 거부", async () => {
     for (const v of VIEWS) assert.equal(await count(ro.zz, `qms_bi.${v}`), 0, `${v}: 매핑 없는 롤은 0행`);
     await denied(ro.zz, "SELECT 1 FROM qms.capas LIMIT 1", "zz 원본");
     await denied(ro.zz, "SELECT * FROM qms_bi.role_company", "zz 매핑표");

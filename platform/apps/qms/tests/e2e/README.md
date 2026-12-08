@@ -41,6 +41,8 @@ QMS_API=http://127.0.0.1:4071/api/v1 QMS_API_OFF=http://127.0.0.1:4070/api/v1 no
 QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/p12-e2e.mjs
 # 4M 변경관리(DEC-QMS-WEB-044). 제품·PLM ECR/ECO 조회를 타므로 Mock PLM 연계 API(4071)에서 실행한다(Mock PLM `/engineering-changes`).
 QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/change-e2e.mjs
+# 품질비용 COPQ(DEC-QMS-WEB-045). 제품 단가가 PLM 제품 조회를 타므로 4071. 월 마감은 되돌릴 수 없어 실행마다 과거 임의 월(1000~1999년)을 쓴다.
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/copq-e2e.mjs
 # DEC-031/032 열람 범위·사용자명·PLM 제품 연계. Mock PLM(4041)과 PLM 연계를 켠 API(4071)가 따로 필요하다.
 node tests/e2e/mock-plm.mjs
 PORT=4071 PLM_API_BASE_URL=http://127.0.0.1:4041/api/v1 PLM_TOKEN_URL=http://127.0.0.1:4041/token PLM_CLIENT_ID=svc-qms-plm PLM_CLIENT_SECRET=mock-plm-secret PLM_SITE_IDS="1000=SITE-1000-A" <3번과 같은 환경> node dist/main.js
