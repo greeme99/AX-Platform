@@ -15,6 +15,7 @@ import type { AnalysisDto, CompleteActionDto, CompleteLotDto, ContainmentDto, Cr
 import { PlmProductClient } from "../plm/plm-product.client";
 import { TrainingService } from "../training/training.service";
 import { assertCapaReady, assertDifferentActor, assertLimits, assertTransition, countNonconforming, decideInspection, type Characteristic, type MeasurementValue } from "./quality.policy";
+import { BLOCKING_STATUSES } from "../supplier/supplier.policy";
 
 @Injectable()
 export class QualityService {
@@ -58,6 +59,10 @@ export class QualityService {
   async createLot(actor: ActorContext, dto: CreateLotDto) {
     // 협력사 코드는 수입검사에만 의미가 있다(평가표가 INCOMING만 집계).
     if (dto.supplierCode && dto.inspectionType !== "INCOMING") throw problem(422, "supplierCode applies only to an INCOMING inspection lot");
+    if (dto.supplierCode) {
+      const supplier = await this.prisma.supplier.findFirst({ where: { companyCode: actor.companyCode, code: dto.supplierCode }, select: { status: true } });
+      if (supplier && BLOCKING_STATUSES.includes(supplier.status) && dto.supplierStatusAcknowledged !== true) throw problem(422, `Supplier is ${supplier.status}; set supplierStatusAcknowledged to create the lot`);
+    }
     await this.plm.assertProduct(actor.companyCode, dto.productId, dto.productRevisionId);
     const specification = await this.prisma.inspectionSpecification.findFirst({ where: { companyCode: actor.companyCode, status: "ACTIVE", inspectionType: dto.inspectionType as InspectionType, OR: [{ productId: dto.productId }, { productId: null }] }, orderBy: { effectiveFrom: "desc" } });
     if (!specification) throw problem(422, "Active inspection specification not found");
