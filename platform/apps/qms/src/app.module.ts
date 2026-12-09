@@ -22,6 +22,8 @@ import { ChangeService } from "./change/change.service";
 import { CopqController } from "./copq/copq.controller";
 import { CopqService } from "./copq/copq.service";
 import { SupplierController } from "./supplier/supplier.controller";
+import { PortalController } from "./portal/portal.controller";
+import { PortalService } from "./portal/portal.service";
 import { CertificateService } from "./supplier/certificate.service";
 import { SupplierService } from "./supplier/supplier.service";
 import { ApqpController } from "./apqp/apqp.controller";
@@ -50,7 +52,7 @@ import { SamplingService } from "./sampling/sampling.service";
 import { SpcService } from "./spc/spc.service";
 
 @Module({
-  imports: [PrismaModule], controllers: [HealthController, QualityController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, QualityPlanController, AssistantController, NotificationController, ReferenceController, ReliabilityController, TrainingController, ChangeController, CopqController, ApqpController, SupplierController],
-  providers: [ArchiveRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, NotificationService, NotificationRelay, ReliabilityService, TrainingService, ChangeService, CopqService, ApqpService, PpapService, SupplierService, CertificateService, PlmProductClient, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
+  imports: [PrismaModule], controllers: [HealthController, QualityController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, QualityPlanController, AssistantController, NotificationController, ReferenceController, ReliabilityController, TrainingController, ChangeController, CopqController, ApqpController, SupplierController, PortalController],
+  providers: [ArchiveRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, NotificationService, NotificationRelay, ReliabilityService, TrainingService, ChangeService, CopqService, ApqpService, PpapService, SupplierService, CertificateService, PortalService, PlmProductClient, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
 })
 export class AppModule {}
