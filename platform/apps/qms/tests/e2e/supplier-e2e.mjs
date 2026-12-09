@@ -91,4 +91,42 @@ await step("목록·조회·미등록 코드 점검", async () => {
   await expect(400, call("qms.viewer", "GET", "suppliers?status=NOPE"), "bad status");
 });
 
+// --- 2단계: 인증서 만료 관리(DEC-QMS-WEB-049-2) ---
+const iso = (offsetDays) => new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10);
+let s2, expiredCert;
+
+await step("인증서: 만료 상태 계산·중복 409·날짜 검증·권한", async () => {
+  s2 = ok(await call("qms.engineer", "POST", "suppliers", { body: { code: `ZC${run}`.toUpperCase(), name: "인증서 협력사" } }), "create s2");
+  const body = { standard: "ISO9001", certNo: `C-${run}`, issuer: "KSA", issuedOn: "2020-01-01", expiresOn: "2020-12-31" };
+  expiredCert = ok(await call("qms.engineer", "POST", `suppliers/${s2.id}/certificates`, { body }), "cert");
+  assert.equal(expiredCert.state, "EXPIRED");
+  await expect(409, call("qms.engineer", "POST", `suppliers/${s2.id}/certificates`, { body }), "dup cert");
+  await expect(422, call("qms.engineer", "POST", `suppliers/${s2.id}/certificates`, { body: { ...body, certNo: "X1", expiresOn: "2019-01-01" } }), "expires before issued");
+  await expect(422, call("qms.engineer", "POST", `suppliers/${s2.id}/certificates`, { body: { ...body, certNo: "X2", expiresOn: "2026-02-31" } }), "impossible date");
+  await expect(400, call("qms.engineer", "POST", `suppliers/${s2.id}/certificates`, { body: { ...body, certNo: "X3", standard: "NOPE" } }), "standard");
+  await expect(403, call("qms.viewer", "POST", `suppliers/${s2.id}/certificates`, { body }), "viewer");
+});
+
+await step("ASL 연동: 만료 인증서가 있으면 승인 요청 422, 갱신 후 가능", async () => {
+  const blocked = await call("qms.engineer", "POST", `suppliers/${s2.id}/status-requests`, { body: { status: "APPROVED", reason: "심사" }, version: s2.version });
+  assert.equal(blocked.status, 422); assert.match(JSON.stringify(blocked.body), /Expired certificate/);
+  await expect(422, call("qms.engineer", "PATCH", `supplier-certificates/${expiredCert.id}`, { body: { expiresOn: "2020-06-30" }, version: expiredCert.version }), "earlier expiry");
+  await expect(409, call("qms.engineer", "PATCH", `supplier-certificates/${expiredCert.id}`, { body: { expiresOn: "2099-01-01" }, version: 99 }), "stale");
+  await expect(403, call("qms.viewer", "PATCH", `supplier-certificates/${expiredCert.id}`, { body: { expiresOn: "2099-01-01" }, version: expiredCert.version }), "viewer renew");
+  const renewed = ok(await call("qms.engineer", "PATCH", `supplier-certificates/${expiredCert.id}`, { body: { expiresOn: "2099-01-01" }, version: expiredCert.version }), "renew");
+  assert.equal(renewed.state, "VALID"); assert.equal(renewed.version, 2);
+  ok(await call("qms.engineer", "POST", `suppliers/${s2.id}/status-requests`, { body: { status: "APPROVED", reason: "갱신 확인" }, version: s2.version }), "request ok");
+});
+
+await step("만료 임박 목록·필터·타사 격리", async () => {
+  ok(await call("qms.engineer", "POST", `suppliers/${s2.id}/certificates`, { body: { standard: "IATF16949", certNo: `I-${run}`, issuer: "TUV", issuedOn: "2020-01-01", expiresOn: iso(30) } }), "soon cert");
+  const soon = ok(await call("qms.viewer", "GET", "supplier-certificates?state=EXPIRING"), "expiring list");
+  const mine = soon.find((c) => c.certNo === `I-${run}`);
+  assert.ok(mine && mine.supplierCode === s2.code && mine.state === "EXPIRING");
+  assert.ok(soon.every((c) => c.state === "EXPIRING"));
+  assert.equal(ok(await call("qms.viewer", "GET", `suppliers/${s2.id}/certificates`), "per supplier").length, 2);
+  await expect(400, call("qms.viewer", "GET", "supplier-certificates?state=NOPE"), "bad state");
+  await expect(404, call("qms.viewer", "GET", `suppliers/${s2.id}/certificates`, { company: "2000" }), "other company");
+});
+
 console.log(`supplier e2e: ${passed} steps passed`);
