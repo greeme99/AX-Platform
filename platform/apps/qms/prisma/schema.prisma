@@ -1176,3 +1176,23 @@ model SupplierCertificate {
   @@map("supplier_certificates")
   @@schema("qms")
 }
+
+/// SCAR 증빙 첨부(DEC-QMS-WEB-049-4). 협력사 포털이 올리고 사내 역할만 내려받는다. 내용 해시(SHA-256)로 저장·무결성 확인, 지우지 않는다.
+model ScarAttachment {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  scarId String @map("scar_id") @db.Uuid
+  fileName String @map("file_name") @db.VarChar(255)
+  fileMime String @map("file_mime") @db.VarChar(100)
+  fileSize Int @map("file_size")
+  fileSha256 String @map("file_sha256") @db.VarChar(64)
+  storageKey String @map("storage_key") @db.VarChar(300)
+  note String? @db.VarChar(1000)
+  uploadedBy String @map("uploaded_by") @db.VarChar(100)
+  uploadedByName String? @map("uploaded_by_name") @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([scarId, fileSha256])
+  @@index([scarId, createdAt])
+  @@map("scar_attachments")
+  @@schema("qms")
+}
