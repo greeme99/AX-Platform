@@ -46,6 +46,8 @@ QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/copq-e2e.mjs
 
 # APQP·PPAP(DEC-QMS-WEB-046). 제품 확인이 PLM 조회를 타므로 4071. PFMEA·관리계획·FAI 충족 여부는 DB 상태에 따라 분기한다.
 QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/apqp-e2e.mjs
+# AI 초안·해석(DEC-QMS-WEB-047). P9와 같이 활성(4071, mock)·비활성(4070) API를 함께 쓴다. 카탈로그 없는 회사(422) 확인에 임의 회사 토큰을 쓴다.
+QMS_API=http://127.0.0.1:4071/api/v1 QMS_API_OFF=http://127.0.0.1:4070/api/v1 node tests/e2e/assistant-ai-e2e.mjs
 # DEC-031/032 열람 범위·사용자명·PLM 제품 연계. Mock PLM(4041)과 PLM 연계를 켠 API(4071)가 따로 필요하다.
 node tests/e2e/mock-plm.mjs
 PORT=4071 PLM_API_BASE_URL=http://127.0.0.1:4041/api/v1 PLM_TOKEN_URL=http://127.0.0.1:4041/token PLM_CLIENT_ID=svc-qms-plm PLM_CLIENT_SECRET=mock-plm-secret PLM_SITE_IDS="1000=SITE-1000-A" <3번과 같은 환경> node dist/main.js
