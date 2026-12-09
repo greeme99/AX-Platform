@@ -7,6 +7,7 @@ import { parseVersion, PlatformService } from "../common/platform";
 import { PrismaService } from "../prisma/prisma";
 import { assertDifferentActor } from "../quality/quality.policy";
 import type { CreateSupplierDto, StatusDecisionDto, StatusRequestDto, SupplierQueryDto, UpdateSupplierDto } from "./supplier.dto";
+import { CertificateService } from "./certificate.service";
 import { assertStatusChange } from "./supplier.policy";
 
 type Tx = Prisma.TransactionClient;
@@ -17,7 +18,7 @@ const isUniqueViolation = (error: unknown) => error instanceof Prisma.PrismaClie
 
 @Injectable()
 export class SupplierService {
-  constructor(private readonly prisma: PrismaService, private readonly platform: PlatformService) {}
+  constructor(private readonly prisma: PrismaService, private readonly platform: PlatformService, private readonly certs: CertificateService) {}
 
   private async get(actor: ActorContext, id: string, db: Tx | PrismaService = this.prisma) {
     const row = await db.supplier.findFirst({ where: { id, companyCode: actor.companyCode } });
@@ -61,7 +62,12 @@ export class SupplierService {
   }
 
   // 상태 변경 요청: 진행 중인 요청은 하나만.
-  requestStatus(actor: ActorContext, id: string, v: string | undefined, dto: StatusRequestDto) {
+  async requestStatus(actor: ActorContext, id: string, v: string | undefined, dto: StatusRequestDto) {
+    // ASL 연동(DEC-049-2): 만료된 인증서가 있으면 승인(APPROVED) 요청 불가.
+    if (dto.status === "APPROVED") {
+      const expired = await this.certs.expiredFor(actor, id);
+      if (expired.length) throw new UnprocessableEntityException(`Expired certificate: ${expired.map((e) => `${e.standard} ${e.certNo}`).join(", ")}`);
+    }
     return this.mutate(actor, id, v, (row) => {
       if (row.pendingStatus) throw new ConflictException("A status change request is already pending");
       const problem = assertStatusChange(row.status, dto.status);

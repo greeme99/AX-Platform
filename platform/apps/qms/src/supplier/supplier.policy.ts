@@ -10,3 +10,13 @@ export function assertStatusChange(from: string, to: string): string | null {
   if (to === "CANDIDATE") return "A supplier cannot return to CANDIDATE";
   return null;
 }
+
+// 인증서 만료 상태(DEC-QMS-WEB-049-2). 만료일 당일까지 유효, 임박 기준 90일.
+export const CERT_STANDARDS = ["ISO9001", "IATF16949", "ISO14001", "ISO45001", "OTHER"] as const;
+export const CERT_WARN_DAYS = 90;
+export type CertState = "VALID" | "EXPIRING" | "EXPIRED";
+export function certState(expiresOn: Date, now: Date): CertState {
+  const day = (d: Date) => Math.floor(d.getTime() / 86400000);
+  const left = day(expiresOn) - day(now);
+  return left < 0 ? "EXPIRED" : left <= CERT_WARN_DAYS ? "EXPIRING" : "VALID";
+}

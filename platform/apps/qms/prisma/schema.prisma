@@ -1156,3 +1156,23 @@ model Supplier {
   @@map("suppliers")
   @@schema("qms")
 }
+
+/// 협력사 인증서(ISO 9001·IATF 16949 등) 만료 관리(DEC-QMS-WEB-049-2). 만료 상태는 날짜로 서버가 계산한다.
+model SupplierCertificate {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  supplierId String @map("supplier_id") @db.Uuid
+  standard String @db.VarChar(16)
+  certNo String @map("cert_no") @db.VarChar(100)
+  issuer String @db.VarChar(200)
+  issuedOn DateTime @map("issued_on") @db.Date
+  expiresOn DateTime @map("expires_on") @db.Date
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, supplierId, standard, certNo])
+  @@index([companyCode, expiresOn])
+  @@map("supplier_certificates")
+  @@schema("qms")
+}
