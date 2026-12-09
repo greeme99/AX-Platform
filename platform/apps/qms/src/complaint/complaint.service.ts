@@ -20,7 +20,7 @@ const timelineOf = (row: { receivedAt: Date; stages: Prisma.JsonValue; status: s
   const timeline = stageTimeline(row.receivedAt, row.stages as StageMap, new Date());
   return row.parentComplaintId || row.status === "CLOSED" ? timeline.map((s) => (s.completed ? s : { ...s, overdue: false })) : timeline;
 };
-type ScarResponse ={ containment: string; rootCause: string; correctiveAction: string; preventiveAction?: string; respondedAt: string; enteredBy: string };
+type ScarResponse ={ containment: string; rootCause: string; correctiveAction: string; preventiveAction?: string; respondedAt: string; enteredBy: string; channel?: "PORTAL" };
 
 @Injectable()
 export class ComplaintService {
@@ -153,8 +153,8 @@ export class ComplaintService {
     });
   }
 
-  // 협력사 응답은 사내 엔지니어가 대리 입력한다. ponytail: 협력사 포털 없음, 협력사 계정이 생기면 응답 권한을 협력사 역할로 옮긴다.
-  async respondScar(actor: ActorContext, id: string, rawVersion: string | undefined, dto: ScarResponseDto) {
+  // 협력사 응답은 사내 엔지니어가 대리 입력하거나, 협력사가 포털에서 직접 입력한다(channel=PORTAL, DEC-QMS-WEB-049-4).
+  async respondScar(actor: ActorContext, id: string, rawVersion: string | undefined, dto: ScarResponseDto, channel?: "PORTAL") {
     const expected = parseVersion(rawVersion);
     return this.prisma.$transaction(async (tx) => {
       const row = await tx.scar.findFirst({ where: { id, companyCode: actor.companyCode } });
@@ -163,7 +163,7 @@ export class ComplaintService {
       // 반려한 검토자가 재응답을 입력하면 검토와 응답이 한 사람에게 섞인다(직무분리).
       if ((row.reviews as { reviewedBy: string }[]).some((r) => r.reviewedBy === actor.actorId)) throw new ForbiddenException("A reviewer of this SCAR cannot enter its response");
       const now = new Date();
-      const response: ScarResponse = { containment: dto.containment, rootCause: dto.rootCause, correctiveAction: dto.correctiveAction, ...(dto.preventiveAction ? { preventiveAction: dto.preventiveAction } : {}), respondedAt: now.toISOString(), enteredBy: actor.actorId };
+      const response: ScarResponse = { containment: dto.containment, rootCause: dto.rootCause, correctiveAction: dto.correctiveAction, ...(dto.preventiveAction ? { preventiveAction: dto.preventiveAction } : {}), respondedAt: now.toISOString(), enteredBy: actor.actorId, ...(channel ? { channel } : {}) };
       const result = await tx.scar.updateMany({ where: { id, companyCode: actor.companyCode, version: expected }, data: { status: "RESPONDED", responses: json([...(row.responses as ScarResponse[]), response]), firstRespondedAt: row.firstRespondedAt ?? now, version: { increment: 1 } } });
       if (result.count !== 1) throw new ConflictException("Version conflict");
       await this.platform.audit(actor, "RESPOND", "Scar", id, undefined, tx, { after: response });

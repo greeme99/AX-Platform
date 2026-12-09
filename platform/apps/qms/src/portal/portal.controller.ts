@@ -1,8 +1,17 @@
-// 협력사 포털 Operation(DEC-QMS-WEB-049-3). 별도 realm 토큰만 받는다(@PortalOnly). 협력사 코드는 토큰의 supplier_code 클레임.
-import { Controller, Get, Req } from "@nestjs/common";
+// 협력사 포털 Operation(DEC-QMS-WEB-049-3·4). 별도 realm 토큰만 받는다(@PortalOnly). 협력사 코드는 토큰의 supplier_code 클레임.
+// 증빙 파일은 올리기·목록만 되고 내려받기는 사내 역할 전용이다.
+import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Post, Req, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
 import type { AuthenticatedRequest } from "../auth/qms-auth";
 import { PortalOnly, portalSupplier } from "../auth/qms-auth";
+import { ScarResponseDto } from "../complaint/complaint.dto";
+import type { UploadedScarFile } from "../complaint/scar-evidence.service";
+import { loadAppConfig } from "../config/app-config";
+import { AttachmentDto } from "../defect/defect.dto";
+import { PORTAL_MAX_BYTES } from "./portal.policy";
 import { PortalService } from "./portal.service";
+
+const uuid = new ParseUUIDPipe();
 
 @Controller("portal")
 @PortalOnly()
@@ -11,4 +20,11 @@ export class PortalController {
 
   @Get("supplier") profile(@Req() r: AuthenticatedRequest) { return this.portal.profile(portalSupplier(r)); }
   @Get("certificates") certificates(@Req() r: AuthenticatedRequest) { return this.portal.certificates(portalSupplier(r)); }
+  @Get("scars") scars(@Req() r: AuthenticatedRequest) { return this.portal.scars(portalSupplier(r)); }
+  @Get("scars/:id") scar(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.portal.scar(portalSupplier(r), id); }
+  @Post("scars/:id/response") respond(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string, @Body() d: ScarResponseDto) { return this.portal.respond(portalSupplier(r), id, v, d); }
+  @Get("scars/:id/attachments") attachments(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.portal.attachments(portalSupplier(r), id); }
+  // 크기 상한은 multer가 413(최대 10MB), 형식·시그니처·빈 파일은 정책이 422로 거부한다.
+  @Post("scars/:id/attachments") @UseInterceptors(FileInterceptor("file", { limits: { fileSize: Math.min(loadAppConfig().documentMaxBytes, PORTAL_MAX_BYTES), files: 1 } }))
+  attach(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Body() d: AttachmentDto, @UploadedFile() file?: UploadedScarFile) { return this.portal.attach(portalSupplier(r), id, file, d.note); }
 }

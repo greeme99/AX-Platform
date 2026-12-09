@@ -46,8 +46,12 @@ export class IdempotencyInterceptor implements NestInterceptor {
     const req = context.switchToHttp().getRequest<AuthenticatedRequest & Request>();
     if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method) || req.originalUrl.includes("/internal/events/")) return next.handle();
     const key = req.header("Idempotency-Key")?.trim();
+    // 포털 multipart는 이 인터셉터가 multer보다 먼저 돌아 본문 해시에 파일이 빠진다. 업로드는 내용 해시로 이미 멱등이라 재생 대상에서 뺀다.
+    if (req.portal && req.is("multipart/form-data") && key && key.length <= 128) return next.handle();
     if (!key || key.length > 128) throw problem(400, "Idempotency-Key required");
-    const scope = `${req.claims?.companyCode ?? "dual-mode"}:${req.method}:${req.originalUrl}:${key}`;
+    // 포털 사용자는 협력사·고객 코드까지 범위에 넣어 다른 협력사의 같은 키 재생을 막는다.
+    const who = req.portal ? `${req.portal.companyCode}:portal:${req.portal.supplierCode ?? req.portal.customerCode}` : (req.claims?.companyCode ?? "dual-mode");
+    const scope = `${who}:${req.method}:${req.originalUrl}:${key}`;
     const requestHash = createHash("sha256").update(JSON.stringify({ body: req.body ?? null, version: req.header("If-Match-Version") ?? null })).digest("hex");
     const existing = await this.prisma.idempotencyRecord.findUnique({ where: { scope } });
     if (existing && existing.requestHash !== requestHash) throw problem(409, "Idempotency conflict");
