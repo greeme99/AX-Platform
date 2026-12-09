@@ -1133,3 +1133,26 @@ model PpapSubmission {
   @@map("ppap_submissions")
   @@schema("qms")
 }
+
+/// 협력사 마스터·ASL 상태(DEC-QMS-WEB-049). 상태 변경은 요청 → 다른 승인자 결정.
+model Supplier {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  code String @db.VarChar(64)
+  name String @db.VarChar(300)
+  contactEmail String? @map("contact_email") @db.VarChar(254)
+  status String @default("CANDIDATE") @db.VarChar(12)
+  pendingStatus String? @map("pending_status") @db.VarChar(12)
+  pendingReason String? @map("pending_reason") @db.VarChar(2000)
+  pendingBy String? @map("pending_by") @db.VarChar(100)
+  pendingAt DateTime? @map("pending_at") @db.Timestamptz(3)
+  history Json @default("[]")
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, code])
+  @@index([companyCode, status])
+  @@map("suppliers")
+  @@schema("qms")
+}
