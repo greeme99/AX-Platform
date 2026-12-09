@@ -50,6 +50,8 @@ QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/apqp-e2e.mjs
 QMS_API=http://127.0.0.1:4071/api/v1 QMS_API_OFF=http://127.0.0.1:4070/api/v1 node tests/e2e/assistant-ai-e2e.mjs
 # 협력사 마스터·ASL(DEC-QMS-WEB-049 1단계). 4071.
 QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/supplier-e2e.mjs
+# 협력사 포털 기반(DEC-QMS-WEB-049-3). Mock Keycloak이 포털 realm(ax-partners)을 함께 제공하고, API에 OIDC_PORTAL_ISSUER=http://localhost:8081/realms/ax-partners가 설정돼야 한다(4071).
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-e2e.mjs
 # DEC-031/032 열람 범위·사용자명·PLM 제품 연계. Mock PLM(4041)과 PLM 연계를 켠 API(4071)가 따로 필요하다.
 node tests/e2e/mock-plm.mjs
 PORT=4071 PLM_API_BASE_URL=http://127.0.0.1:4041/api/v1 PLM_TOKEN_URL=http://127.0.0.1:4041/token PLM_CLIENT_ID=svc-qms-plm PLM_CLIENT_SECRET=mock-plm-secret PLM_SITE_IDS="1000=SITE-1000-A" <3번과 같은 환경> node dist/main.js
