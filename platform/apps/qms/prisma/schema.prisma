@@ -1079,3 +1079,55 @@ model SupplierChargeback {
   @@map("supplier_chargebacks")
   @@schema("qms")
 }
+
+// DEC-QMS-WEB-046. APQP 프로젝트(제품별). currentPhase 1~5(계획·제품 설계·공정 설계·제품·공정 검증·피드백), status ACTIVE|COMPLETED|CANCELLED.
+// deliverables: 표준 산출물 [{ key, phase, kind: SYSTEM|DOCUMENT, required, refType: DOCUMENT|URL|null, refId, refUri }] (SYSTEM 종류는 서버가 ACTIVE PFMEA·관리계획·APPROVED FAI 존재로 판정).
+// gates: { "1": { approvedBy, approvedAt }, ... }. 마지막(5) 게이트 승인 시 COMPLETED.
+model ApqpProject {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  projectNo String @map("project_no") @db.VarChar(64)
+  title String @db.VarChar(300)
+  productId String @map("product_id") @db.Uuid
+  status String @default("ACTIVE") @db.VarChar(12)
+  currentPhase Int @default(1) @map("current_phase")
+  deliverables Json
+  gates Json @default("{}")
+  cancelReason String? @map("cancel_reason") @db.VarChar(2000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, projectNo])
+  @@index([companyCode, status, productId])
+  @@map("apqp_projects")
+  @@schema("qms")
+}
+
+// PPAP 제출 건. level 1~5. elements: AIAG 18요소 [{ no, requirement: SUBMIT|RETAIN|OPTIONAL, notApplicable, note, refType: SYSTEM|DOCUMENT|URL|null, refId, refUri }].
+// status DRAFT|SUBMITTED|APPROVED|REJECTED. 고객 제출·승인은 수동 기록(customerDocumentNo, 결정일·메모). 승인 후 변경은 새 건.
+model PpapSubmission {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  ppapNo String @map("ppap_no") @db.VarChar(64)
+  productId String @map("product_id") @db.Uuid
+  apqpProjectId String? @map("apqp_project_id") @db.Uuid
+  customerCode String @map("customer_code") @db.VarChar(64)
+  level Int
+  elements Json
+  status String @default("DRAFT") @db.VarChar(12)
+  submittedBy String? @map("submitted_by") @db.VarChar(100)
+  submittedAt DateTime? @map("submitted_at") @db.Timestamptz(3)
+  customerDocumentNo String? @map("customer_document_no") @db.VarChar(128)
+  decidedBy String? @map("decided_by") @db.VarChar(100)
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(3)
+  customerNote String? @map("customer_note") @db.VarChar(2000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, ppapNo])
+  @@index([companyCode, status, productId])
+  @@map("ppap_submissions")
+  @@schema("qms")
+}
