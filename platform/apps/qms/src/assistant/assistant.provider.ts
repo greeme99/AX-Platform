@@ -14,9 +14,20 @@ export interface AssistantProvider {
 // 결정적 응답: 앞 2건 인용 + 일부러 존재하지 않는 ref 1개(인용 검증 테스트용).
 export class MockProvider implements AssistantProvider {
   readonly name = "mock";
-  async answer({ records }: { prompt: string; records: Excerpt[] }) {
+  // DEC-QMS-WEB-047: <task:KIND> 헤더로 분기. __FAIL__이 있으면 실패(502 경로), NCR_CODE는 카탈로그 첫 코드 + 카탈로그 밖 코드, 해석은 facts 첫 숫자 + 없는 숫자.
+  async answer({ prompt, records }: { prompt: string; records: Excerpt[] }) {
+    if (prompt.includes("__FAIL__")) throw new Error("mock provider failure");
+    const task = /^<task:([A-Z_0-9]+)>/.exec(prompt)?.[1];
+    if (task === "NCR_CODE") {
+      const first = /<catalog>\n([^|\n]+)\|/.exec(prompt)?.[1] ?? "NONE";
+      return JSON.stringify([{ code: first, reason: "상황 설명과 일치" }, { code: "ZZ-NOT-IN-CATALOG", reason: "검증용" }]);
+    }
+    if (task === "SPC" || task === "COPQ" || task === "BRIEFING") {
+      const facts = /<facts>\n([\s\S]*?)\n<\/facts>/.exec(prompt)?.[1] ?? "";
+      return `요약(${task}): 집계 값 ${facts.match(/\d+(?:\.\d+)?/)?.[0] ?? "0"} 확인. 검증용 숫자 987654.`;
+    }
     const cited = records.slice(0, 2).map((r) => `[${r.ref}]`).join(" ");
-    return `관련 기록 ${records.length}건을 확인했습니다. 주요 근거: ${cited} 그리고 [NCR:00000000-0000-0000-0000-000000000000]`;
+    return `${task ? `초안(${task}): ` : ""}관련 기록 ${records.length}건을 확인했습니다. 주요 근거: ${cited} 그리고 [NCR:00000000-0000-0000-0000-000000000000]`;
   }
 }
 

@@ -810,7 +810,8 @@ model AssistantExchange {
   id String @id @db.Uuid
   companyCode String @map("company_code") @db.VarChar(32)
   actorId String @map("actor_id") @db.VarChar(100)
-  question String @db.VarChar(1000)
+  question String @db.VarChar(2000)
+  kind String @default("QA") @db.VarChar(16)
   answer String
   citations Json
   droppedCitations Json @map("dropped_citations")
@@ -818,6 +819,7 @@ model AssistantExchange {
   model String? @db.VarChar(100)
   latencyMs Int @map("latency_ms")
   recordCount Int @map("record_count")
+  usedAt DateTime? @map("used_at") @db.Timestamptz(3)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   @@index([companyCode, actorId, createdAt])
   @@map("assistant_exchanges")
