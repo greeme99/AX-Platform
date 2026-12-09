@@ -2,7 +2,8 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/qms-auth";
 import { actorContext, RequireQmsRole } from "../auth/qms-auth";
-import { AskDto } from "./assistant.dto";
+import { AskDto, DraftDto, InsightDto } from "./assistant.dto";
+import type { DraftKind } from "./assistant.policy";
 import { AssistantService } from "./assistant.service";
 
 const uuid = new ParseUUIDPipe();
@@ -16,4 +17,8 @@ export class AssistantController {
   @Post("assistant/questions") @RequireQmsRole(...ANY) ask(@Req() r: AuthenticatedRequest, @Body() d: AskDto) { return this.assistant.ask(actorContext(r), d.question); }
   @Get("assistant/conversations") @RequireQmsRole(...ANY) list(@Req() r: AuthenticatedRequest) { return this.assistant.list(actorContext(r)); }
   @Get("assistant/conversations/:id") @RequireQmsRole(...ANY) get(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.assistant.get(actorContext(r), id); }
+  // DEC-QMS-WEB-047 초안·해석·사용 표시.
+  @Post("assistant/drafts") @RequireQmsRole(...ANY) draft(@Req() r: AuthenticatedRequest, @Body() d: DraftDto) { return this.assistant.draft(actorContext(r), d.kind as DraftKind, d.situation); }
+  @Post("assistant/insights") @RequireQmsRole(...ANY) insight(@Req() r: AuthenticatedRequest, @Body() d: InsightDto) { return this.assistant.insight(actorContext(r), d); }
+  @Post("assistant/conversations/:id/use") @RequireQmsRole(...ANY) use(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.assistant.markUsed(actorContext(r), id); }
 }
