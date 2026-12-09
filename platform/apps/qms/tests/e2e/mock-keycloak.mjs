@@ -8,6 +8,22 @@ const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLen
 const KID = "mock-key-1";
 const jwk = { ...publicKey.export({ format: "jwk" }), kid: KID, alg: "RS256", use: "sig" };
 
+// 외부 포털(협력사·고객)용 별도 realm. 내부 realm과 서명 키가 달라 서로의 토큰을 검증할 수 없다.
+const PARTNER_ISSUER = "http://localhost:8081/realms/ax-partners";
+const PARTNER_CERTS = "/realms/ax-partners/protocol/openid-connect/certs";
+const partnerKeys = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+const PARTNER_KID = "mock-partner-key-1";
+const partnerJwk = { ...partnerKeys.publicKey.export({ format: "jwk" }), kid: PARTNER_KID, alg: "RS256", use: "sig" };
+function signPartner(q) {
+  const now = Math.floor(Date.now() / 1000);
+  const payload = { iss: q.get("iss") ?? PARTNER_ISSUER, sub: `partner-${q.get("user") ?? "user"}`, azp: q.get("azp") ?? "ax-qms-portal", aud: "account", typ: "Bearer", iat: now, exp: now + 900, jti: crypto.randomUUID(), preferred_username: q.get("user") ?? "user", company_code: q.get("company") ?? "1000" };
+  if (q.get("supplier")) payload.supplier_code = q.get("supplier");
+  if (q.get("customer")) payload.customer_code = q.get("customer");
+  const head = b64({ alg: "RS256", typ: "JWT", kid: PARTNER_KID });
+  const body = b64(payload);
+  return `${head}.${body}.${crypto.sign("RSA-SHA256", Buffer.from(`${head}.${body}`), partnerKeys.privateKey).toString("base64url")}`;
+}
+
 const both = ["sys-qms", "sys-mes"];
 const USERS = {
   greeme: { roles: ["qms:approver"], portal_roles: ["portal-admin"], entitled_systems: [] },
@@ -60,6 +76,8 @@ http.createServer((req, res) => {
     // 하네스용 direct grant 대체(ax-qms-api 토큰)
     if (url.pathname === "/__token") { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(tokens(url.searchParams.get("user"), url.searchParams.get("azp") ?? "ax-qms-api", url.searchParams.get("company") ?? undefined))); return; }
     if (url.pathname === "/__set-session") { res.writeHead(302, { location: url.searchParams.get("next") ?? "http://localhost:3004/", "set-cookie": `kc=${url.searchParams.get("user")}; Path=/` }); res.end(); return; }
+    if (url.pathname === "/__portal-token") { res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ access_token: signPartner(url.searchParams) })); return; }
+    if (url.pathname === PARTNER_CERTS) { res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ keys: [partnerJwk] })); return; }
     if (url.pathname === `${BASE}/certs`) { res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ keys: [jwk] })); return; }
     if (url.pathname === `${BASE}/auth`) {
       const q = url.searchParams; const prompt = q.get("prompt") ?? "";
