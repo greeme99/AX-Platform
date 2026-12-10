@@ -54,6 +54,8 @@ QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/supplier-e2e.mjs
 QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-e2e.mjs
 # 협력사 포털 SCAR 응답·증빙 업로드(DEC-QMS-WEB-049-4). 위와 같은 환경(4071).
 QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-scar-e2e.mjs
+# 협력사 포털 평가표·공지(DEC-QMS-WEB-049-5). 수입검사 Lot에 PLM 제품이 필요해 4071.
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-notice-e2e.mjs
 # DEC-031/032 열람 범위·사용자명·PLM 제품 연계. Mock PLM(4041)과 PLM 연계를 켠 API(4071)가 따로 필요하다.
 node tests/e2e/mock-plm.mjs
 PORT=4071 PLM_API_BASE_URL=http://127.0.0.1:4041/api/v1 PLM_TOKEN_URL=http://127.0.0.1:4041/token PLM_CLIENT_ID=svc-qms-plm PLM_CLIENT_SECRET=mock-plm-secret PLM_SITE_IDS="1000=SITE-1000-A" <3번과 같은 환경> node dist/main.js
