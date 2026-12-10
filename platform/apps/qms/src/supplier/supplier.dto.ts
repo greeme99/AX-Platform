@@ -49,3 +49,6 @@ export class CreateNoticeDto {
   @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(4000) body!: string;
   @IsOptional() @IsDateString() expiresAt?: string;
 }
+export class MessageQueryDto {
+  @IsOptional() @Matches(CODE) supplierCode?: string;
+}

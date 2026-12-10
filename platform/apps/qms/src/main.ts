@@ -5,6 +5,7 @@ import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { ArchiveRelay } from "./common/archive-relay.service";
 import { NotificationRelay } from "./notification/notification.relay";
+import { SupplierMessageRelay } from "./supplier/message.relay";
 import { loadAppConfig } from "./config/app-config";
 import { requestContextMiddleware } from "./common/request-context.middleware";
 
@@ -16,5 +17,6 @@ async function bootstrap() {
   await app.listen(config.port); Logger.log(`AX-QMS listening on port ${config.port}`, "Bootstrap");
   // Prisma 연결(listen 중 onModuleInit)이 끝난 뒤에 알림 폴링을 시작한다.
   const notify = app.get(NotificationRelay); setInterval(() => void notify.tick(), notify.pollMs).unref();
+  const supplierMail = app.get(SupplierMessageRelay); setInterval(() => void supplierMail.tick(), supplierMail.pollMs).unref();
 }
 void bootstrap();

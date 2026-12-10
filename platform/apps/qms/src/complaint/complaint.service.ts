@@ -8,6 +8,7 @@ import { parseVersion, PlatformService } from "../common/platform";
 import { CopqService } from "../copq/copq.service";
 import { DefectService } from "../defect/defect.service";
 import { PrismaService } from "../prisma/prisma";
+import { SupplierMessageService } from "../supplier/message.service";
 import type { ComplaintQueryDto, CreateComplaintDto, CreateScarDto, GroupComplaintsDto, ScarResponseDto, ScarReviewDto, ScarQueryDto, ScorecardQueryDto } from "./complaint.dto";
 import { assertNextStage, currentOverdue, type EightDStage, scorecardRange, type StageMap, stageTimeline, supplierScore } from "./complaint.policy";
 
@@ -24,7 +25,7 @@ type ScarResponse ={ containment: string; rootCause: string; correctiveAction: s
 
 @Injectable()
 export class ComplaintService {
-  constructor(private readonly prisma: PrismaService, private readonly platform: PlatformService, private readonly defects: DefectService, private readonly plm: PlmProductClient, private readonly copq: CopqService) {}
+  constructor(private readonly prisma: PrismaService, private readonly platform: PlatformService, private readonly defects: DefectService, private readonly plm: PlmProductClient, private readonly copq: CopqService, private readonly supplierMessages: SupplierMessageService) {}
 
   // ── 고객 불만 ──
   async listComplaints(actor: ActorContext, query: ComplaintQueryDto) {
@@ -149,6 +150,7 @@ export class ComplaintService {
       const row = await tx.scar.create({ data: { id: uuidv7(), companyCode: actor.companyCode, scarNo: dto.scarNo, supplierCode: dto.supplierCode, title: dto.title, description: dto.description, nonconformanceId: dto.nonconformanceId, complaintId: dto.complaintId, dueAt, issuedBy: actor.actorId } })
         .catch((error: unknown) => { throw isUniqueViolation(error) ? new ConflictException(`SCAR ${dto.scarNo} already exists`) : error; });
       await this.platform.audit(actor, "ISSUE", "Scar", row.id, dto.scarNo, tx, { after: row });
+      await this.supplierMessages.enqueue(tx, [{ companyCode: actor.companyCode, supplierCode: row.supplierCode, kind: "SCAR_ISSUED", title: `SCAR ${row.scarNo} 발행: ${row.title}`, link: `/scars/${row.id}`, dedupeKey: `scar:${row.id}:issued` }]);
       return row;
     });
   }
@@ -190,6 +192,7 @@ export class ComplaintService {
       const result = await tx.scar.updateMany({ where: { id, companyCode: actor.companyCode, version: expected }, data: { status: accepted ? "CLOSED" : "ISSUED", reviews: json([...(row.reviews as unknown[]), review]), ...(accepted ? { closedAt: now, closedBy: actor.actorId } : {}), version: { increment: 1 } } });
       if (result.count !== 1) throw new ConflictException("Version conflict");
       await this.platform.audit(actor, accepted ? "CLOSE" : "REJECT", "Scar", id, dto.comment, tx, { after: review });
+      await this.supplierMessages.enqueue(tx, [{ companyCode: actor.companyCode, supplierCode: row.supplierCode, kind: accepted ? "SCAR_CLOSED" : "SCAR_REJECTED", title: accepted ? `SCAR ${row.scarNo} 종결` : `SCAR ${row.scarNo} 응답 반려: 재응답 필요`, link: `/scars/${id}`, dedupeKey: `scar:${id}:${accepted ? "closed" : `rejected:${(row.reviews as unknown[]).length + 1}`}` }]);
       return this.getScarTx(tx, actor, id);
     });
   }

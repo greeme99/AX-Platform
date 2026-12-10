@@ -6,6 +6,7 @@ import { ComplaintService } from "../complaint/complaint.service";
 import { ScarEvidenceService, type PortalWho, type UploadedScarFile } from "../complaint/scar-evidence.service";
 import { PrismaService } from "../prisma/prisma";
 import { CertificateService } from "../supplier/certificate.service";
+import { SupplierMessageService } from "../supplier/message.service";
 import { NoticeService } from "../supplier/notice.service";
 
 type Who = PortalWho;
@@ -14,7 +15,7 @@ type Review = { result: string; comment: string | null; reviewedAt: string };
 
 @Injectable()
 export class PortalService {
-  constructor(private readonly prisma: PrismaService, private readonly certs: CertificateService, private readonly complaints: ComplaintService, private readonly evidence: ScarEvidenceService, private readonly notices: NoticeService) {}
+  constructor(private readonly prisma: PrismaService, private readonly certs: CertificateService, private readonly complaints: ComplaintService, private readonly evidence: ScarEvidenceService, private readonly notices: NoticeService, private readonly msgs: SupplierMessageService) {}
 
   private async own(who: Who) {
     const s = await this.prisma.supplier.findFirst({ where: { companyCode: who.companyCode, code: who.supplierCode }, select: { id: true, code: true, name: true, status: true, contactEmail: true } });
@@ -75,6 +76,9 @@ export class PortalService {
     }));
     return { ...(await one({})), trend };
   }
+  async inbox(who: Who) { await this.own(who); return this.msgs.inbox(who); }
+  async readMessage(who: Who, id: string) { await this.own(who); return this.msgs.markRead(who, id); }
+  async readAllMessages(who: Who) { await this.own(who); return this.msgs.markAllRead(who); }
   async activeNotices(who: Who) { await this.own(who); return this.notices.forSupplier(who.companyCode, who.supplierCode); }
   async attachments(who: Who, id: string) { await this.own(who); return this.evidence.listForSupplier(who, id); }
   async attach(who: Who, id: string, file: UploadedScarFile | undefined, note?: string) { await this.own(who); return this.evidence.attach(who, id, file, note); }

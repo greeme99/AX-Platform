@@ -5,13 +5,14 @@ import { v7 as uuidv7 } from "uuid";
 import type { ActorContext } from "../auth/qms-auth";
 import { PlatformService } from "../common/platform";
 import { PrismaService } from "../prisma/prisma";
+import { SupplierMessageService } from "./message.service";
 import type { CreateNoticeDto } from "./supplier.dto";
 import { noticeState } from "./supplier.policy";
 
 
 @Injectable()
 export class NoticeService {
-  constructor(private readonly prisma: PrismaService, private readonly platform: PlatformService) {}
+  constructor(private readonly prisma: PrismaService, private readonly platform: PlatformService, private readonly messages: SupplierMessageService) {}
 
   async create(actor: ActorContext, dto: CreateNoticeDto) {
     const expiresAt = dto.expiresAt ? new Date(dto.expiresAt) : null;
@@ -20,6 +21,9 @@ export class NoticeService {
     return this.prisma.$transaction(async (tx) => {
       const row = await tx.supplierNotice.create({ data: { id: uuidv7(), companyCode: actor.companyCode, supplierCode: dto.supplierCode ?? null, title: dto.title, body: dto.body, expiresAt, createdBy: actor.actorId, createdByName: actor.name } });
       await this.platform.audit(actor, "CREATE", "SupplierNotice", row.id, `${dto.supplierCode ?? "ALL"} ${dto.title}`, tx);
+      // 대상 협력사 수신함에 알림(전체 대상은 해지 제외 전 협력사, 최대 5000).
+      const targets = dto.supplierCode ? [{ code: dto.supplierCode }] : await tx.supplier.findMany({ where: { companyCode: actor.companyCode, status: { not: "TERMINATED" } }, select: { code: true }, take: 5000 });
+      await this.messages.enqueue(tx, targets.map((t) => ({ companyCode: actor.companyCode, supplierCode: t.code, kind: "NOTICE" as const, title: `공지: ${dto.title}`, link: "/notices", dedupeKey: `notice:${row.id}` })));
       return { ...row, state: noticeState(row) };
     });
   }
