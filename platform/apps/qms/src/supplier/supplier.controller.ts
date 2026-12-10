@@ -2,8 +2,9 @@
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Query, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/qms-auth";
 import { actorContext, RequireQmsRole } from "../auth/qms-auth";
-import { CertificateQueryDto, CreateCertificateDto, CreateSupplierDto, RenewCertificateDto, StatusDecisionDto, StatusRequestDto, SupplierQueryDto, UpdateSupplierDto } from "./supplier.dto";
+import { CertificateQueryDto, CreateCertificateDto, CreateNoticeDto, CreateSupplierDto, RenewCertificateDto, StatusDecisionDto, StatusRequestDto, SupplierQueryDto, UpdateSupplierDto } from "./supplier.dto";
 import { CertificateService } from "./certificate.service";
+import { NoticeService } from "./notice.service";
 import { SupplierService } from "./supplier.service";
 
 const uuid = new ParseUUIDPipe();
@@ -11,11 +12,14 @@ const READERS = ["qms:engineer", "qms:reviewer", "qms:approver", "qms:effectiven
 
 @Controller()
 export class SupplierController {
-  constructor(private readonly suppliers: SupplierService, private readonly certs: CertificateService) {}
+  constructor(private readonly suppliers: SupplierService, private readonly certs: CertificateService, private readonly notices: NoticeService) {}
 
   @Get("suppliers") @RequireQmsRole(...READERS) list(@Req() r: AuthenticatedRequest, @Query() q: SupplierQueryDto) { return this.suppliers.list(actorContext(r), q); }
   @Post("suppliers") @RequireQmsRole("qms:engineer") create(@Req() r: AuthenticatedRequest, @Body() d: CreateSupplierDto) { return this.suppliers.create(actorContext(r), d); }
   @Get("suppliers/unregistered-codes") @RequireQmsRole("qms:engineer", "qms:reviewer", "qms:approver", "qms:viewer") unregistered(@Req() r: AuthenticatedRequest) { return this.suppliers.unregisteredCodes(actorContext(r)); }
+  @Get("supplier-notices") @RequireQmsRole(...READERS) noticeList(@Req() r: AuthenticatedRequest) { return this.notices.list(actorContext(r)); }
+  @Post("supplier-notices") @RequireQmsRole("qms:engineer") noticeCreate(@Req() r: AuthenticatedRequest, @Body() d: CreateNoticeDto) { return this.notices.create(actorContext(r), d); }
+  @Post("supplier-notices/:id/withdraw") @RequireQmsRole("qms:engineer") noticeWithdraw(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.notices.withdraw(actorContext(r), id); }
   @Get("supplier-certificates") @RequireQmsRole(...READERS) certList(@Req() r: AuthenticatedRequest, @Query() q: CertificateQueryDto) { return this.certs.listAll(actorContext(r), q); }
   @Patch("supplier-certificates/:id") @RequireQmsRole("qms:engineer") certRenew(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string, @Body() d: RenewCertificateDto) { return this.certs.renew(actorContext(r), id, v, d); }
   @Get("suppliers/:id/certificates") @RequireQmsRole(...READERS) certsOf(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.certs.listFor(actorContext(r), id); }

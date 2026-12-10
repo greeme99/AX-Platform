@@ -20,6 +20,8 @@ export class PortalController {
 
   @Get("supplier") profile(@Req() r: AuthenticatedRequest) { return this.portal.profile(portalSupplier(r)); }
   @Get("certificates") certificates(@Req() r: AuthenticatedRequest) { return this.portal.certificates(portalSupplier(r)); }
+  @Get("scorecard") scorecard(@Req() r: AuthenticatedRequest) { return this.portal.scorecard(portalSupplier(r)); }
+  @Get("notices") notices(@Req() r: AuthenticatedRequest) { return this.portal.activeNotices(portalSupplier(r)); }
   @Get("scars") scars(@Req() r: AuthenticatedRequest) { return this.portal.scars(portalSupplier(r)); }
   @Get("scars/:id") scar(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.portal.scar(portalSupplier(r), id); }
   @Post("scars/:id/response") respond(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string, @Body() d: ScarResponseDto) { return this.portal.respond(portalSupplier(r), id, v, d); }

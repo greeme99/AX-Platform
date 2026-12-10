@@ -6,6 +6,7 @@ import { ComplaintService } from "../complaint/complaint.service";
 import { ScarEvidenceService, type PortalWho, type UploadedScarFile } from "../complaint/scar-evidence.service";
 import { PrismaService } from "../prisma/prisma";
 import { CertificateService } from "../supplier/certificate.service";
+import { NoticeService } from "../supplier/notice.service";
 
 type Who = PortalWho;
 type Stored = { containment: string; rootCause: string; correctiveAction: string; preventiveAction?: string; respondedAt: string; channel?: string };
@@ -13,7 +14,7 @@ type Review = { result: string; comment: string | null; reviewedAt: string };
 
 @Injectable()
 export class PortalService {
-  constructor(private readonly prisma: PrismaService, private readonly certs: CertificateService, private readonly complaints: ComplaintService, private readonly evidence: ScarEvidenceService) {}
+  constructor(private readonly prisma: PrismaService, private readonly certs: CertificateService, private readonly complaints: ComplaintService, private readonly evidence: ScarEvidenceService, private readonly notices: NoticeService) {}
 
   private async own(who: Who) {
     const s = await this.prisma.supplier.findFirst({ where: { companyCode: who.companyCode, code: who.supplierCode }, select: { id: true, code: true, name: true, status: true, contactEmail: true } });
@@ -55,6 +56,26 @@ export class PortalService {
     await this.complaints.respondScar({ actorId: who.actorId, companyCode: who.companyCode, roles: [], name: who.name }, id, version, dto, "PORTAL");
     return this.scar(who, id);
   }
+  // ── 평가표·공지(DEC-QMS-WEB-049-5) ──
+  // 본인 협력사의 최근 90일 지표와 최근 6개월 월별 추이만. 등급 산식 입력값 중 수량·건수와 비율만 내보내고 COPQ·구상 금액은 조회하지 않는다.
+  // ponytail: 납기 준수율은 입고 납기 데이터(ERP/MES 연계) 전에는 없음. SCAR 기한 내 응답률(scarOnTimeRate)이 응답률 지표.
+  async scorecard(who: Who) {
+    await this.own(who);
+    const actor = { actorId: who.actorId, companyCode: who.companyCode, roles: [], name: who.name };
+    const one = async (query: { from?: string; to?: string }) => {
+      const { ppm, scarOnTimeRate, scarClosureRate, grade, receivedQty, lotsInspected, lotsRejected, scarsIssued } = (await this.complaints.scorecard(actor, query, who.supplierCode)).suppliers[0];
+      return { ppm, scarOnTimeRate, scarClosureRate, grade, receivedQty, lotsInspected, lotsRejected, scarsIssued };
+    };
+    const now = new Date();
+    const months = Array.from({ length: 6 }, (_, k) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (5 - k), 1)));
+    const trend = await Promise.all(months.map(async (start) => {
+      const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
+      const { ppm, scarOnTimeRate, grade } = await one({ from: start.toISOString(), to: end.toISOString() });
+      return { month: start.toISOString().slice(0, 7), ppm, scarOnTimeRate, grade };
+    }));
+    return { ...(await one({})), trend };
+  }
+  async activeNotices(who: Who) { await this.own(who); return this.notices.forSupplier(who.companyCode, who.supplierCode); }
   async attachments(who: Who, id: string) { await this.own(who); return this.evidence.listForSupplier(who, id); }
   async attach(who: Who, id: string, file: UploadedScarFile | undefined, note?: string) { await this.own(who); return this.evidence.attach(who, id, file, note); }
 }
