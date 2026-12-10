@@ -1215,3 +1215,27 @@ model SupplierNotice {
   @@map("supplier_notices")
   @@schema("qms")
 }
+
+/// 협력사 알림(DEC-QMS-WEB-049-6). 포털 수신함 항목이자 메일 대기열. dedupeKey로 같은 사건의 중복 방지, 메일은 협력사별로 묶어 포털 링크만 보낸다.
+model SupplierMessage {
+  id             String    @id @db.Uuid
+  companyCode    String    @map("company_code")
+  supplierCode   String    @map("supplier_code")
+  kind           String
+  title          String
+  link           String
+  dedupeKey      String    @map("dedupe_key")
+  readAt         DateTime? @map("read_at") @db.Timestamptz(3)
+  emailStatus    String    @default("PENDING") @map("email_status")
+  emailAttempts  Int       @default(0) @map("email_attempts")
+  emailNextAt    DateTime  @default(now()) @map("email_next_at") @db.Timestamptz(3)
+  emailLastError String?   @map("email_last_error")
+  emailSentAt    DateTime? @map("email_sent_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([companyCode, supplierCode, dedupeKey])
+  @@index([companyCode, supplierCode, createdAt])
+  @@index([emailStatus, emailNextAt])
+  @@map("supplier_messages")
+  @@schema("qms")
+}
