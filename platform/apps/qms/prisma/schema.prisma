@@ -1196,3 +1196,22 @@ model ScarAttachment {
   @@map("scar_attachments")
   @@schema("qms")
 }
+
+/// 협력사 공지(DEC-QMS-WEB-049-5). supplierCode가 비면 전체 협력사 대상. 철회는 withdrawnAt만 채우고 행은 남긴다.
+model SupplierNotice {
+  id            String    @id @db.Uuid
+  companyCode   String    @map("company_code")
+  supplierCode  String?   @map("supplier_code")
+  title         String
+  body          String
+  expiresAt     DateTime? @map("expires_at") @db.Timestamptz(3)
+  withdrawnAt   DateTime? @map("withdrawn_at") @db.Timestamptz(3)
+  createdBy     String    @map("created_by")
+  createdByName String?   @map("created_by_name")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([companyCode, createdAt])
+  @@index([companyCode, supplierCode])
+  @@map("supplier_notices")
+  @@schema("qms")
+}

@@ -1,6 +1,6 @@
 // 협력사 마스터 API 입력 검증(DEC-QMS-WEB-049).
 import { Transform } from "class-transformer";
-import { IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from "class-validator";
+import { IsDateString, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from "class-validator";
 import { CERT_STANDARDS, SUPPLIER_STATUSES } from "./supplier.policy";
 
 const CODE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -42,4 +42,10 @@ export class RenewCertificateDto {
 }
 export class CertificateQueryDto {
   @IsOptional() @IsIn(["VALID", "EXPIRING", "EXPIRED"]) state?: string;
+}
+export class CreateNoticeDto {
+  @IsOptional() @Matches(CODE) supplierCode?: string;
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(200) title!: string;
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(4000) body!: string;
+  @IsOptional() @IsDateString() expiresAt?: string;
 }

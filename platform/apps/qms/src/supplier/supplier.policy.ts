@@ -20,3 +20,6 @@ export function certState(expiresOn: Date, now: Date): CertState {
   const left = day(expiresOn) - day(now);
   return left < 0 ? "EXPIRED" : left <= CERT_WARN_DAYS ? "EXPIRING" : "VALID";
 }
+
+// 공지 상태는 저장하지 않고 시각으로 계산한다(DEC-QMS-WEB-049-5).
+export const noticeState = (r: { expiresAt: Date | null; withdrawnAt: Date | null }, now = new Date()) => (r.withdrawnAt ? "WITHDRAWN" : r.expiresAt && r.expiresAt <= now ? "EXPIRED" : "ACTIVE");
