@@ -8,7 +8,7 @@ import type { ActorContext } from "../auth/qms-auth";
 import { PrismaService } from "../prisma/prisma";
 import { certState } from "./supplier.policy";
 
-export const MESSAGE_KINDS = ["SCAR_ISSUED", "SCAR_REJECTED", "SCAR_CLOSED", "NOTICE", "CERT_EXPIRING", "CERT_EXPIRED"] as const;
+export const MESSAGE_KINDS = ["SCAR_ISSUED", "SCAR_REJECTED", "SCAR_CLOSED", "NOTICE", "CERT_EXPIRING", "CERT_EXPIRED", "PPAP_DECIDED"] as const;
 export type NewMessage = { companyCode: string; supplierCode: string; kind: (typeof MESSAGE_KINDS)[number]; title: string; link: string; dedupeKey: string };
 type Db = Prisma.TransactionClient | PrismaService;
 const INBOX = { id: true, kind: true, title: true, link: true, createdAt: true, readAt: true } as const;

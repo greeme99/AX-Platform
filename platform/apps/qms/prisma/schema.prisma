@@ -1268,3 +1268,52 @@ model SupplierAudit {
   @@map("supplier_audits")
   @@schema("qms")
 }
+
+/// 협력사 PPAP 제출(DEC-QMS-WEB-049-8). 협력사(포털)가 올리고 사내 승인자가 결정한다. 반려는 DRAFT로 돌아가고 검토 이력은 reviews에 남는다.
+model SupplierPpap {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  supplierCode String @map("supplier_code") @db.VarChar(64)
+  partNo String @map("part_no") @db.VarChar(64)
+  partRevision String @map("part_revision") @db.VarChar(32)
+  level Int
+  reason String @db.VarChar(2000)
+  status String @default("DRAFT") @db.VarChar(12)
+  // [{ no, requirement, notApplicable, note }]
+  elements Json
+  // 추가만. [{ result, comment, reviewedAt, reviewedBy }]
+  reviews Json @default("[]")
+  submittedAt DateTime? @map("submitted_at") @db.Timestamptz(3)
+  submittedBy String? @map("submitted_by") @db.VarChar(100)
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(3)
+  decidedBy String? @map("decided_by") @db.VarChar(100)
+  version Int @default(1)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdByName String? @map("created_by_name") @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([companyCode, supplierCode, createdAt])
+  @@index([companyCode, status, createdAt])
+  @@map("supplier_ppaps")
+  @@schema("qms")
+}
+
+model SupplierPpapFile {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  ppapId String @map("ppap_id") @db.Uuid
+  elementNo Int @map("element_no")
+  fileName String @map("file_name") @db.VarChar(255)
+  fileMime String @map("file_mime") @db.VarChar(100)
+  fileSize Int @map("file_size")
+  fileSha256 String @map("file_sha256") @db.VarChar(64)
+  storageKey String @map("storage_key") @db.VarChar(300)
+  note String? @db.VarChar(1000)
+  uploadedBy String @map("uploaded_by") @db.VarChar(100)
+  uploadedByName String? @map("uploaded_by_name") @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([ppapId, elementNo, fileSha256])
+  @@index([ppapId, elementNo])
+  @@map("supplier_ppap_files")
+  @@schema("qms")
+}
