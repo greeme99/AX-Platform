@@ -31,3 +31,11 @@ export class PortalComplaintDto {
   @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(4000) description!: string;
   @IsIn(["MINOR", "MAJOR", "CRITICAL"]) severity!: string;
 }
+
+// 고객용 8D 요약. 필드 4개 외에는 받지 않는다(전역 forbidNonWhitelisted).
+export class CustomerSummaryDto {
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) problem!: string;
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) containment!: string;
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) rootCause!: string;
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) correctiveAction!: string;
+}

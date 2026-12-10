@@ -612,6 +612,10 @@ model Complaint {
   stages Json @default("{}")
   /// INTERNAL(사내 등록) | PORTAL(고객 포털 접수, DEC-QMS-WEB-050-2)
   channel String @default("INTERNAL") @db.VarChar(12)
+  /// 고객용 8D 요약 초안·공개(DEC-QMS-WEB-050-3). { problem, containment, rootCause, correctiveAction, preparedBy, preparedAt }. 공개 후에는 고칠 수 없다.
+  customerSummary Json? @map("customer_summary")
+  disclosedAt DateTime? @map("disclosed_at") @db.Timestamptz(3)
+  disclosedBy String? @map("disclosed_by") @db.VarChar(100)
   parentComplaintId String? @map("parent_complaint_id") @db.Uuid
   nonconformanceId String? @map("nonconformance_id") @db.Uuid
   createdBy String @map("created_by") @db.VarChar(100)

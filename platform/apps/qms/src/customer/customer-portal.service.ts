@@ -11,14 +11,18 @@ import { assertFileSignature, validateUpload } from "../document/document.policy
 import { DocumentStorage, sha256 } from "../document/document.storage";
 import { assertPortalExtension, complaintAttachmentKey, MAX_ATTACHMENTS_PER_COMPLAINT, MAX_OPEN_PORTAL_COMPLAINTS, PORTAL_MAX_BYTES } from "../portal/portal.policy";
 import { PrismaService } from "../prisma/prisma";
-import type { PortalComplaintDto } from "./customer.dto";
+import { parseVersion } from "../common/platform";
+import type { CustomerSummaryDto, PortalComplaintDto } from "./customer.dto";
+import { assertDisclosable, type CustomerSummary, type Sla, slaDue } from "./customer.policy";
 
 export type CustomerWho = { companyCode: string; customerCode: string; actorId: string; name?: string };
 export type UploadedComplaintFile = { originalname: string; size: number; buffer: Buffer };
 const isUniqueViolation = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 const PORTAL_FILE = { id: true, fileName: true, fileMime: true, fileSize: true, fileSha256: true, note: true, createdAt: true } as const;
 const INTERNAL_FILE = { ...PORTAL_FILE, complaintId: true, uploadedBy: true, uploadedByName: true } as const;
-const VIEW = { id: true, complaintNo: true, customerReference: true, lotNo: true, quantity: true, description: true, severity: true, receivedAt: true, status: true, channel: true, version: true } as const;
+const VIEW = { id: true, complaintNo: true, customerReference: true, lotNo: true, quantity: true, description: true, severity: true, receivedAt: true, status: true, channel: true, version: true, stages: true, customerSummary: true, disclosedAt: true } as const;
+const STAGE_COUNT = 9; // D0~D8
+const PORTAL_VISIBLE: Prisma.ComplaintWhereInput = { OR: [{ channel: "PORTAL" }, { disclosedAt: { not: null } }] };
 
 @Injectable()
 export class CustomerPortalService {
@@ -37,22 +41,36 @@ export class CustomerPortalService {
     return row;
   }
 
+  // 포털 보기: 허용 목록 필드만. 내부 단계 내용·담당자·연결은 숨기고 진행 개수·SLA 기한·공개된 8D 요약만 보인다.
+  // 사내 등록 불만은 '고객 공개' 처리된 것만 보이며 그때는 내부 설명 대신 요약의 problem을 설명으로 쓴다.
+  private view(row: { id: string; complaintNo: string; customerReference: string | null; lotNo: string | null; quantity: Prisma.Decimal | null; description: string; severity: "MINOR" | "MAJOR" | "CRITICAL"; receivedAt: Date; status: string; channel: string; version: number; stages: unknown; customerSummary: unknown; disclosedAt: Date | null }, sla: Sla) {
+    const summary = row.disclosedAt ? (row.customerSummary as CustomerSummary | null) : null;
+    const days = sla[row.severity];
+    return {
+      id: row.id, complaintNo: row.complaintNo, customerReference: row.customerReference, lotNo: row.lotNo, quantity: row.quantity,
+      description: row.channel === "PORTAL" ? row.description : (summary?.problem ?? ""),
+      severity: row.severity, receivedAt: row.receivedAt, status: row.status, version: row.version,
+      stagesCompleted: Object.keys((row.stages ?? {}) as object).length, stagesTotal: STAGE_COUNT,
+      due: { respondBy: slaDue(row.receivedAt, days.respondDays), containBy: slaDue(row.receivedAt, days.containDays), reportBy: slaDue(row.receivedAt, days.reportDays) },
+      customerSummary: summary ? { problem: summary.problem, containment: summary.containment, rootCause: summary.rootCause, correctiveAction: summary.correctiveAction, disclosedAt: row.disclosedAt } : null,
+    };
+  }
+
   async profile(who: CustomerWho) { const { code, name, contactEmail, sla } = await this.own(who); return { code, name, contactEmail, sla }; }
 
   async list(who: CustomerWho) {
-    await this.own(who);
-    return this.prisma.complaint.findMany({ where: { companyCode: who.companyCode, customerCode: who.customerCode, channel: "PORTAL" }, select: VIEW, orderBy: { receivedAt: "desc" }, take: 200 }).then((rows) => rows.map(({ channel: _c, ...r }) => r));
+    const c = await this.own(who);
+    return this.prisma.complaint.findMany({ where: { companyCode: who.companyCode, customerCode: who.customerCode, ...PORTAL_VISIBLE }, select: VIEW, orderBy: { receivedAt: "desc" }, take: 200 }).then((rows) => rows.map((r) => this.view(r, c.sla as unknown as Sla)));
   }
   async get(who: CustomerWho, id: string) {
-    await this.own(who);
-    const row = await this.prisma.complaint.findFirst({ where: { id, companyCode: who.companyCode, customerCode: who.customerCode, channel: "PORTAL" }, select: VIEW });
+    const c = await this.own(who);
+    const row = await this.prisma.complaint.findFirst({ where: { id, companyCode: who.companyCode, customerCode: who.customerCode, ...PORTAL_VISIBLE }, select: VIEW });
     if (!row) throw new NotFoundException("Complaint not found");
-    const { channel: _c, ...view } = row;
-    return view;
+    return this.view(row, c.sla as unknown as Sla);
   }
 
   async create(who: CustomerWho, dto: PortalComplaintDto) {
-    await this.own(who);
+    const owner = await this.own(who);
     const complaintNo = `PC-${new Date().toISOString().slice(2, 10).replace(/-/g, "")}-${randomBytes(4).toString("hex").toUpperCase()}`;
     return this.prisma.$transaction(async (tx) => {
       // 고객 행을 잠가 동시 접수의 상한 확인을 직렬화한다.
@@ -63,8 +81,7 @@ export class CustomerPortalService {
         select: VIEW,
       }).catch((error: unknown) => { throw isUniqueViolation(error) ? new ConflictException("Complaint number collision; retry") : error; });
       await this.platform.audit(this.actor(who), "CREATE", "Complaint", row.id, `${complaintNo} (portal)`, tx, { after: { complaintNo, customerCode: who.customerCode, severity: dto.severity, channel: "PORTAL" } });
-      const { channel: _c, ...view } = row;
-      return view;
+      return this.view(row, owner.sla as unknown as Sla);
     });
   }
 
@@ -120,5 +137,35 @@ export class CustomerPortalService {
     if (sha256(buffer) !== row.fileSha256) throw new ConflictException("Attachment integrity check failed");
     await this.platform.audit(actor, "DOWNLOAD", "Complaint", row.complaintId, `${row.fileName} sha256=${row.fileSha256}`);
     return { buffer, fileName: row.fileName, mime: row.fileMime, sha256: row.fileSha256 };
+  }
+
+  // ── 고객용 8D 요약 작성·공개(사내, DEC-QMS-WEB-050-3) ──
+  // 저장은 qms:engineer(작성자 = 저장한 사람), 공개는 qms:approver이며 작성자와 달라야 한다. 공개 후에는 요약을 고칠 수 없다.
+  async saveSummary(actor: ActorContext, id: string, rawVersion: string | undefined, dto: CustomerSummaryDto) {
+    const expected = parseVersion(rawVersion);
+    return this.prisma.$transaction(async (tx) => {
+      const row = await tx.complaint.findFirst({ where: { id, companyCode: actor.companyCode } });
+      if (!row) throw new NotFoundException("Complaint not found");
+      if (row.disclosedAt) throw new ConflictException("The customer summary is already disclosed and can no longer be changed");
+      if (row.version !== expected) throw new ConflictException("Version conflict");
+      const summary: CustomerSummary = { problem: dto.problem, containment: dto.containment, rootCause: dto.rootCause, correctiveAction: dto.correctiveAction, preparedBy: actor.actorId, preparedAt: new Date().toISOString() };
+      const result = await tx.complaint.updateMany({ where: { id, companyCode: actor.companyCode, version: expected, disclosedAt: null }, data: { customerSummary: summary as unknown as Prisma.InputJsonValue, version: { increment: 1 } } });
+      if (result.count !== 1) throw new ConflictException("Version conflict");
+      await this.platform.audit(actor, "UPDATE", "Complaint", id, "customer summary", tx, { after: { customerSummary: summary } });
+      return tx.complaint.findFirstOrThrow({ where: { id, companyCode: actor.companyCode } });
+    });
+  }
+  async disclose(actor: ActorContext, id: string, rawVersion: string | undefined) {
+    const expected = parseVersion(rawVersion);
+    return this.prisma.$transaction(async (tx) => {
+      const row = await tx.complaint.findFirst({ where: { id, companyCode: actor.companyCode } });
+      if (!row) throw new NotFoundException("Complaint not found");
+      if (row.version !== expected) throw new ConflictException("Version conflict");
+      assertDisclosable(row.customerSummary as CustomerSummary | null, row.disclosedAt, actor.actorId);
+      const result = await tx.complaint.updateMany({ where: { id, companyCode: actor.companyCode, version: expected, disclosedAt: null }, data: { disclosedAt: new Date(), disclosedBy: actor.actorId, version: { increment: 1 } } });
+      if (result.count !== 1) throw new ConflictException("Version conflict");
+      await this.platform.audit(actor, "DISCLOSE", "Complaint", id, "customer disclosure", tx);
+      return tx.complaint.findFirstOrThrow({ where: { id, companyCode: actor.companyCode } });
+    });
   }
 }
