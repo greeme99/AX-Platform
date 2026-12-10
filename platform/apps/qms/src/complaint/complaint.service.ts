@@ -201,19 +201,20 @@ export class ComplaintService {
 
   // ── 협력사 평가표 ──
   // PPM = 수입검사 Lot에 연결된 NCR 영향 수량 / 수입 수량 × 10⁶. SCAR는 기간 안에 발행된 것만 센다.
-  async scorecard(actor: ActorContext, query: ScorecardQueryDto) {
+  // only: 협력사 코드 하나로 좁힌다(포털 본인 평가표). 이때 COPQ·구상 금액은 조회도 노출도 하지 않는다(DEC-QMS-WEB-049-5).
+  async scorecard(actor: ActorContext, query: ScorecardQueryDto, only?: string) {
     const { start, end } = scorecardRange(query.from, query.to);
-    const lotWhere = { companyCode: actor.companyCode, inspectionType: "INCOMING" as const, supplierCode: { not: null }, createdAt: { gte: start, lt: end } };
+    const lotWhere = { companyCode: actor.companyCode, inspectionType: "INCOMING" as const, supplierCode: only ?? { not: null }, createdAt: { gte: start, lt: end } };
     const [lots, rejected, ncr, scars, costs] = await Promise.all([
       this.prisma.inspectionLot.groupBy({ by: ["supplierCode"], where: lotWhere, _count: { _all: true }, _sum: { quantity: true } }),
       this.prisma.inspectionLot.groupBy({ by: ["supplierCode"], where: { ...lotWhere, decision: "FAIL" }, _count: { _all: true } }),
       this.prisma.$queryRaw<{ supplier_code: string; qty: Prisma.Decimal | null }[]>`SELECT l.supplier_code, SUM(n.quantity) AS qty FROM qms.nonconformances n JOIN qms.inspection_lots l ON l.id = n.inspection_lot_id
-        WHERE n.company_code = ${actor.companyCode} AND l.company_code = ${actor.companyCode} AND l.inspection_type = 'INCOMING' AND l.supplier_code IS NOT NULL AND l.created_at >= ${start} AND l.created_at < ${end} GROUP BY l.supplier_code`,
-      this.prisma.scar.findMany({ where: { companyCode: actor.companyCode, createdAt: { gte: start, lt: end } }, select: { supplierCode: true, dueAt: true, firstRespondedAt: true, status: true }, take: 20_000 }),
-      this.copq.supplierCosts(actor.companyCode, start, end),
+        WHERE n.company_code = ${actor.companyCode} AND l.company_code = ${actor.companyCode} AND l.inspection_type = 'INCOMING' AND l.supplier_code IS NOT NULL AND (${only ?? null}::text IS NULL OR l.supplier_code = ${only ?? null}) AND l.created_at >= ${start} AND l.created_at < ${end} GROUP BY l.supplier_code`,
+      this.prisma.scar.findMany({ where: { companyCode: actor.companyCode, createdAt: { gte: start, lt: end }, ...(only ? { supplierCode: only } : {}) }, select: { supplierCode: true, dueAt: true, firstRespondedAt: true, status: true }, take: 20_000 }),
+      only ? Promise.resolve(new Map<string, never>()) : this.copq.supplierCosts(actor.companyCode, start, end),
     ]);
     const now = Date.now();
-    const suppliers = new Set<string>([...lots.map((l) => l.supplierCode!), ...scars.map((s) => s.supplierCode), ...costs.keys()]);
+    const suppliers = new Set<string>([...(only ? [only] : []), ...lots.map((l) => l.supplierCode!), ...scars.map((s) => s.supplierCode), ...costs.keys()]);
     const rows = [...suppliers].map((code) => {
       const lot = lots.find((l) => l.supplierCode === code);
       const mine = scars.filter((s) => s.supplierCode === code);
@@ -227,7 +228,7 @@ export class ComplaintService {
           scarsIssued: mine.length, scarsDue: due.length, scarsOnTime: mine.filter((s) => s.firstRespondedAt && s.firstRespondedAt.getTime() <= s.dueAt.getTime()).length, scarsClosed: mine.filter((s) => s.status === "CLOSED").length,
         }),
         // DEC-QMS-WEB-045: 협력사 귀책 실패 비용(COPQ)·구상 청구/회수(면제 제외). 등급 산식에는 넣지 않는다.
-        ...(costs.get(code) ?? { copqAmount: 0, chargebackClaimed: 0, chargebackRecovered: 0 }),
+        ...(only ? {} : (costs.get(code) ?? { copqAmount: 0, chargebackClaimed: 0, chargebackRecovered: 0 })),
       };
     });
     rows.sort((a, b) => (b.ppm ?? -1) - (a.ppm ?? -1) || a.supplierCode.localeCompare(b.supplierCode));
