@@ -131,4 +131,60 @@ await step("종결된 불만에는 첨부 불가, 비활성화된 고객은 접�
   await expect(403, pb("GET", "customer-portal/complaints"), "disabled customer");
 });
 
-console.log(`customer-portal-e2e: ${passed}/8 passed`);
+await step("상태·SLA: 진행 단계 수·기한이 보이고 단계 완료가 반영된다, 내부 필드 비노출", async () => {
+  const v = ok(await pa("GET", `customer-portal/complaints/${ca.id}`), "get");
+  assert.equal(v.stagesCompleted, 0); assert.equal(v.stagesTotal, 9);
+  const base = new Date(v.receivedAt).getTime();
+  assert.equal(new Date(v.due.respondBy).getTime() - base, 2 * 86400000); // 기본 SLA MAJOR 2·5·20
+  assert.equal(new Date(v.due.reportBy).getTime() - base, 20 * 86400000);
+  assert.equal(v.customerSummary, null);
+  for (const k of ["stages", "channel", "createdBy", "disclosedBy", "nonconformanceId", "parentComplaintId"]) assert.ok(!(k in v), `leaked ${k}`);
+  const internal = ok(await call("qms.engineer", "GET", `complaints/${ca.id}`), "internal");
+  ok(await call("qms.engineer", "POST", `complaints/${ca.id}/stages/D0`, { body: { summary: "D0 내부 서술" }, version: internal.version }), "D0");
+  const after = ok(await pa("GET", `customer-portal/complaints/${ca.id}`), "get 2");
+  assert.equal(after.stagesCompleted, 1); assert.ok(!JSON.stringify(after).includes("D0 내부 서술"));
+});
+
+const summaryBody = { problem: "외관 스크래치", containment: "재고 전수 선별", rootCause: "포장 공정 마찰", correctiveAction: "포장 트레이 교체" };
+await step("고객 공개: 작성(engineer)→다른 승인자 공개→포털 노출, 사내 등록 불만도 공개 후에만 보임", async () => {
+  const inner = ok(await call("qms.engineer", "POST", "complaints", { body: { complaintNo: `DI-${run}`, customerCode: A, description: "내부 비공개 메모: 원가 문제", severity: "MINOR", receivedAt: new Date().toISOString() } }), "internal create");
+  await expect(422, call("qms.approver", "POST", `complaints/${inner.id}/disclose`, { version: inner.version }), "no summary");
+  await expect(403, call("qms.viewer", "PUT", `complaints/${inner.id}/customer-summary`, { body: summaryBody, version: inner.version }), "viewer save");
+  await expect(401, send(await portalToken({ customer: A }), "PUT", `complaints/${inner.id}/customer-summary`, { body: summaryBody, version: inner.version }), "portal save");
+  await expect(400, call("qms.engineer", "PUT", `complaints/${inner.id}/customer-summary`, { body: { ...summaryBody, internalCost: "100" }, version: inner.version }), "extra field");
+  await expect(400, call("qms.engineer", "PUT", `complaints/${inner.id}/customer-summary`, { body: { ...summaryBody, rootCause: " " }, version: inner.version }), "blank field");
+  let row = ok(await call("qms.allrounder", "PUT", `complaints/${inner.id}/customer-summary`, { body: summaryBody, version: inner.version }), "save");
+  assert.equal(row.version, inner.version + 1);
+  await expect(409, call("qms.allrounder", "PUT", `complaints/${inner.id}/customer-summary`, { body: summaryBody, version: inner.version }), "stale save");
+  await expect(404, pa("GET", `customer-portal/complaints/${inner.id}`), "hidden before disclosure");
+  await expect(403, call("qms.allrounder", "POST", `complaints/${inner.id}/disclose`, { version: row.version }), "self disclosure");
+  await expect(403, call("qms.engineer", "POST", `complaints/${inner.id}/disclose`, { version: row.version }), "engineer is not approver");
+  await expect(409, call("qms.approver", "POST", `complaints/${inner.id}/disclose`, { version: inner.version }), "stale disclose");
+  row = ok(await call("qms.approver", "POST", `complaints/${inner.id}/disclose`, { version: row.version }), "disclose");
+  assert.ok(row.disclosedAt && row.disclosedBy);
+  const v = ok(await pa("GET", `customer-portal/complaints/${inner.id}`), "portal get");
+  assert.equal(v.description, "외관 스크래치"); assert.ok(!JSON.stringify(v).includes("원가"));
+  assert.equal(v.customerSummary.rootCause, "포장 공정 마찰"); assert.ok(v.customerSummary.disclosedAt);
+  for (const k of ["preparedBy", "disclosedBy", "channel"]) assert.ok(!(k in v.customerSummary) && !(k in v), `leaked ${k}`);
+  assert.ok(ok(await pa("GET", "customer-portal/complaints"), "list").some((c) => c.id === inner.id));
+  const C = `CC${run}`;
+  ok(await call("qms.engineer", "POST", "customers", { body: { code: C, name: "고객 C", contactEmail: "c@example.com", portalEnabled: true } }), "customer C");
+  await expect(404, as(C)("GET", `customer-portal/complaints/${inner.id}`), "other customer");
+  await expect(409, call("qms.allrounder", "PUT", `complaints/${inner.id}/customer-summary`, { body: summaryBody, version: row.version }), "edit after disclosure");
+  await expect(409, call("qms.approver", "POST", `complaints/${inner.id}/disclose`, { version: row.version }), "re-disclose");
+  // 공개된 사내 불만에는 고객이 증빙을 올릴 수 없다(포털 접수 불만 전용)
+  await expect(404, pa("POST", `customer-portal/complaints/${inner.id}/attachments`, { form: file("x.pdf", pdf("disc")) }), "attach to disclosed internal");
+});
+
+await step("포털 접수 불만 공개: 동시 공개는 한 번만 성공", async () => {
+  const D = `CD${run}`, pd = as(D);
+  ok(await call("qms.engineer", "POST", "customers", { body: { code: D, name: "고객 D", contactEmail: "c@example.com", portalEnabled: true } }), "customer D");
+  const c = ok(await pd("POST", "customer-portal/complaints", { body: { ...intake, description: "공개 경합" } }), "create");
+  const row = ok(await call("qms.engineer", "GET", `complaints/${c.id}`), "get");
+  const saved = ok(await call("qms.engineer", "PUT", `complaints/${c.id}/customer-summary`, { body: summaryBody, version: row.version }), "save");
+  const rs = await Promise.all([1, 2, 3].map(() => call("qms.approver", "POST", `complaints/${c.id}/disclose`, { version: saved.version })));
+  assert.equal(rs.filter((r) => r.status === 201 || r.status === 200).length, 1, JSON.stringify(rs.map((r) => r.status)));
+  assert.equal(ok(await pd("GET", `customer-portal/complaints/${c.id}`), "portal").customerSummary.problem, "외관 스크래치");
+});
+
+console.log(`customer-portal-e2e: ${passed}/11 passed`);

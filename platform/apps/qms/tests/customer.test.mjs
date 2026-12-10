@@ -28,3 +28,12 @@ test("rejects missing severity, non-integer, out-of-range and misordered days", 
 test("slaDue adds calendar days", () => {
   assert.equal(slaDue(new Date("2026-12-01T00:00:00Z"), 3).toISOString(), "2026-12-04T00:00:00.000Z");
 });
+
+import { assertDisclosable } from "../dist/customer/customer.policy.js";
+const sum = { problem: "p", containment: "c", rootCause: "r", correctiveAction: "a", preparedBy: "u1", preparedAt: "2026-12-11T00:00:00Z" };
+test("disclosure needs a summary, a different approver and no earlier disclosure", () => {
+  assert.throws(() => assertDisclosable(null, null, "u2"), /summary must be saved/);
+  assert.throws(() => assertDisclosable(sum, null, "u1"), /preparer/);
+  assert.throws(() => assertDisclosable(sum, new Date(), "u2"), /already disclosed/);
+  assert.equal(assertDisclosable(sum, null, "u2"), sum);
+});
