@@ -8,6 +8,8 @@ import { PrismaService } from "../prisma/prisma";
 import { CertificateService } from "../supplier/certificate.service";
 import { SupplierMessageService } from "../supplier/message.service";
 import { NoticeService } from "../supplier/notice.service";
+import type { PpapCreateDto, PpapElementDto } from "../supplier/supplier.dto";
+import { SupplierPpapService, type UploadedPpapFile } from "../supplier/ppap-submission.service";
 
 type Who = PortalWho;
 type Stored = { containment: string; rootCause: string; correctiveAction: string; preventiveAction?: string; respondedAt: string; channel?: string };
@@ -15,7 +17,7 @@ type Review = { result: string; comment: string | null; reviewedAt: string };
 
 @Injectable()
 export class PortalService {
-  constructor(private readonly prisma: PrismaService, private readonly certs: CertificateService, private readonly complaints: ComplaintService, private readonly evidence: ScarEvidenceService, private readonly notices: NoticeService, private readonly msgs: SupplierMessageService) {}
+  constructor(private readonly prisma: PrismaService, private readonly certs: CertificateService, private readonly complaints: ComplaintService, private readonly evidence: ScarEvidenceService, private readonly notices: NoticeService, private readonly msgs: SupplierMessageService, private readonly ppap: SupplierPpapService) {}
 
   private async own(who: Who) {
     const s = await this.prisma.supplier.findFirst({ where: { companyCode: who.companyCode, code: who.supplierCode }, select: { id: true, code: true, name: true, status: true, contactEmail: true } });
@@ -82,4 +84,12 @@ export class PortalService {
   async activeNotices(who: Who) { await this.own(who); return this.notices.forSupplier(who.companyCode, who.supplierCode); }
   async attachments(who: Who, id: string) { await this.own(who); return this.evidence.listForSupplier(who, id); }
   async attach(who: Who, id: string, file: UploadedScarFile | undefined, note?: string) { await this.own(who); return this.evidence.attach(who, id, file, note); }
+  // ── PPAP 제출(DEC-QMS-WEB-049-8) ──
+  async ppapCreate(who: Who, dto: PpapCreateDto) { await this.own(who); return this.ppap.create(who, dto); }
+  async ppapList(who: Who) { await this.own(who); return this.ppap.listFor(who); }
+  async ppapGet(who: Who, id: string) { await this.own(who); return this.ppap.getFor(who, id); }
+  async ppapElement(who: Who, id: string, no: number, v: string | undefined, dto: PpapElementDto) { await this.own(who); return this.ppap.setElement(who, id, no, v, dto); }
+  async ppapAttach(who: Who, id: string, no: number, file: UploadedPpapFile | undefined, note?: string) { await this.own(who); return this.ppap.attach(who, id, no, file, note); }
+  async ppapRemoveFile(who: Who, id: string, fileId: string) { await this.own(who); return this.ppap.removeFile(who, id, fileId); }
+  async ppapSubmit(who: Who, id: string, v: string | undefined) { await this.own(who); return this.ppap.submit(who, id, v); }
 }

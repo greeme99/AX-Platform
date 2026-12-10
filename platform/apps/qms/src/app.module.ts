@@ -31,6 +31,7 @@ import { SupplierMessageService } from "./supplier/message.service";
 import { NoticeService } from "./supplier/notice.service";
 import { SupplierService } from "./supplier/supplier.service";
 import { SupplierAuditService } from "./supplier/sqa.service";
+import { SupplierPpapService } from "./supplier/ppap-submission.service";
 import { ApqpController } from "./apqp/apqp.controller";
 import { ApqpService } from "./apqp/apqp.service";
 import { PpapService } from "./apqp/ppap.service";
@@ -58,6 +59,6 @@ import { SpcService } from "./spc/spc.service";
 
 @Module({
   imports: [PrismaModule], controllers: [HealthController, QualityController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, QualityPlanController, AssistantController, NotificationController, ReferenceController, ReliabilityController, TrainingController, ChangeController, CopqController, ApqpController, SupplierController, PortalController],
-  providers: [ArchiveRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, NotificationService, NotificationRelay, ReliabilityService, TrainingService, ChangeService, CopqService, ApqpService, PpapService, SupplierService, CertificateService, NoticeService, SupplierAuditService, SupplierMessageService, SupplierMessageRelay, PortalService, ScarEvidenceService, PlmProductClient, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
+  providers: [ArchiveRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, NotificationService, NotificationRelay, ReliabilityService, TrainingService, ChangeService, CopqService, ApqpService, PpapService, SupplierService, CertificateService, NoticeService, SupplierAuditService, SupplierPpapService, SupplierMessageService, SupplierMessageRelay, PortalService, ScarEvidenceService, PlmProductClient, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
 })
 export class AppModule {}
