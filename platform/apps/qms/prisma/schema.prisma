@@ -1239,3 +1239,32 @@ model SupplierMessage {
   @@map("supplier_messages")
   @@schema("qms")
 }
+
+/// 협력사 감사(SQA, DEC-QMS-WEB-049-7). 점검표·지적은 감사 행의 JSON(추가·수정은 version 확인), 지적→SCAR 전환은 지적에 scarId로 남긴다.
+model SupplierAudit {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  auditNo String @map("audit_no") @db.VarChar(64)
+  supplierCode String @map("supplier_code") @db.VarChar(64)
+  title String @db.VarChar(300)
+  scope String @db.VarChar(2000)
+  plannedDate DateTime @map("planned_date") @db.Date
+  status String @default("PLANNED") @db.VarChar(16)
+  checklist Json
+  findings Json @default("[]")
+  leadAuditorId String @map("lead_auditor_id") @db.VarChar(100)
+  startedAt DateTime? @map("started_at") @db.Timestamptz(3)
+  startedBy String? @map("started_by") @db.VarChar(100)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  completedBy String? @map("completed_by") @db.VarChar(100)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(3)
+  closedBy String? @map("closed_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, auditNo])
+  @@index([companyCode, supplierCode, plannedDate])
+  @@index([companyCode, status, plannedDate])
+  @@map("supplier_audits")
+  @@schema("qms")
+}
