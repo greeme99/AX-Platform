@@ -2,19 +2,29 @@
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Query, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/qms-auth";
 import { actorContext, RequireQmsRole } from "../auth/qms-auth";
-import { CertificateQueryDto, CreateCertificateDto, CreateNoticeDto, CreateSupplierDto, MessageQueryDto, RenewCertificateDto, StatusDecisionDto, StatusRequestDto, SupplierQueryDto, UpdateSupplierDto } from "./supplier.dto";
+import { AnswerSqaDto, CertificateQueryDto, CreateCertificateDto, CreateNoticeDto, CreateSupplierDto, MessageQueryDto, RenewCertificateDto, StatusDecisionDto, StatusRequestDto, CreateSupplierAuditDto, SqaFindingDto, SqaScarDto, SupplierAuditQueryDto, SupplierQueryDto, UpdateSupplierDto } from "./supplier.dto";
 import { CertificateService } from "./certificate.service";
 import { SupplierMessageService } from "./message.service";
 import { NoticeService } from "./notice.service";
 import { SupplierService } from "./supplier.service";
+import { SupplierAuditService } from "./sqa.service";
 
 const uuid = new ParseUUIDPipe();
 const READERS = ["qms:engineer", "qms:reviewer", "qms:approver", "qms:effectiveness-reviewer", "qms:viewer", "qms:inspector"] as const;
 
 @Controller()
 export class SupplierController {
-  constructor(private readonly suppliers: SupplierService, private readonly certs: CertificateService, private readonly notices: NoticeService, private readonly messages: SupplierMessageService) {}
+  constructor(private readonly suppliers: SupplierService, private readonly certs: CertificateService, private readonly notices: NoticeService, private readonly messages: SupplierMessageService, private readonly sqa: SupplierAuditService) {}
 
+  @Get("supplier-audits") @RequireQmsRole(...READERS) sqaList(@Req() r: AuthenticatedRequest, @Query() q: SupplierAuditQueryDto) { return this.sqa.list(actorContext(r), q); }
+  @Post("supplier-audits") @RequireQmsRole("qms:engineer") sqaCreate(@Req() r: AuthenticatedRequest, @Body() d: CreateSupplierAuditDto) { return this.sqa.create(actorContext(r), d); }
+  @Get("supplier-audits/:id") @RequireQmsRole(...READERS) sqaGet(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.sqa.get(actorContext(r), id); }
+  @Post("supplier-audits/:id/start") @RequireQmsRole("qms:engineer") sqaStart(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string) { return this.sqa.start(actorContext(r), id, v); }
+  @Post("supplier-audits/:id/checklist/:code") @RequireQmsRole("qms:engineer") sqaAnswer(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Param("code") code: string, @Headers("if-match-version") v: string, @Body() d: AnswerSqaDto) { return this.sqa.answer(actorContext(r), id, code, v, d); }
+  @Post("supplier-audits/:id/findings") @RequireQmsRole("qms:engineer") sqaFinding(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string, @Body() d: SqaFindingDto) { return this.sqa.addFinding(actorContext(r), id, v, d); }
+  @Post("supplier-audits/:id/findings/:no/scar") @RequireQmsRole("qms:engineer") sqaScar(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Param("no") no: string, @Headers("if-match-version") v: string, @Body() d: SqaScarDto) { return this.sqa.toScar(actorContext(r), id, no, v, d); }
+  @Post("supplier-audits/:id/complete") @RequireQmsRole("qms:engineer") sqaComplete(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string) { return this.sqa.complete(actorContext(r), id, v); }
+  @Post("supplier-audits/:id/close") @RequireQmsRole("qms:approver") sqaClose(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string) { return this.sqa.close(actorContext(r), id, v); }
   @Get("suppliers") @RequireQmsRole(...READERS) list(@Req() r: AuthenticatedRequest, @Query() q: SupplierQueryDto) { return this.suppliers.list(actorContext(r), q); }
   @Post("suppliers") @RequireQmsRole("qms:engineer") create(@Req() r: AuthenticatedRequest, @Body() d: CreateSupplierDto) { return this.suppliers.create(actorContext(r), d); }
   @Get("suppliers/unregistered-codes") @RequireQmsRole("qms:engineer", "qms:reviewer", "qms:approver", "qms:viewer") unregistered(@Req() r: AuthenticatedRequest) { return this.suppliers.unregisteredCodes(actorContext(r)); }
