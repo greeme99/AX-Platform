@@ -97,3 +97,6 @@ QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/p10-e2e.mjs
 # P11 BI 뷰·롤 권한 시험. API 불필요, DATABASE_URL(qms 소유자)만 필요. 시험용 비밀번호는 스크립트가 무작위 생성해 bi/apply-bi.mjs에 env로만 넘기고, 매핑 없는 시험 롤 qms_ro_zz는 끝에 DROP한다. 접속 지연이 커서 수 분 걸릴 수 있다.
 DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connect_timeout=30&pool_timeout=90" node tests/e2e/p11-bi-e2e.mjs
 # 운영 적용: bi/README.md(QMS_BI_ROLES, QMS_BI_PASSWORD_<회사>). 대시보드 질의는 AX-QMS/domains/core/g2-web/bi-dashboards.md.
+
+## customer-e2e (DEC-QMS-WEB-050-1)
+고객 마스터·SLA. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/customer-e2e.mjs`
