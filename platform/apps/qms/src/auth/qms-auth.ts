@@ -29,6 +29,12 @@ export function portalSupplier(request: AuthenticatedRequest) {
   return { companyCode: p.companyCode, supplierCode: p.supplierCode, actorId: p.actorId, name: p.name };
 }
 
+export function portalCustomer(request: AuthenticatedRequest) {
+  const p = portalIdentity(request);
+  if (!p.customerCode) throw new ForbiddenException("customer_code claim is required");
+  return { companyCode: p.companyCode, customerCode: p.customerCode, actorId: p.actorId, name: p.name };
+}
+
 function tokenPartnerCode(token: string, claim: "supplier_code" | "customer_code"): string | undefined {
   try {
     const payload = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as Record<string, unknown>;

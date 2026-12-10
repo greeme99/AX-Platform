@@ -5,6 +5,8 @@ import { UnprocessableEntityException } from "@nestjs/common";
 export const PORTAL_EXTENSIONS = ["pdf", "png", "jpg", "jpeg", "xlsx"] as const;
 export const PORTAL_MAX_BYTES = 10 * 1024 * 1024;
 export const MAX_ATTACHMENTS_PER_SCAR = 20;
+export const MAX_ATTACHMENTS_PER_COMPLAINT = 10;
+export const MAX_OPEN_PORTAL_COMPLAINTS = 100; // 고객당 열린 포털 불만 상한
 
 export function assertPortalExtension(ext: string) {
   if (!(PORTAL_EXTENSIONS as readonly string[]).includes(ext)) throw new UnprocessableEntityException(`Portal accepts only ${PORTAL_EXTENSIONS.join(", ")} files`);
@@ -14,4 +16,9 @@ export function assertPortalExtension(ext: string) {
 export function scarAttachmentKey(companyCode: string, scarId: string, contentSha256: string): string {
   if (!/^[A-Za-z0-9_-]{1,32}$/.test(companyCode) || !/^[0-9a-f-]{36}$/i.test(scarId) || !/^[0-9a-f]{64}$/.test(contentSha256)) throw new UnprocessableEntityException("Invalid storage key");
   return `${companyCode}/scar/${scarId}/${contentSha256}.bin`;
+}
+
+export function complaintAttachmentKey(companyCode: string, complaintId: string, contentSha256: string): string {
+  if (!/^[A-Za-z0-9_-]{1,32}$/.test(companyCode) || !/^[0-9a-f-]{36}$/i.test(complaintId) || !/^[0-9a-f]{64}$/.test(contentSha256)) throw new UnprocessableEntityException("Invalid storage key");
+  return `${companyCode}/complaint/${complaintId}/${contentSha256}.bin`;
 }

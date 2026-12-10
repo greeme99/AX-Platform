@@ -610,6 +610,8 @@ model Complaint {
   status String @default("OPEN") @db.VarChar(16)
   // { D0: { summary, completedAt, completedBy }, ... } — 완료된 단계만 기록한다.
   stages Json @default("{}")
+  /// INTERNAL(사내 등록) | PORTAL(고객 포털 접수, DEC-QMS-WEB-050-2)
+  channel String @default("INTERNAL") @db.VarChar(12)
   parentComplaintId String? @map("parent_complaint_id") @db.Uuid
   nonconformanceId String? @map("nonconformance_id") @db.Uuid
   createdBy String @map("created_by") @db.VarChar(100)
@@ -1334,5 +1336,25 @@ model Customer {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
   @@unique([companyCode, code])
   @@map("customers")
+  @@schema("qms")
+}
+
+/// 고객 불만 증빙 첨부(DEC-QMS-WEB-050-2). 고객(포털)이 올리고 내려받기는 사내 역할만 한다. 같은 내용은 불만당 1건.
+model ComplaintAttachment {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  complaintId String @map("complaint_id") @db.Uuid
+  fileName String @map("file_name") @db.VarChar(255)
+  fileMime String @map("file_mime") @db.VarChar(100)
+  fileSize Int @map("file_size")
+  fileSha256 String @map("file_sha256") @db.VarChar(64)
+  storageKey String @map("storage_key") @db.VarChar(300)
+  note String? @db.VarChar(1000)
+  uploadedBy String @map("uploaded_by") @db.VarChar(100)
+  uploadedByName String? @map("uploaded_by_name") @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([complaintId, fileSha256])
+  @@index([complaintId, createdAt])
+  @@map("complaint_attachments")
   @@schema("qms")
 }
