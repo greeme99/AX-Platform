@@ -56,6 +56,8 @@ QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-e2e.mjs
 QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-scar-e2e.mjs
 # 협력사 포털 평가표·공지(DEC-QMS-WEB-049-5). 수입검사 Lot에 PLM 제품이 필요해 4071.
 QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-notice-e2e.mjs
+# 협력사 알림(DEC-QMS-WEB-049-6). Mock SMTP(node tests/e2e/mock-smtp.mjs, 4025/4026)와, API에 SMTP_HOST=127.0.0.1 SMTP_PORT=4025 SMTP_FROM=qms@ax.example.test PORTAL_MAIL_POLL_MS=1000 PORTAL_MAIL_BACKOFF_MS=1000 PORTAL_CERT_SCAN_MS=2000 환경이 필요하다(4071).
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-message-e2e.mjs
 # DEC-031/032 열람 범위·사용자명·PLM 제품 연계. Mock PLM(4041)과 PLM 연계를 켠 API(4071)가 따로 필요하다.
 node tests/e2e/mock-plm.mjs
 PORT=4071 PLM_API_BASE_URL=http://127.0.0.1:4041/api/v1 PLM_TOKEN_URL=http://127.0.0.1:4041/token PLM_CLIENT_ID=svc-qms-plm PLM_CLIENT_SECRET=mock-plm-secret PLM_SITE_IDS="1000=SITE-1000-A" <3번과 같은 환경> node dist/main.js
