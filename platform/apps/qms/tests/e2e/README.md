@@ -103,3 +103,6 @@ DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connec
 
 ## customer-portal-e2e (DEC-QMS-WEB-050-2)
 고객 포털 불만 접수·첨부. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/customer-portal-e2e.mjs`
+
+## customer-inquiry-e2e (DEC-QMS-WEB-050-4)
+고객 추가 정보 요청·회신. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/customer-inquiry-e2e.mjs`
