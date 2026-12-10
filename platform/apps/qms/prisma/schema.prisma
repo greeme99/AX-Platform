@@ -1317,3 +1317,22 @@ model SupplierPpapFile {
   @@map("supplier_ppap_files")
   @@schema("qms")
 }
+
+/// 고객 마스터·SLA(DEC-QMS-WEB-050-1). 불만의 문자열 customerCode는 그대로 두고 마스터는 참조용이다. sla는 심각도별 {respondDays,containDays,reportDays}.
+model Customer {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  code String @db.VarChar(64)
+  name String @db.VarChar(300)
+  contactEmail String? @map("contact_email") @db.VarChar(254)
+  portalEnabled Boolean @default(false) @map("portal_enabled")
+  active Boolean @default(true)
+  sla Json
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, code])
+  @@map("customers")
+  @@schema("qms")
+}
