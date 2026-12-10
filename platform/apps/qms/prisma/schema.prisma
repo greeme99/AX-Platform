@@ -1362,3 +1362,22 @@ model ComplaintAttachment {
   @@map("complaint_attachments")
   @@schema("qms")
 }
+
+/// 고객 추가 정보 요청·회신(DEC-QMS-WEB-050-4). 사내가 묻고 고객이 포털에서 한 번 답한다(OPEN → ANSWERED).
+model ComplaintInquiry {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  complaintId String @map("complaint_id") @db.Uuid
+  question String @db.VarChar(2000)
+  status String @default("OPEN") @db.VarChar(10)
+  answer String? @db.VarChar(4000)
+  askedBy String @map("asked_by") @db.VarChar(100)
+  askedByName String? @map("asked_by_name") @db.VarChar(200)
+  askedAt DateTime @default(now()) @map("asked_at") @db.Timestamptz(3)
+  answeredBy String? @map("answered_by") @db.VarChar(100)
+  answeredByName String? @map("answered_by_name") @db.VarChar(200)
+  answeredAt DateTime? @map("answered_at") @db.Timestamptz(3)
+  @@index([complaintId, askedAt])
+  @@map("complaint_inquiries")
+  @@schema("qms")
+}
