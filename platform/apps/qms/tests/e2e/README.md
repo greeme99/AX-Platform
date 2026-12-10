@@ -60,6 +60,8 @@ QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-notice-e2e.mjs
 QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-message-e2e.mjs
 # 협력사 감사 SQA(DEC-QMS-WEB-049-7). 계획→점검표→지적→SCAR 전환→종결·직무분리.
 QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/sqa-e2e.mjs
+# 협력사 PPAP 제출 접수(DEC-QMS-WEB-049-8). 포털 초안→파일·N/A→제출→사내 결정(반려 시 초안 복귀)·내려받기.
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-ppap-e2e.mjs
 # DEC-031/032 열람 범위·사용자명·PLM 제품 연계. Mock PLM(4041)과 PLM 연계를 켠 API(4071)가 따로 필요하다.
 node tests/e2e/mock-plm.mjs
 PORT=4071 PLM_API_BASE_URL=http://127.0.0.1:4041/api/v1 PLM_TOKEN_URL=http://127.0.0.1:4041/token PLM_CLIENT_ID=svc-qms-plm PLM_CLIENT_SECRET=mock-plm-secret PLM_SITE_IDS="1000=SITE-1000-A" <3번과 같은 환경> node dist/main.js
