@@ -159,7 +159,7 @@ export class MdmSyncConsumer {
             },
           });
 
-      const payload: CustomerUpdatedPayload & { erpCustomerId: string } = {
+      const payload: CustomerUpdatedPayload = {
         id: saved.id,
         erpCustomerId: saved.id,
         customerCode: saved.customerCode,
@@ -168,6 +168,7 @@ export class MdmSyncConsumer {
         currency: saved.currency,
         creditLimit: saved.creditLimit.toString(),
         status: saved.status,
+        version: Math.floor(eventTime.getTime() / 1000),
         updatedAt: eventTime.toISOString(),
       };
       await this.events.enqueue(tx, ERP_EVENT_TYPES.CUSTOMER_UPDATED, payload);

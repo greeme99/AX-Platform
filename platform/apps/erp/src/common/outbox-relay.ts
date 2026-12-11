@@ -82,9 +82,14 @@ export class OutboxRelay {
   }
 
   private async forward(url: string, payload: unknown): Promise<void> {
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    const secret = process.env.INTERNAL_EVENT_SECRET?.trim();
+    if (secret) {
+      headers['x-internal-event-secret'] = secret;
+    }
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers,
       body: JSON.stringify(payload),
     });
     if (!res.ok) {

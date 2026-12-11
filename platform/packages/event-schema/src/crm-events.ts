@@ -6,6 +6,7 @@ import type { DomainEventEnvelope } from "./index.js";
 
 export interface LeadQualifiedPayload {
   leadId: string;
+  prospectName?: string;
   companyCode: string;
   contactId?: string;
   source?: string;
@@ -15,8 +16,12 @@ export interface LeadQualifiedPayload {
 export interface OpportunityWonPayload {
   opportunityId: string;
   companyCode: string;
-  customerRef?: string; // ERP 고객 식별자 참조(원본은 ERP)
-  amount: string; // Decimal 문자열
+  erpCustomerId?: string; // ERP 고객 UUID (AX-CRM 정본 필드)
+  /** @deprecated erpCustomerId 사용 권장 */
+  customerRef?: string;
+  expectedAmount?: string; // Decimal 문자열 (AX-CRM 정본 필드)
+  /** @deprecated expectedAmount 사용 권장 */
+  amount?: string;
   currency: string;
   wonAt: string;
 }
@@ -26,36 +31,56 @@ export interface ErpHandoffRequestedPayload {
   handoffId: string;
   opportunityId: string;
   companyCode: string;
+  erpCustomerId?: string; // ERP 고객 UUID (AX-CRM 정본 필드)
+  handoffType?: "QUOTATION" | "SALES_ORDER";
+  /** @deprecated erpCustomerId 사용 권장 */
   customerRef?: string;
   requestedAt: string;
 }
 
 export interface InteractionRecordedPayload {
   interactionId: string;
-  contactId: string;
-  channel: string; // CALL, EMAIL, MEETING 등
+  companyCode?: string;
+  erpCustomerId?: string;
+  contactId?: string;
+  opportunityId?: string;
+  channel: string; // MEETING, PHONE, EMAIL, NOTE 등
   occurredAt: string;
 }
 
 export interface ServiceRequestPayload {
   serviceRequestId: string;
-  contactId: string;
   companyCode: string;
+  erpCustomerId?: string;
+  contactId?: string;
+  priority?: "LOW" | "NORMAL" | "HIGH" | "CRITICAL";
   subject?: string;
-  status: "OPENED" | "RESOLVED";
-  occurredAt: string;
+  status?: "OPENED" | "RESOLVED";
+  openedAt?: string;
+  resolutionCode?: string;
+  resolvedAt?: string;
+  occurredAt?: string;
 }
 
 // 고객 클레임 접수·이관·종결. 품질 판정 원본은 QMS(05 §3.2).
 export interface CustomerClaimPayload {
   claimId: string;
-  contactId: string;
   companyCode: string;
-  itemRef?: string; // MDM 품목 참조
+  erpCustomerId?: string;
+  contactId?: string;
+  productId?: string; // MDM 품목 UUID (AX-CRM 정본 필드)
+  /** @deprecated productId 사용 권장 */
+  itemRef?: string;
   salesOrderRef?: string; // ERP 수주 참조
-  status: "RECEIVED" | "REFERRED" | "CLOSED";
+  severity?: "LOW" | "NORMAL" | "HIGH" | "CRITICAL";
+  status?: "RECEIVED" | "REFERRED" | "CLOSED";
   referredTo?: "QMS";
-  occurredAt: string;
+  qmsCorrelationId?: string;
+  qmsCaseId?: string;
+  receivedAt?: string;
+  referredAt?: string;
+  closedAt?: string;
+  occurredAt?: string;
 }
 
 // ---------- Event Types (Catalog 등록 명칭) ----------

@@ -16,13 +16,13 @@ MDM_URL="${MDM_URL:-http://127.0.0.1:4010/api/v1}"
 KEYCLOAK_URL="${KEYCLOAK_TOKEN_URL:-http://localhost:8081/realms/ax-enterprise/protocol/openid-connect/token}"
 
 has_company_claim() {
-  python3 - "$1" <<'CHK'
+  python3 - "$1" "${EXPECTED_COMPANY:-AX}" <<'CHK'
 import base64, json, sys
 try:
     p = sys.argv[1].split(".")[1]
     p += "=" * (-len(p) % 4)
     c = json.loads(base64.urlsafe_b64decode(p))
-    ok = isinstance(c.get("sub"), str) and bool(c["sub"]) and isinstance(c.get("company_code"), str) and bool(c["company_code"])
+    ok = isinstance(c.get("sub"), str) and bool(c["sub"]) and c.get("company_code") == sys.argv[2]
     sys.exit(0 if ok else 1)
 except Exception:
     sys.exit(1)
@@ -103,6 +103,19 @@ FIX_MAPPER
     uid="$(curl -sS -H "Authorization: Bearer $admin_tok" "$kc_base/admin/realms/ax-enterprise/users?username=dev.admin" \
       | python3 -c "import sys,json; a=json.load(sys.stdin); print(a[0]['id'] if a else '')" 2>/dev/null || true)"
     if [ -n "$uid" ]; then
+      # dev.admin의 company_code 속성을 Golden Master 표준(AX)으로 일치
+      python3 - "$kc_base" "$admin_tok" "$uid" "${EXPECTED_COMPANY:-AX}" <<'FIX_USER'
+import json, sys, urllib.request
+kc, tok, uid, company = sys.argv[1:5]
+hdr = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json"}
+u = json.loads(urllib.request.urlopen(urllib.request.Request(f"{kc}/admin/realms/ax-enterprise/users/{uid}", headers=hdr)).read())
+attrs = u.get("attributes") or {}
+if attrs.get("company_code") != [company]:
+    attrs["company_code"] = [company]
+    u["attributes"] = attrs
+    req = urllib.request.Request(f"{kc}/admin/realms/ax-enterprise/users/{uid}", data=json.dumps(u).encode(), headers=hdr, method="PUT")
+    urllib.request.urlopen(req).read()
+FIX_USER
       curl -sS -o /dev/null -X PUT -H "Authorization: Bearer $admin_tok" -H "Content-Type: application/json" \
         "$kc_base/admin/realms/ax-enterprise/users/$uid/reset-password" \
         -d '{"type":"password","value":"devadmin123!","temporary":false}'
@@ -304,18 +317,121 @@ for wc in seed.get("workCenters", []):
     }
     post_event("http://127.0.0.1:3006/api/internal/events/mes-resource-synced", "com.ax.mes.resource.synced.v1", "/domains/mes", payload)
 
-emp_payload = {
-    "companyCode": company,
-    "empNo": "EMP-E2E-001",
-    "name": "김표준(E2E 작업자)",
-    "deptCode": "PROD-01",
-    "status": "ACTIVE",
-    "skills": ["SMT", "ASSY"],
-    "syncedAt": now,
-}
-post_event("http://127.0.0.1:4000/api/internal/events/hrp-employee-synced", "com.ax.hrp.employee.synced.v1", "/domains/hrp", emp_payload)
+for emp in seed.get("employees", []):
+    emp_payload = {
+        "companyCode": company,
+        "empNo": emp["empNo"],
+        "name": emp["name"],
+        "deptCode": emp["deptCode"],
+        "status": emp.get("status", "ACTIVE"),
+        "skills": emp.get("skills", []),
+        "syncedAt": now,
+    }
+    post_event("http://127.0.0.1:4000/api/internal/events/hrp-employee-synced", "com.ax.hrp.employee.synced.v1", "/domains/hrp", emp_payload)
 PY2
 
 echo "=== Fan-Out Relay 전파 대기 (5초) ==="
 sleep 5
-echo "[DONE] Golden Master Seed 완료. verify-master-sync.sh로 전 모듈 대사를 실행하세요."
+
+echo "=== [6/6] AX-CRM(:4060) 고객 Projection 확인 및 기본 Contact 시딩 ==="
+CRM_URL="${CRM_URL:-http://127.0.0.1:4060/api/v1}"
+ERP_URL="${ERP_URL:-http://127.0.0.1:4020/api/v1}"
+python3 - "$SEED_FILE" "$CRM_URL" "$ERP_URL" "$ACCESS_TOKEN" "$INTERNAL_SECRET" <<'PY3'
+import json, sys, urllib.request, urllib.error, uuid
+from datetime import datetime, timezone
+
+seed_path, crm_url, erp_url, token, secret = sys.argv[1:6]
+seed = json.load(open(seed_path, encoding="utf-8"))
+company = seed["companyCode"]
+now = datetime.now(timezone.utc).isoformat()
+
+def call(url, method="GET", body=None, headers=None):
+    hdr = {"Content-Type": "application/json", **(headers or {})}
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(url, data=data, headers=hdr, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            raw = r.read().decode("utf-8")
+            return r.status, (json.loads(raw) if raw else {})
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", errors="replace")
+    except Exception as e:
+        return 0, str(e)
+
+h_status, _ = call(f"{crm_url}/health")
+if h_status != 200:
+    print(f"  [SKIP] AX-CRM({crm_url}) 미기동 (status={h_status})")
+    sys.exit(0)
+
+auth_hdr = {"Authorization": f"Bearer {token}"}
+# ERP에서 거래처(CUSTOMER) 실제 UUID 조회 후 CRM Projection 보정 + 기본 Contact 시딩
+cust_map = {}
+c_status, c_res = call(f"{erp_url}/customers", headers=auth_hdr)
+if c_status == 200:
+    rows = c_res if isinstance(c_res, list) else c_res.get("items", c_res.get("data", []))
+    for row in rows:
+        code = row.get("customerCode")
+        cid = row.get("id")
+        if code and cid:
+            cust_map[code] = row
+
+for partner in seed.get("partners", []):
+    roles = [r.get("role") for r in partner.get("roles", [])]
+    if "CUSTOMER" not in roles:
+        continue
+    pcode = partner["partnerCode"]
+    erp_row = cust_map.get(pcode)
+    if not erp_row:
+        print(f"  [WARN] ERP에서 고객 {pcode} 미발견 — CRM Account Projection 생략")
+        continue
+    ev = {
+        "specversion": "1.0",
+        "id": str(uuid.uuid4()),
+        "source": "/domains/erp",
+        "type": "com.ax.erp.customer.updated.v1",
+        "time": now,
+        "datacontenttype": "application/json",
+        "data": {
+            "id": erp_row["id"],
+            "erpCustomerId": erp_row["id"],
+            "customerCode": pcode,
+            "customerName": erp_row.get("customerName", partner["partnerName"]),
+            "companyCode": company,
+            "status": erp_row.get("status", "ACTIVE"),
+            "version": int(datetime.now(timezone.utc).timestamp()),
+            "updatedAt": now,
+        },
+    }
+    st, res = call(f"{crm_url}/internal/events", "POST", ev, headers={"X-Internal-Event-Secret": secret, **auth_hdr})
+    if st in (200, 201, 202):
+        print(f"  [OK] CRM account_projection {pcode} -> {erp_row['id']} (HTTP {st})")
+    else:
+        print(f"  [WARN] CRM account_projection {pcode}: HTTP {st} {res}")
+
+for ct in seed.get("crm", {}).get("defaultContacts", []):
+    erp_row = cust_map.get(ct["customerCode"])
+    if not erp_row:
+        continue
+    # 이메일 중복 확인 후 멱등 생성
+    ls, lres = call(f"{crm_url}/contacts?erpCustomerId={erp_row['id']}", headers=auth_hdr)
+    existing = []
+    if ls == 200 and isinstance(lres, dict):
+        existing = lres.get("items", lres.get("data", []))
+    if any(x.get("email") == ct["email"] for x in existing):
+        print(f"  [EXISTS] CRM contact {ct['email']} ({ct['customerCode']})")
+        continue
+    payload = {
+        "erpCustomerId": erp_row["id"],
+        "fullName": ct["fullName"],
+        "email": ct["email"],
+        "phone": ct.get("phone"),
+        "preferredChannel": ct.get("preferredChannel", "EMAIL"),
+        "consentStatus": ct.get("consentStatus", "GRANTED"),
+    }
+    st, res = call(f"{crm_url}/contacts", "POST", payload, headers={**auth_hdr, "Idempotency-Key": f"golden-crm-contact-{company}-{ct['customerCode']}"})
+    if st in (200, 201):
+        print(f"  [OK] CRM contact {ct['fullName']} -> {ct['customerCode']}")
+    else:
+        print(f"  [WARN] CRM contact {ct['fullName']}: HTTP {st} {res}")
+PY3
+echo "[DONE] Golden Master Seed v1.1 완료. verify-master-sync.sh로 전 모듈 대사를 실행하세요."
