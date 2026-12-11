@@ -189,12 +189,21 @@ print("=== [3/4] MDM 거래처 2종 적재 ===")
 for partner in seed["partners"]:
     payload = {**partner, "companyCode": company}
     status, res = call("POST", "/partners", payload, idem_key=f"golden-partner-{partner['partnerCode']}")
+    pid = None
     if status in (200, 201):
-        print(f"  [OK] partner {partner['partnerCode']} -> {res['id']}")
+        pid = res["id"]
+        print(f"  [OK] partner {partner['partnerCode']} -> {pid}")
     elif status == 409:
-        print(f"  [EXISTS] partner {partner['partnerCode']}")
+        _, listed = call("GET", f"/partners?q={partner['partnerCode']}")
+        found = next((x for x in listed.get("items", []) if x["partnerCode"] == partner["partnerCode"]), None)
+        pid = found["id"] if found else None
+        print(f"  [EXISTS] partner {partner['partnerCode']} -> {pid}")
     else:
         raise SystemExit(f"partner seed failed ({status}): {res}")
+    if pid:
+        p_status, _ = call("PATCH", f"/partners/{pid}", {"status": "ACTIVE"}, idem_key=f"golden-partner-act-{partner['partnerCode']}-{int(time.time())}")
+        if p_status in (200, 201):
+            print(f"  [ACTIVE] partner {partner['partnerCode']} -> ACTIVE")
 
 print("=== [4/4] MDM EBOM 생성 및 Release ===")
 bom = seed["bom"]

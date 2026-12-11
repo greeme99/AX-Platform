@@ -1,6 +1,12 @@
 // ERP 내부 MDM 이벤트 수신 컨트롤러 — MDM Fan-Out Relay 전용 엔드포인트를 제공한다(ADR-025).
 import { Body, Controller, Headers, HttpCode, Post, UnauthorizedException } from '@nestjs/common';
-import type { DomainEventEnvelope, ItemPayload, PartnerPayload, WarehouseSyncedPayload } from '@ax/event-schema';
+import type {
+  DomainEventEnvelope,
+  ErpHandoffRequestedPayload,
+  ItemPayload,
+  PartnerPayload,
+  WarehouseSyncedPayload,
+} from '@ax/event-schema';
 import { Public } from '../auth/public.decorator';
 import { MdmSyncConsumer } from './mdm-sync.consumer';
 
@@ -49,6 +55,16 @@ export class MdmSyncController {
   ) {
     this.verifySecret(secret);
     return this.consumer.handleWarehouseSynced(envelope);
+  }
+
+  @Post('crm-erp-handoff-requested')
+  @HttpCode(202)
+  crmHandoffRequested(
+    @Headers('x-internal-event-secret') secret: string | undefined,
+    @Body() envelope: DomainEventEnvelope<ErpHandoffRequestedPayload & { correlationId?: string }>,
+  ) {
+    this.verifySecret(secret);
+    return this.consumer.handleCrmHandoffRequested(envelope);
   }
 
   private verifySecret(provided: string | undefined): void {
