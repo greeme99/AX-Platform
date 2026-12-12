@@ -411,7 +411,8 @@ for partner in seed.get("partners", []):
             "updatedAt": now,
         },
     }
-    st, res = call(f"{crm_url}/internal/events", "POST", ev, headers={"X-Internal-Event-Secret": secret, **auth_hdr})
+    # 내부 이벤트는 릴레이와 동일하게 시크릿만 보낸다. Bearer가 붙으면 CRM이 JWT 경로(aud=ax-crm-web 검증)로 처리한다.
+    st, res = call(f"{crm_url}/internal/events", "POST", ev, headers={"X-Internal-Event-Secret": secret})
     if st in (200, 201, 202):
         print(f"  [OK] CRM account_projection {pcode} -> {erp_row['id']} (HTTP {st})")
     else:

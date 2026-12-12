@@ -145,6 +145,28 @@ if not any(m.get("name") == "ax-crm-web-audience" for m in (cmappers or [])):
         raise SystemExit(f"[ERROR] ax-crm-web audience 매퍼 실패: HTTP {st} {res}")
 print("  [OK] ax-crm-web 클라이언트·PKCE S256·Redirect/Origins·Audience 매퍼 보정 완료")
 
+# E2E: OIDC_AUDIENCE=ax-crm-web 적용 후에도 golden master(ax-e2e-cli 토큰)가 CRM API를 호출할 수 있도록 audience를 추가한다.
+_, e2e = api("GET", "/clients?clientId=ax-e2e-cli")
+if e2e:
+    eid = e2e[0]["id"]
+    _, emappers = api("GET", f"/clients/{eid}/protocol-mappers/models")
+    if not any(m.get("name") == "ax-crm-web-audience" for m in (emappers or [])):
+        st, res = api("POST", f"/clients/{eid}/protocol-mappers/models", {
+            "name": "ax-crm-web-audience",
+            "protocol": "openid-connect",
+            "protocolMapper": "oidc-audience-mapper",
+            "config": {
+                "included.client.audience": "ax-crm-web",
+                "id.token.claim": "false",
+                "access.token.claim": "true",
+            },
+        })
+        if st not in (200, 201, 409):
+            raise SystemExit(f"[ERROR] ax-e2e-cli audience 매퍼 실패: HTTP {st} {res}")
+    print("  [OK] ax-e2e-cli audience 매퍼(ax-crm-web) 보정 완료")
+else:
+    print("  [WARN] ax-e2e-cli 클라이언트가 없어 audience 매퍼를 건너뜀 (golden master 실행 후 이 스크립트를 다시 실행)")
+
 # 3) R2: crm:* 10개 realm 역할 멱등 생성
 CRM_ROLES = [
     "crm:viewer",
