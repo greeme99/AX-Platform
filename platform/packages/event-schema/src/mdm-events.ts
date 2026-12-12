@@ -56,6 +56,7 @@ export interface PartnerPayload {
   contact?: string;
   status: MasterStatus;
   companyCode: string;
+  version?: number; // 단조 증가. 소비자(CRM 등)의 역순 이벤트 방어용 sourceVersion
   roles: Array<{
     role: PartnerRole;
     paymentTerm?: string;
