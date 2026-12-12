@@ -442,7 +442,8 @@
   }
 
   async function logout() {
-    try { if (typeof window.AX_LOGOUT === 'function') await window.AX_LOGOUT(); } catch { /* 모듈 세션 정리 실패여도 SSO 로그아웃은 계속한다 */ }
+    let hint = null; // 모듈이 { idToken, clientId }를 돌려주면 Keycloak 확인 화면 없이 단일 로그아웃한다
+    try { if (typeof window.AX_LOGOUT === 'function') hint = await window.AX_LOGOUT(); } catch { /* 모듈 세션 정리 실패여도 SSO 로그아웃은 계속한다 */ }
     try {
       sessionStorage.clear();
       Object.keys(localStorage).filter((k) => /token|session/i.test(k)).forEach((k) => localStorage.removeItem(k));
@@ -451,7 +452,9 @@
     const ext = readJson('ax_user_ext', {});
     if (ext.impersonatedRole) { ext.impersonatedRole = ''; cookie.set('ax_user_ext', JSON.stringify(ext)); }
     const url = new URL(`${ISSUER}/protocol/openid-connect/logout`);
-    url.searchParams.set('client_id', 'ax-platform-web');
+    const useHint = hint && typeof hint.idToken === 'string' && typeof hint.clientId === 'string';
+    url.searchParams.set('client_id', useHint ? hint.clientId : 'ax-platform-web');
+    if (useHint) url.searchParams.set('id_token_hint', hint.idToken);
     url.searchParams.set('post_logout_redirect_uri', `${EP}/`);
     location.assign(url.toString());
   }

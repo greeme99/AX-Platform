@@ -33,7 +33,7 @@
 | STD-ARC-07 | 데이터 | 데이터 소유권 매트릭스 준수. 타 도메인 DB 직접 JOIN, FK, Dual Write 금지 | ADR-007, 009~011 |
 | STD-ARC-08 | 검증 | E2E 관통 판정은 우회 없이 실제 연동으로 수행한다 (P-B5~P-B8) | ADR-022 |
 | STD-ARC-09 | 협업 | 변경 소유권과 병행 개발 규칙을 따른다. 타 시스템 코드는 승인된 API·Event 계약과 Mock 으로만 연계한다 | ADR-021 |
-| STD-ARC-10 | Rust 모듈 | Codex 가 개발하는 Rust 모듈은 OpenAPI 계약, CloudEvents, Keycloak JWT 검증을 동일하게 따르며 Antigravity 가 I/F·관통테스트 가이드를 제공한다 | 협업 문서 |
+| STD-ARC-10 | Rust 모듈 | Codex 가 개발하는 Rust 모듈은 OpenAPI 계약, CloudEvents, Keycloak JWT 검증을 동일하게 따르며 Antigravity 가 I/F·관통테스트 가이드를 제공한다. 적용 대상: IMP, AMP, HRP, FPnMRP, CRM(Axum·SQLx, STD-ARC-02 예외) | 협업 문서, CRM-STD-REQ-001 |
 
 ## 3. 플랫폼 레지스트리
 
@@ -44,7 +44,7 @@
 | AX-PLM | 3001 | 4040 | (예정) `ax-plm-web` | |
 | AX-PM | 3005 | (Next route handlers, 3005 동일 포트) | (예정) `ax-pm-web` | 기술특허 게이트 · 포털 순서 R&D↔PLM 사이 · 스키마 `pm` |
 | AX-WMS | 3002 | 4030 | (예정) `ax-wms-web` | |
-| AX-CRM | 3003 | 4060 | (예정) `ax-crm-web` | |
+| AX-CRM | 3003 | 4060 | `ax-crm-web` | Rust · 정적 UI(`AX-CRM/portal/crm.html`)를 서비스가 3003에서 서빙 · 스키마 `crm` |
 | AX-QMS | 3004 | 4070 | (예정) `ax-qms-web` | |
 | AX-FPnMRP | 3006 | 4140 | (예정) `ax-fpnmrp-web` | Rust · Asprova APS+SCP 벤치마크 (frePPLe+OR-Tools+Timefold) |
 | AX-R&D | 3007 | 4080 | `ax-rnd-web` | |
@@ -162,7 +162,8 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 | MES | 적용 | 적용 | 적용(`0.9rem`) | 적용 | 기준(집 SVG) | 적용(공통 4대 사용자 메뉴 통합) | 적용 | 기준(공통 종 센터 통합) | SSO 전용 (`ax-mes-web`) |
 | R&D | 적용(`pushState`+메뉴속성) | 적용 | 적용 | 적용 | 적용(집 SVG) | 적용(중복 제거) | 적용 | 적용(중복 제거) | SSO (`ax-rnd-web`) |
 | EIS | 적용 | 적용 | 적용(`0.9rem`) | 기준(다크 팔레트) | 적용(집 SVG) | 적용(아바타 대체) | 적용 | 적용 | 미적용(무인증) |
-| PLM, WMS, CRM, QMS | 적용 | 적용 | 적용(`0.9rem`) | 적용 | 적용(집 SVG) | 적용 | 적용 | 적용 | 미적용(토큰 수동 입력) |
+| PLM, WMS, QMS | 적용 | 적용 | 적용(`0.9rem`) | 적용 | 적용(집 SVG) | 적용 | 적용 | 적용 | 미적용(토큰 수동 입력) |
+| CRM (Rust) | 적용(`pushState`+`data-ax-current-menu`) | 적용 | 적용(`0.9rem`) | 적용(설정 전용) | 적용(집 SVG) | 적용(공통 사용자 메뉴) | 적용(공통 토글) | 적용(`AX_NOTIFICATIONS`, 로그인 후 확인은 T5) | SSO (`ax-crm-web`, PKCE) — Keycloak 클라이언트·`crm:*` 10역할·범위 클레임 반영(2026-12-12), T5 관통 검증 대기 |
 | AX-PM | 예정 | 예정 | 예정 | 예정 | 예정 | 예정 | 예정 | 예정 | 온보딩 중 (SSO·`ax-common.js` 추가 예정) |
 | FPnMRP, SCM | 적용(실존 라우트 링크) | 적용 | 적용(`0.9rem`) | 적용 | 적용(집 SVG) | 적용 | 적용 | 적용 | 미적용(무인증) |
 
@@ -175,4 +176,5 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 | v1.0 | 2026-11-26 | 최초 제정. 기존 ADR·AGENTS·포털 표준 승계 + STD-UI-01~07, STD-AUTH-01~06 신설 | 전체 모듈 공통 항목 표준화와 신규 모듈 개발 규칙집 일원화 |
 | v1.1 | 2026-11-27 | 3장 포트 정정(`IMP 4110`, `AMP 4120`, `HRP 4130`), EIS 시맨틱 다크 팔레트 전환, `pushState`/`data-ax-current-menu`/`/login` 비간섭 규약 추가, SSO 스코프(`openid email profile ax-claims`) 및 9장 준수 현황 갱신 | EDP-SPEC-028 포트 충돌 해소, 반전 필터 결함 제거, R&D·MES SSO 접속 오류 해결 |
 | v1.4 | 2026-12-02 | 3장 레지스트리에 AX-PM(기술특허 게이트, Web `3005`, `ax-pm-web`, 스키마 `pm`, 포털 순서 R&D↔PLM 사이) 등록, 9장 준수 현황에 AX-PM 온보딩 행 추가 | AX-PM 신규 모듈 온보딩 착수 |
+| v1.5 | 2026-12-12 | STD-ARC-10 적용 대상에 AX-CRM(Rust) 추가, 3장 CRM 행 갱신(`ax-crm-web`, Rust 정적 서빙, 스키마 `crm`), 9장 CRM 행 분리, `ax-common.js` 로그아웃 `id_token_hint` 전달 | CRM-STD-REQ-001, CRM-EP-REQ-003 |
 | v1.3 | 2026-11-27 | `STD-UI-06` 사용자 메뉴(`AX-EP` 포털 포함 전 모듈 상시 노출 + 4대 핵심 영역, 4.4절) 및 `STD-UI-04` 화면 모드 토글 배지의 사용자 `환경 설정 > 화면 테마` 단일 일원화, 모듈 열기 방식(`openMode`) 공통 구현 및 `AX-MES` 공통 메뉴 통합 | 글로벌 엔터프라이즈 4대 표준(SAP Fiori·Oracle Fusion·ServiceNow·Microsoft 365) 반영, 중복 UI 제거 및 AX-EP 13개 모듈 창 열기 일원화 |
