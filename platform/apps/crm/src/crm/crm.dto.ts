@@ -68,7 +68,7 @@ export class ChangeOpportunityStageDto {
   @IsOptional() @IsString() @MaxLength(500) reason?: string;
 }
 export class RequestHandoffDto {
-  @IsIn(["QUOTATION", "SALES_ORDER"]) handoffType!: "QUOTATION" | "SALES_ORDER";
+  @IsIn(["SALES_ORDER"]) handoffType!: "SALES_ORDER";
   @IsOptional() @IsString() @MaxLength(500) note?: string;
 }
 

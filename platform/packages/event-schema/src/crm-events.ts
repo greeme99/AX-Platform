@@ -32,7 +32,7 @@ export interface ErpHandoffRequestedPayload {
   opportunityId: string;
   companyCode: string;
   erpCustomerId?: string; // ERP 고객 UUID (AX-CRM 정본 필드)
-  handoffType?: "QUOTATION" | "SALES_ORDER";
+  handoffType: "SALES_ORDER"; // CRM-IMP-REQ-002 R4: 수주 인계만 허용(견적 인계 폐지)
   /** @deprecated erpCustomerId 사용 권장 */
   customerRef?: string;
   requestedAt: string;
