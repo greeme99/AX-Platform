@@ -5,7 +5,7 @@
 # 왜 서비스계정인가. 릴레이가 정적 Bearer나 사람 사용자 토큰을 저장하면 IAM 기준(08 §3) 위반이다.
 # confidential client + client_credentials 로 릴레이가 자기 신원으로 단명 토큰을 발급받는다.
 #
-# 발급 토큰 클레임(=@ax/auth parseClaims 요건). sub · roles(["svc:plm-relay"]) · company_code(=1000).
+# 발급 토큰 클레임(=@ax/auth parseClaims 요건). sub · roles(["svc:plm-relay"]) · company_code(=AX).
 # 역할 svc:plm-relay 는 위임 엔드포인트 전용 최소권한이다. 일반 mdm 쓰기 가드(operator 이상)를
 # 통과하지 못하므로 릴레이는 POST /items 등 다른 MDM 쓰기 라우트를 호출할 수 없다.
 #
@@ -18,7 +18,7 @@ ADMIN="${KEYCLOAK_ADMIN:-admin}"
 ADMIN_PW="${KEYCLOAK_ADMIN_PASSWORD:-admin}"
 RELAY_CLIENT="${PLM_RELAY_CLIENT:-svc-plm-relay}"
 RELAY_ROLE="${PLM_RELAY_ROLE:-svc:plm-relay}"
-COMPANY="${PLM_COMPANY_CODE:-1000}"
+COMPANY="${PLM_COMPANY_CODE:-AX}"
 PLANT="${PLM_PLANT_CODE:-P100}"
 MDM_BASE="${MDM_BASE:-http://localhost:4010}"
 

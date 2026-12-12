@@ -252,7 +252,7 @@
   };
   const DEFAULT_WORK_DEFAULTS = {
     variant: 'HQ_STD',
-    companyCode: '1000',
+    companyCode: 'AX',
     plantCode: 'P100',
     storageLoc: 'WH01',
     lineCode: 'L01',
@@ -279,8 +279,8 @@
     openMode: 'self',
   };
   const VARIANT_PRESETS = {
-    HQ_STD: { companyCode: '1000', plantCode: 'P100', storageLoc: 'WH01', lineCode: 'L01', costCenter: 'CC-1100', purchOrg: 'PO-10', currency: 'KRW' },
-    PLANT_MES: { companyCode: '1000', plantCode: 'P200', storageLoc: 'WH04', lineCode: 'L03', costCenter: 'CC-2400', purchOrg: 'PO-20', currency: 'KRW' },
+    HQ_STD: { companyCode: 'AX', plantCode: 'P100', storageLoc: 'WH01', lineCode: 'L01', costCenter: 'CC-1100', purchOrg: 'PO-10', currency: 'KRW' },
+    PLANT_MES: { companyCode: 'AX', plantCode: 'P200', storageLoc: 'WH04', lineCode: 'L03', costCenter: 'CC-2400', purchOrg: 'PO-20', currency: 'KRW' },
     GLOBAL_USD: { companyCode: '2000', plantCode: 'P300', storageLoc: 'WH10', lineCode: 'L01', costCenter: 'CC-3100', purchOrg: 'PO-30', currency: 'USD' },
   };
   const MODULE_ACCESS_LIST = ['EP', 'ERP', 'MES', 'PLM', 'PM', 'WMS', 'CRM', 'QMS', 'FPnMRP', 'R&D', 'EIS', 'SCM', 'IMP', 'AMP', 'HRP'];

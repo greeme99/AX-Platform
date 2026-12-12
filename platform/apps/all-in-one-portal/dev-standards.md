@@ -34,6 +34,7 @@
 | STD-ARC-08 | 검증 | E2E 관통 판정은 우회 없이 실제 연동으로 수행한다 (P-B5~P-B8) | ADR-022 |
 | STD-ARC-09 | 협업 | 변경 소유권과 병행 개발 규칙을 따른다. 타 시스템 코드는 승인된 API·Event 계약과 Mock 으로만 연계한다 | ADR-021 |
 | STD-ARC-10 | Rust 모듈 | Codex 가 개발하는 Rust 모듈은 OpenAPI 계약, CloudEvents, Keycloak JWT 검증을 동일하게 따르며 Antigravity 가 I/F·관통테스트 가이드를 제공한다. 적용 대상: IMP, AMP, HRP, FPnMRP, CRM(Axum·SQLx, STD-ARC-02 예외) | 협업 문서, CRM-STD-REQ-001 |
+| STD-ARC-11 | 데이터 | 회사코드(`company_code`) 표준값은 `AX`다(법인 SSOT ERP·AMP, 표준 마스터 `golden-master.json`·`verify-master-sync.sh` 기준). Keycloak 사용자·서비스 클라이언트 시드와 포털 업무 기본값도 이 값을 쓴다 | 2026-12-12 결정 |
 
 ## 3. 플랫폼 레지스트리
 
@@ -176,5 +177,5 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 | v1.0 | 2026-11-26 | 최초 제정. 기존 ADR·AGENTS·포털 표준 승계 + STD-UI-01~07, STD-AUTH-01~06 신설 | 전체 모듈 공통 항목 표준화와 신규 모듈 개발 규칙집 일원화 |
 | v1.1 | 2026-11-27 | 3장 포트 정정(`IMP 4110`, `AMP 4120`, `HRP 4130`), EIS 시맨틱 다크 팔레트 전환, `pushState`/`data-ax-current-menu`/`/login` 비간섭 규약 추가, SSO 스코프(`openid email profile ax-claims`) 및 9장 준수 현황 갱신 | EDP-SPEC-028 포트 충돌 해소, 반전 필터 결함 제거, R&D·MES SSO 접속 오류 해결 |
 | v1.4 | 2026-12-02 | 3장 레지스트리에 AX-PM(기술특허 게이트, Web `3005`, `ax-pm-web`, 스키마 `pm`, 포털 순서 R&D↔PLM 사이) 등록, 9장 준수 현황에 AX-PM 온보딩 행 추가 | AX-PM 신규 모듈 온보딩 착수 |
-| v1.5 | 2026-12-12 | STD-ARC-10 적용 대상에 AX-CRM(Rust) 추가, 3장 CRM 행 갱신(`ax-crm-web`, Rust 정적 서빙, 스키마 `crm`), 9장 CRM 행 분리, `ax-common.js` 로그아웃 `id_token_hint` 전달 | CRM-STD-REQ-001, CRM-EP-REQ-003 |
+| v1.5 | 2026-12-12 | STD-ARC-11 신설(회사코드 표준값 `AX`), STD-ARC-10 적용 대상에 AX-CRM(Rust) 추가, 3장 CRM 행 갱신(`ax-crm-web`, Rust 정적 서빙, 스키마 `crm`), 9장 CRM 행 분리, `ax-common.js` 로그아웃 `id_token_hint` 전달 | CRM-STD-REQ-001, CRM-EP-REQ-003 |
 | v1.3 | 2026-11-27 | `STD-UI-06` 사용자 메뉴(`AX-EP` 포털 포함 전 모듈 상시 노출 + 4대 핵심 영역, 4.4절) 및 `STD-UI-04` 화면 모드 토글 배지의 사용자 `환경 설정 > 화면 테마` 단일 일원화, 모듈 열기 방식(`openMode`) 공통 구현 및 `AX-MES` 공통 메뉴 통합 | 글로벌 엔터프라이즈 4대 표준(SAP Fiori·Oracle Fusion·ServiceNow·Microsoft 365) 반영, 중복 UI 제거 및 AX-EP 13개 모듈 창 열기 일원화 |
