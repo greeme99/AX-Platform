@@ -22,6 +22,48 @@ model Uom {
   @@schema("mdm")
 }
 
+model Company {
+  companyCode String    @id @map("company_code") @db.VarChar(10)
+  companyName String    @map("company_name") @db.VarChar(200)
+  countryCode String    @default("KR") @map("country_code") @db.VarChar(2)
+  currency    String    @default("KRW") @db.VarChar(3)
+  status      String    @default("ACTIVE") @db.VarChar(20)
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime? @map("updated_at")
+  plants      Plant[]
+
+  @@map("companies")
+  @@schema("mdm")
+}
+
+model Plant {
+  companyCode String    @map("company_code") @db.VarChar(10)
+  plantCode   String    @map("plant_code") @db.VarChar(10)
+  plantName   String    @map("plant_name") @db.VarChar(200)
+  status      String    @default("ACTIVE") @db.VarChar(20)
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime? @map("updated_at")
+  company     Company   @relation(fields: [companyCode], references: [companyCode])
+
+  @@id([companyCode, plantCode])
+  @@map("plants")
+  @@schema("mdm")
+}
+
+model CodeValue {
+  codeType  String  @map("code_type") @db.VarChar(30)
+  code      String  @db.VarChar(30)
+  name      String  @db.VarChar(100)
+  sortOrder Int?    @map("sort_order")
+  isActive  Boolean @default(true) @map("is_active")
+
+  @@id([codeType, code])
+  @@map("code_values")
+  @@schema("mdm")
+}
+
 model CodeRule {
   entity  String @id @db.VarChar(20)
   pattern String @db.VarChar(100)

@@ -43,7 +43,7 @@ export class RdmIntegrationController {
       return { status: "DUPLICATE", eventId: event.id };
     }
 
-    const companyCode = event.data.companyCode ?? "1000";
+    const companyCode = event.data.companyCode ?? "AX";
     const rawCode = event.data.projectCode ?? `RDM-${String(event.data.documentId ?? event.id).slice(0, 8).toUpperCase()}`;
     const productCode = rawCode.slice(0, 50);
     const productName = (event.data.title ?? `R&D 이관 설계 (${productCode})`).slice(0, 200);
