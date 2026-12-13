@@ -332,19 +332,42 @@ for wc in seed.get("workCenters", []):
         "syncedAt": now,
     }
     post_event("http://127.0.0.1:3006/api/internal/events/mes-resource-synced", "com.ax.mes.resource.synced.v1", "/domains/mes", payload)
+PY2
+
+echo "=== [5b] HRP(:4130) 부서·사원 SSOT 적재 → publish-sync Fan-Out (AMP·MES) ==="
+python3 - "$SEED_FILE" "${HRP_URL:-http://127.0.0.1:4130/api/v1/hrp}" "$ACCESS_TOKEN" <<'PY3'
+import json, sys, urllib.request, urllib.error
+
+seed_path, hrp_url, token = sys.argv[1], sys.argv[2], sys.argv[3]
+seed = json.load(open(seed_path, encoding="utf-8"))
+
+def call(method, path, body=None):
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(f"{hrp_url}{path}", data=data, method=method,
+                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.status, json.loads(r.read().decode("utf-8") or "{}")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")[:200]
+
+for dept in seed.get("departments", []):
+    st, _ = call("PUT", f"/departments/{dept['deptCode']}", {"deptName": dept["deptName"], "deptLevel": dept.get("deptLevel", 1)})
+    print(f"  [{'OK' if st == 200 else 'FAIL'}] HRP dept {dept['deptCode']} (HTTP {st})")
 
 for emp in seed.get("employees", []):
-    emp_payload = {
-        "companyCode": company,
-        "empNo": emp["empNo"],
-        "name": emp["name"],
-        "deptCode": emp["deptCode"],
-        "status": emp.get("status", "ACTIVE"),
-        "skills": emp.get("skills", []),
-        "syncedAt": now,
-    }
-    post_event("http://127.0.0.1:4000/api/internal/events/hrp-employee-synced", "com.ax.hrp.employee.synced.v1", "/domains/hrp", emp_payload)
-PY2
+    st, res = call("POST", "/employees", {
+        "empNo": emp["empNo"], "name": emp["name"], "deptCode": emp["deptCode"],
+        "positionTitle": emp.get("positionTitle", "사원"),
+        "email": emp.get("email", f"{emp['empNo'].lower()}@ax-e2e.example"),
+        "hireDate": emp.get("hireDate", "2026-01-01"),
+    })
+    tag = "OK" if st == 201 else ("EXISTS" if st == 409 else "FAIL")
+    print(f"  [{tag}] HRP employee {emp['empNo']} (HTTP {st})")
+
+st, res = call("POST", "/events/publish-sync")
+print(f"  [{'OK' if st == 200 and isinstance(res, dict) and res.get('success') else 'FAIL'}] HRP publish-sync (HTTP {st}) {res if isinstance(res, dict) else ''}")
+PY3
 
 echo "=== Fan-Out Relay 전파 대기 (5초) ==="
 sleep 5

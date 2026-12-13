@@ -253,9 +253,9 @@
   const DEFAULT_WORK_DEFAULTS = {
     variant: 'HQ_STD',
     companyCode: 'AX',
-    plantCode: 'P100',
-    storageLoc: 'WH01',
-    lineCode: 'L01',
+    plantCode: 'P01',
+    storageLoc: 'WH-FG-01',
+    lineCode: 'WC-ASSY-01',
     costCenter: 'CC-1100',
     purchOrg: 'PO-10',
     currency: 'KRW',
@@ -279,9 +279,9 @@
     openMode: 'self',
   };
   const VARIANT_PRESETS = {
-    HQ_STD: { companyCode: 'AX', plantCode: 'P100', storageLoc: 'WH01', lineCode: 'L01', costCenter: 'CC-1100', purchOrg: 'PO-10', currency: 'KRW' },
-    PLANT_MES: { companyCode: 'AX', plantCode: 'P200', storageLoc: 'WH04', lineCode: 'L03', costCenter: 'CC-2400', purchOrg: 'PO-20', currency: 'KRW' },
-    GLOBAL_USD: { companyCode: '2000', plantCode: 'P300', storageLoc: 'WH10', lineCode: 'L01', costCenter: 'CC-3100', purchOrg: 'PO-30', currency: 'USD' },
+    HQ_STD: { companyCode: 'AX', plantCode: 'P01', storageLoc: 'WH-FG-01', lineCode: 'WC-ASSY-01', costCenter: 'CC-1100', purchOrg: 'PO-10', currency: 'KRW' },
+    PLANT_MES: { companyCode: 'AX', plantCode: 'P01', storageLoc: 'WH-RM-01', lineCode: 'WC-SMT-01', costCenter: 'CC-2400', purchOrg: 'PO-20', currency: 'KRW' },
+    GLOBAL_USD: { companyCode: 'AX', plantCode: 'P01', storageLoc: 'WH-FG-01', lineCode: 'WC-ASSY-01', costCenter: 'CC-3100', purchOrg: 'PO-30', currency: 'USD' },
   };
   const MODULE_ACCESS_LIST = ['EP', 'ERP', 'MES', 'PLM', 'PM', 'WMS', 'CRM', 'QMS', 'FPnMRP', 'R&D', 'EIS', 'SCM', 'IMP', 'AMP', 'HRP'];
 
@@ -626,8 +626,8 @@
     const bg = modal('환경 설정', html, (el) => {
       const defPatch = {
         variant: el.querySelector('[name="variant"]').value,
-        companyCode: el.querySelector('[name="companyCode"]').value.trim() || '1000',
-        plantCode: el.querySelector('[name="plantCode"]').value.trim() || 'P100',
+        companyCode: el.querySelector('[name="companyCode"]').value.trim() || 'AX',
+        plantCode: el.querySelector('[name="plantCode"]').value.trim() || 'P01',
         storageLoc: el.querySelector('[name="storageLoc"]').value.trim() || 'WH01',
         lineCode: el.querySelector('[name="lineCode"]').value.trim() || 'L01',
         oooEnabled: !!el.querySelector('[name="oooEnabled"]').checked,
