@@ -24,7 +24,7 @@
 
 | 규칙 ID | 영역 | 규칙 | 근거 |
 |---|---|---|---|
-| STD-ARC-01 | Frontend | Next.js 단일 LTS + React 19 + TypeScript strict + Tailwind. 시스템별 자율 버전 금지 | ADR-001 |
+| STD-ARC-01 | Frontend | Next.js 단일 LTS + React 19 + TypeScript strict + Tailwind. 기간 업무·복잡 UI(`EHS`, `EIS`, `CRM` 확장 등) 필수. 관리·CRUD 중심 Mother 모듈(`IMP`, `AMP`, `HRP`, `Portal`)만 정적 HTML/JS 예외 허용 | ADR-001, ADR-026 |
 | STD-ARC-02 | Backend | 도메인 서비스는 NestJS + Prisma 6 + PostgreSQL. 스키마 분리, Shared Schema 금지. AI 계층만 Python 허용 | ADR-002, 008 |
 | STD-ARC-03 | Repo | 모노레포 `packages/`(design-system, auth, api-client, event-schema, config) + `apps/`. `packages` 는 플랫폼 팀 소유이며 직접 수정 금지, 백로그로 제안 | ADR-003 |
 | STD-ARC-04 | API | REST + OpenAPI 3.1, `/api/v1/`, RFC 9457 오류 모델, 쓰기 API 는 Idempotency-Key, Contract-First | ADR-004 |
@@ -186,4 +186,4 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 | v1.4 | 2026-12-02 | 3장 레지스트리에 AX-PM(기술특허 게이트, Web `3005`, `ax-pm-web`, 스키마 `pm`, 포털 순서 R&D↔PLM 사이) 등록, 9장 준수 현황에 AX-PM 온보딩 행 추가 | AX-PM 신규 모듈 온보딩 착수 |
 | v1.5 | 2026-12-12 | STD-ARC-11 신설(회사코드 표준값 `AX`), STD-ARC-10 적용 대상에 AX-CRM(Rust) 추가, 3장 CRM 행 갱신(`ax-crm-web`, Rust 정적 서빙, 스키마 `crm`), 9장 CRM 행 분리, `ax-common.js` 로그아웃 `id_token_hint` 전달 | CRM-STD-REQ-001, CRM-EP-REQ-003 |
 | v1.3 | 2026-11-27 | `STD-UI-06` 사용자 메뉴(`AX-EP` 포털 포함 전 모듈 상시 노출 + 4대 핵심 영역, 4.4절) 및 `STD-UI-04` 화면 모드 토글 배지의 사용자 `환경 설정 > 화면 테마` 단일 일원화, 모듈 열기 방식(`openMode`) 공통 구현 및 `AX-MES` 공통 메뉴 통합 | 글로벌 엔터프라이즈 4대 표준(SAP Fiori·Oracle Fusion·ServiceNow·Microsoft 365) 반영, 중복 UI 제거 및 AX-EP 13개 모듈 창 열기 일원화 |
-| v1.6 | 2026-12-14 | `STD-ARC-11` 개정(MDM 조직 SSOT), `STD-ARC-12` 신설(전사 PostgreSQL 단일화·운영 SQLite/파일캐시 금지), `STD-ARC-13` 신설(영역별 마스터데이터 SSOT 및 소비자 4대 불변식·`verify-master-sync.sh` 판정), 3장 DB/스키마 레지스트리 및 8장 온보딩 체크리스트 보강 | 전 모듈 표준 마스터데이터 구축 및 SCM·PM·ERP-Proto PostgreSQL 단일화 완료(PASS 59/0) 반영 |
+| v1.6 | 2026-12-14 | `STD-ARC-01` 예외 기준 반영(`ADR-026`: Mother 관리 모듈 정적 HTML/JS 허용, `EHS`·`EIS` Next.js 필수), `STD-ARC-11` 개정(MDM 조직 SSOT), `STD-ARC-12` 신설(전사 PostgreSQL 단일화·운영 SQLite/파일캐시 금지), `STD-ARC-13` 신설(영역별 마스터데이터 SSOT 및 소비자 4대 불변식·`verify-master-sync.sh` 판정), 3장 DB/스키마 레지스트리 및 8장 온보딩 체크리스트 보강 | 전 모듈 표준 마스터데이터 구축·PG 단일화(PASS 59/0) 및 프론트엔드 선별 전환 기준(`ADR-026`) 반영 |
