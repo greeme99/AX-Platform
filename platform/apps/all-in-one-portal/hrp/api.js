@@ -4,7 +4,7 @@ const HRP_API = 'http://localhost:4130/api/v1/hrp';
 async function hrpFetch(path, options = {}) {
   const response = await fetch(HRP_API + path, {
     ...options,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${window.AX_ACCESS_TOKEN || ''}`, ...(options.headers || {}) }
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${window.AX_ACCESS_TOKEN || sessionStorage.getItem('ax.platform.access_token') || ''}`, ...(options.headers || {}) }
   });
   const body = await response.json().catch(() => ({}));
   if (response.ok) return { ok: true, body };
