@@ -261,7 +261,7 @@ export class QmsEventsController {
           action,
           resource,
           resourceId: businessKey,
-          companyCode: String(event.data?.companyCode ?? "1000"),
+          companyCode: String(event.data?.companyCode ?? "AX"),
           reason: `${event.type} 수신 (defectQty=${defectQty})`,
           after: (event.data ?? {}) as never,
           traceId: eventId,
