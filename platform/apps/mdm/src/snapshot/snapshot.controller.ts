@@ -24,7 +24,11 @@ export class SnapshotController {
       ? { OR: [{ updatedAt: { gte: sinceDate } }, { createdAt: { gte: sinceDate } }] }
       : {};
 
-    const [items, partners, boms] = await Promise.all([
+    const [companies, plants, uoms, codeValues, items, partners, boms] = await Promise.all([
+      this.prisma.company.findMany({ where: companyFilter, orderBy: { companyCode: 'asc' } }),
+      this.prisma.plant.findMany({ where: companyFilter, orderBy: [{ companyCode: 'asc' }, { plantCode: 'asc' }] }),
+      this.prisma.uom.findMany({ orderBy: { code: 'asc' } }),
+      this.prisma.codeValue.findMany({ orderBy: [{ codeType: 'asc' }, { sortOrder: 'asc' }, { code: 'asc' }] }),
       this.prisma.item.findMany({
         where: { deletedAt: null, ...companyFilter, ...timeFilter },
         orderBy: { itemCode: 'asc' },
@@ -51,7 +55,11 @@ export class SnapshotController {
       companyCode: companyCode?.trim() ?? 'ALL',
       since: sinceDate?.toISOString() ?? null,
       generatedAt: new Date().toISOString(),
-      counts: { items: items.length, partners: partners.length, boms: boms.length },
+      counts: { companies: companies.length, plants: plants.length, items: items.length, partners: partners.length, boms: boms.length },
+      companies,
+      plants,
+      uoms,
+      codeValues,
       items,
       partners,
       boms: boms.map((b) => ({

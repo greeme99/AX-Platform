@@ -181,6 +181,62 @@ export class QmsEventsController {
     return { status: "APPLIED", eventId: event.id, itemCode };
   }
 
+  // MDM 거래처 Projection (MASTER_DATA_STANDARD v1 G7). version 단조 가드로 역순 이벤트를 무시한다.
+  @Post("mdm-partner-upserted")
+  @HttpCode(200)
+  async onMdmPartnerUpserted(
+    @Headers("x-internal-event-secret") secret: string | undefined,
+    @Body() event: CloudEventEnvelope,
+  ) {
+    this.verifySecret(secret);
+    if (!event?.id || !event?.type || !event?.data) {
+      throw problem(400, "Invalid CloudEvent", "id, type, data are required");
+    }
+    const d = event.data;
+    const partnerId = String(d.id ?? "");
+    const partnerCode = String(d.partnerCode ?? "");
+    const partnerName = String(d.partnerName ?? "");
+    if (!partnerId || !partnerCode || !partnerName) {
+      throw problem(400, "Invalid MDM Partner", "id, partnerCode, partnerName are required");
+    }
+    const existing = await this.prisma.processedEvent.findUnique({ where: { eventId: event.id } });
+    if (existing) {
+      return { status: "DUPLICATE", eventId: event.id };
+    }
+    const roles = (Array.isArray(d.roles) ? d.roles : [])
+      .filter((r: { role?: string; isActive?: boolean }) => r?.role && r.isActive !== false)
+      .map((r: { role: string }) => r.role)
+      .join(",");
+    const version = Number.isInteger(d.version) ? Number(d.version) : 0;
+    const payloadHash = createHash("sha256").update(JSON.stringify(d)).digest("hex");
+    const eventTime = event.time ? new Date(event.time) : new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`
+        INSERT INTO qms.partner_references (partner_id, partner_code, partner_name, roles, status, company_code, source_version, source_updated_at)
+        VALUES (${partnerId}::uuid, ${partnerCode}, ${partnerName}, ${roles}, ${String(d.status ?? "ACTIVE")}, ${String(d.companyCode ?? "AX")}, ${version}, ${eventTime})
+        ON CONFLICT (partner_id) DO UPDATE SET
+          partner_code = EXCLUDED.partner_code,
+          partner_name = EXCLUDED.partner_name,
+          roles = EXCLUDED.roles,
+          status = EXCLUDED.status,
+          company_code = EXCLUDED.company_code,
+          source_version = EXCLUDED.source_version,
+          source_updated_at = EXCLUDED.source_updated_at
+        WHERE qms.partner_references.source_version <= EXCLUDED.source_version
+      `;
+      await tx.processedEvent.create({
+        data: {
+          eventId: event.id!,
+          eventType: event.type!,
+          eventSource: event.source ?? "/domains/mdm",
+          businessKey: partnerCode,
+          payloadHash,
+        },
+      });
+    });
+    return { status: "APPLIED", eventId: event.id, partnerCode };
+  }
+
   @Post("mdm-item-deactivated")
   @HttpCode(200)
   async onMdmItemDeactivated(

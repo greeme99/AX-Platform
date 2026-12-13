@@ -1,7 +1,9 @@
 {
-  "version": "1.1",
+  "version": "1.2",
   "companyCode": "AX",
+  "companyName": "AX 전자",
   "plantCode": "P01",
+  "plantName": "P01 사업장",
   "items": [
     {
       "itemCode": "PRD-E2E-001",

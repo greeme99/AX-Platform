@@ -162,6 +162,12 @@ def call(method, path, body=None, idem_key=None):
         raw = e.read().decode("utf-8")
         return e.code, raw
 
+# 조직 마스터(회사·사업장) SSOT=MDM (MASTER_DATA_STANDARD v1 결정 1). PUT 멱등 Upsert → com.ax.mdm.org.updated.v1
+status, res = call("PUT", f"/org/companies/{company}", {"companyName": seed.get("companyName", company)})
+print(f"  [{'OK' if status in (200, 201) else 'FAIL'}] org company {company} (HTTP {status})")
+status, res = call("PUT", f"/org/companies/{company}/plants/{plant}", {"plantName": seed.get("plantName", plant)})
+print(f"  [{'OK' if status in (200, 201) else 'FAIL'}] org plant {company}/{plant} (HTTP {status})")
+
 item_ids = {}
 for item in seed["items"]:
     payload = {**item, "companyCode": company, "plantCode": plant}
