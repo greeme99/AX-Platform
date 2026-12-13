@@ -39,3 +39,10 @@ export class CustomerSummaryDto {
   @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) rootCause!: string;
   @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) correctiveAction!: string;
 }
+
+export class CreateInquiryDto {
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) question!: string;
+}
+export class AnswerInquiryDto {
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(4000) answer!: string;
+}
