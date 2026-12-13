@@ -143,6 +143,31 @@ seed_client ax-qms-web http://localhost:3004
 seed_client ax-ppmrp-web http://localhost:3006
 seed_client ax-eis-web http://localhost:3008
 seed_client ax-scm-web http://localhost:3009
+seed_client ax-pm-web http://localhost:3005
+seed_client ax-ehs-web http://localhost:3014
+
+# 표준 도메인 Realm 역할 멱등 등록 (REQ-EHS-02 · REQ-WMS-02)
+seed_role() {
+  local role_name="$1" desc="$2" payload code
+  payload=$(python3 -c 'import json, sys; print(json.dumps({"name": sys.argv[1], "description": sys.argv[2]}))' "$role_name" "$desc")
+  code=$(kc_post '/roles' "$payload")
+  case "$code" in
+    201|409) echo "역할 준비 완료. $role_name ($code)" ;;
+    *) echo "역할 등록 실패. $role_name HTTP $code"; return 1 ;;
+  esac
+}
+
+seed_role "ehs:admin" "본사 EHS 총괄 관리자"
+seed_role "ehs:site_manager" "사업장 안전보건관리책임자"
+seed_role "ehs:safety_officer" "안전·보건 담당자"
+seed_role "ehs:env_officer" "환경·화학물질 담당자"
+seed_role "ehs:inspector" "현장 순찰자·작업반장"
+seed_role "wms:viewer" "WMS 읽기 전용 조회"
+seed_role "wms:operator" "WMS 입출고·피킹·실사 실행"
+seed_role "wms:approver" "WMS 재고조정·실사 확정 승인"
+seed_role "wms:admin" "WMS 창고·로케이션 마스터 관리"
+seed_role "platform:executive" "경영진 전사 KPI 조회"
+seed_role "platform:auditor" "전 도메인 감사 읽기 전용"
 
 if [ -n "${AX_PORTAL_SSO_EMAIL:-}" ] && [ -n "${AX_PORTAL_SSO_PASSWORD:-}" ]; then
   USER_ID=$(kc_get "/users?email=${AX_PORTAL_SSO_EMAIL}&exact=true" | jget 0 id || true)
