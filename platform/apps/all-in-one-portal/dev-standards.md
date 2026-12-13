@@ -3,7 +3,7 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 ID | AX-EP-STD-001 |
-| 버전 | v1.4 (2026-12-02) |
+| 버전 | v1.5 (2026-12-07) |
 | 관리 주체 | **AX-IMP** (전산팀 MIS). 이 문서는 IMP 화면의 `6. 개발 표준 규칙집` 탭에서 열람하며 개정도 IMP 담당이 수행한다. |
 | 원본 파일 | `AX-Platform/platform/apps/all-in-one-portal/dev-standards.md` (단일 원본, 복제 금지) |
 | 적용 대상 | 기존 13개 모듈과 향후 추가되는 모든 신규 모듈 (Codex Rust 모듈 AX-IMP, AX-AMP, AX-HRP 포함) |
@@ -106,6 +106,8 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 | **3. 시스템 환경 설정** | `설정` (`언어·지역`, `화면·알림·이력`) | 표시 언어·시간대·날짜(YYYY-MM-DD 등)·시간(12h/24h)·숫자 소수점 포맷, 테마(라이트/다크/고대비)·**모듈 열기 방식(`openMode`: 현재 화면 대체 / 새 창으로 열기)**·글꼴 비율·테이블 행 수, 알림 수신 채널·중요도 필터, 단축키(`Ctrl+K`, `Alt+S`, `Esc`), 이력 초기화 | 다국어·엑셀 호환성과 13개 전 모듈의 일관된 창 전환·시인성을 전 모듈 일괄 동기화한다. |
 | **4. 지원 및 세션 종료** | `내 정보` (`도움말·진단`) · `로그아웃` | 모듈 정보·규칙집(`AX-IMP`)·IT 헬프데스크 안내, 관리자 전용 역할 시뮬레이션(Impersonate), 전 모듈 SSO 통합 세션 종료 | 공용 단말기(MES/QMS) 오남용 차단 및 운영자 권한 재현·진단을 지원한다. |
 
+- **사용자 정보 표준 스키마(`window.AX_USER`) 및 정적 데모 적용 원칙.** 전 모듈(로컬 앱 및 GitHub Pages 독립 데모 포함)은 `{ name, email, empNo, dept, title, companyCode, plantCode, roles }` 구조로 사용자 정보를 표준화하고, 헤더 우측 끝에는 아바타+성명+`▾` 단일 버튼만 노출한다. 역할 전환(Impersonate·SoD 시뮬레이션)과 화면 테마(`STD-UI-04`)는 헤더에 별도 드롭다운·토글로 중복 배치하지 않고 반드시 표준 사용자 메뉴·설정 모달 내부에 배치한다.
+
 ## 5. 인증·계정 표준
 
 | 규칙 ID | 규칙 |
@@ -163,7 +165,7 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 | MES | 적용 | 적용 | 적용(`0.9rem`) | 적용 | 기준(집 SVG) | 적용(공통 4대 사용자 메뉴 통합) | 적용 | 기준(공통 종 센터 통합) | SSO 전용 (`ax-mes-web`) |
 | R&D | 적용(`pushState`+메뉴속성) | 적용 | 적용 | 적용 | 적용(집 SVG) | 적용(중복 제거) | 적용 | 적용(중복 제거) | SSO (`ax-rnd-web`) |
 | EIS | 적용 | 적용 | 적용(`0.9rem`) | 기준(다크 팔레트) | 적용(집 SVG) | 적용(아바타 대체) | 적용 | 적용 | 미적용(무인증) |
-| PLM, WMS, QMS | 적용 | 적용 | 적용(`0.9rem`) | 적용 | 적용(집 SVG) | 적용 | 적용 | 적용 | 미적용(토큰 수동 입력) |
+| PLM, WMS, QMS | 적용 | 적용 | 적용(`0.9rem`) | 적용 | 적용(집 SVG) | 적용(QMS·PLM Pages 데모 4대 표준 포함) | 적용 | 적용 | QMS PKCE 완료(`ax-qms-web`) · PLM/WMS 예정 |
 | CRM (Rust) | 적용(`pushState`+`data-ax-current-menu`) | 적용 | 적용(`0.9rem`) | 적용(설정 전용) | 적용(집 SVG) | 적용(공통 사용자 메뉴) | 적용(공통 토글) | 적용(`AX_NOTIFICATIONS`, 로그인 후 확인은 T5) | SSO (`ax-crm-web`, PKCE) — Keycloak 클라이언트·`crm:*` 10역할·범위 클레임 반영(2026-12-12), T5 관통 검증 대기 |
 | AX-PM | 예정 | 예정 | 예정 | 예정 | 예정 | 예정 | 예정 | 예정 | 온보딩 중 (SSO·`ax-common.js` 추가 예정) |
 | FPnMRP, SCM | 적용(실존 라우트 링크) | 적용 | 적용(`0.9rem`) | 적용 | 적용(집 SVG) | 적용 | 적용 | 적용 | 미적용(무인증) |
@@ -176,6 +178,7 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 |---|---|---|---|
 | v1.0 | 2026-11-26 | 최초 제정. 기존 ADR·AGENTS·포털 표준 승계 + STD-UI-01~07, STD-AUTH-01~06 신설 | 전체 모듈 공통 항목 표준화와 신규 모듈 개발 규칙집 일원화 |
 | v1.1 | 2026-11-27 | 3장 포트 정정(`IMP 4110`, `AMP 4120`, `HRP 4130`), EIS 시맨틱 다크 팔레트 전환, `pushState`/`data-ax-current-menu`/`/login` 비간섭 규약 추가, SSO 스코프(`openid email profile ax-claims`) 및 9장 준수 현황 갱신 | EDP-SPEC-028 포트 충돌 해소, 반전 필터 결함 제거, R&D·MES SSO 접속 오류 해결 |
+| v1.5 | 2026-12-07 | 4.4절 사용자 정보 표준 스키마(`window.AX_USER`) 및 정적 데모 적용 원칙 명문화, 9장 QMS·PLM 준수 현황 갱신 | GitHub Pages 독립 데모(QMS·PLM)와 로컬 앱 간 `STD-UI-06` 사용자 정보·역할 전환·테마 표준 일원화 |
 | v1.4 | 2026-12-02 | 3장 레지스트리에 AX-PM(기술특허 게이트, Web `3005`, `ax-pm-web`, 스키마 `pm`, 포털 순서 R&D↔PLM 사이) 등록, 9장 준수 현황에 AX-PM 온보딩 행 추가 | AX-PM 신규 모듈 온보딩 착수 |
 | v1.5 | 2026-12-12 | STD-ARC-11 신설(회사코드 표준값 `AX`), STD-ARC-10 적용 대상에 AX-CRM(Rust) 추가, 3장 CRM 행 갱신(`ax-crm-web`, Rust 정적 서빙, 스키마 `crm`), 9장 CRM 행 분리, `ax-common.js` 로그아웃 `id_token_hint` 전달 | CRM-STD-REQ-001, CRM-EP-REQ-003 |
 | v1.3 | 2026-11-27 | `STD-UI-06` 사용자 메뉴(`AX-EP` 포털 포함 전 모듈 상시 노출 + 4대 핵심 영역, 4.4절) 및 `STD-UI-04` 화면 모드 토글 배지의 사용자 `환경 설정 > 화면 테마` 단일 일원화, 모듈 열기 방식(`openMode`) 공통 구현 및 `AX-MES` 공통 메뉴 통합 | 글로벌 엔터프라이즈 4대 표준(SAP Fiori·Oracle Fusion·ServiceNow·Microsoft 365) 반영, 중복 UI 제거 및 AX-EP 13개 모듈 창 열기 일원화 |

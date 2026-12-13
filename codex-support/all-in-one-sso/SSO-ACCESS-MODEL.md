@@ -5,7 +5,7 @@
 Enterprise Portal의 SSO를 **3-티어 권한 체계**로 정의한다. 상위 역할(Admin·Master·PMO)은 전체
 시스템 SSO, 2개 이상 시스템에 등록된 사용자는 **등록 시스템에 한해** SSO, 그 외는 개별 시스템 계정
 로그인이다. 판정은 Keycloak 역할·그룹을 원천으로 포털이 수행한다. 배포 전까지 모든 로그인은 임시
-통일 계정 `greeme / moon4606` 으로 접근한다. 계통도 순서대로 서버를 올리는 `AX-Portal Launch.command`
+통일 계정 `greeme / <AX_TEMP_PASSWORD>` 으로 접근한다. 계통도 순서대로 서버를 올리는 `AX-EP Launch.command`
 더블클릭 실행 파일을 제공한다.
 
 ---
@@ -54,26 +54,26 @@ else                                                           → 티어3 (개�
 
 | 대상 | 주입 위치 | 스크립트 |
 |---|---|---|
-| SSO(Keycloak) | user `greeme` (portal-admin) / `moon4606` | `seed-portal-rbac.sh` |
-| 앱 로컬(개별 로그인) | 각 앱 사용자 테이블에 `greeme@ax.local` / `moon4606` | `seed-temp-credentials.sh` (best-effort) |
+| SSO(Keycloak) | user `greeme` (portal-admin) / `<AX_TEMP_PASSWORD>` | `seed-portal-rbac.sh` |
+| 앱 로컬(개별 로그인) | 각 앱 사용자 테이블에 `greeme@ax.local` / `<AX_TEMP_PASSWORD>` | `seed-temp-credentials.sh` (best-effort) |
 
 `seed-temp-credentials.sh` 는 백엔드/DB가 있는 앱만 채우고 없으면 조용히 건너뛴다(프런트 전용 기동과
 호환). ERP는 자체 해시로 주입 검증 완료(비밀번호 검증 통과). R&D는 Postgres 기동 시 주입된다.
 
-> 보안 주의: `greeme/moon4606` 은 개발 편의용이다. 배포 전 반드시 계정 삭제·비밀번호 정책 복원.
+> 보안 주의: `greeme/<AX_TEMP_PASSWORD>` 은 개발 편의용이다. 배포 전 반드시 계정 삭제·비밀번호 정책 복원.
 > 비밀번호는 저장소 파일에 남기지 않고 런처/스크립트 실행 시 환경변수로만 흐른다.
 
 ---
 
-## 4. AX-Portal Launch (실행 파일)
+## 4. AX-EP Launch (실행 파일)
 
-`AX-Platform/AX-Portal Launch.command` — macOS 더블클릭. 계통도 순서로 기동한다.
+`AX-Platform/AX-EP Launch.command` — macOS 더블클릭. 계통도 순서로 기동한다.
 
 1. 티어0: Keycloak(docker compose) 기동 → `seed-web-sso-clients` + `seed-portal-rbac` + `seed-temp-credentials`.
 2. 티어5: 업무 Web 9종 dev 서버 기동(포트 표대로) + 정적 포털(:3010). 이미 뜬 포트는 재사용, node_modules 없으면 최초 1회 설치.
 3. Chrome 새 창으로 `http://localhost:3010` 오픈.
 
-로그는 `.ax-portal-logs/`, PID는 `pids.txt`. 종료는 `AX-Portal Stop.command`(역순, Keycloak은 기본 유지).
+로그는 `.ax-portal-logs/`, PID는 `pids.txt`. 종료는 `AX-EP Stop.command`(역순, Keycloak은 기본 유지).
 
 | 시스템 | 포트 | 시스템 | 포트 |
 |---|---|---|---|
@@ -95,7 +95,7 @@ else                                                           → 티어3 (개�
 - **개별 로그인 경로**는 현재 포털이 각 앱 로그인 페이지로 링크만 바꾼다. 앱별 로컬 로그인 UI 완성도는
   앱마다 다르므로(ERP·R&D는 있음), 티어3 UX 표준화는 후속.
 - **azp/서명 검증**은 ERP·R&D API에 이미 반영(P0-2). 나머지 7개 시스템에 SSO를 확장할 때 동일 패턴 적용.
-- 배포 파이프라인에 **임시계정 제거 게이트**를 넣어 `greeme/moon4606` 이 운영에 새지 않게 한다.
+- 배포 파이프라인에 **임시계정 제거 게이트**를 넣어 `greeme/<AX_TEMP_PASSWORD>` 이 운영에 새지 않게 한다.
 
 ---
 
@@ -130,15 +130,15 @@ Keycloak 세션이 없으니 ERP·R&D의 `prompt=none` 요청은 정상적으로
    (개발 전용 계정에 한정).
 4. **셀프테스트 추가.** `check-sso-login.sh` 가 실제 토큰 발급·userinfo·티어 판정까지 확인한다.
    런처가 기동 시 자동 실행하고 실패하면 화면에 원인을 출력한다.
-5. **원클릭 복구 파일.** `AX-Portal Fix SSO.command` — 재시드 + 자동 복구 + 셀프테스트.
+5. **원클릭 복구 파일.** `AX-EP Fix SSO.command` — 재시드 + 자동 복구 + 셀프테스트.
 
 ### 검증 (Keycloak 26.0.5 실측)
 - 신규 realm: 클라이언트·RBAC 시드 성공 → `greeme` 로그인 → `portal_roles=[portal-admin]` → 티어1.
 - 깨진 상태(username=`greeme@ax.local`) 재현 → Fix SSO 실행 → `greeme`로 재생성 → 셀프테스트 통과.
 
 ### 사용자 조치 순서
-1. `AX-Portal Fix SSO.command` 더블클릭.
-2. 포털(:3010)에서 `greeme` / `moon4606` 로 로그인.
+1. `AX-EP Fix SSO.command` 더블클릭.
+2. 포털(:3010)에서 `greeme` / `<AX_TEMP_PASSWORD>` 로 로그인.
 3. **이미 열려 있던 ERP·R&D 탭은 반드시 새로고침** (login_required 화면이 캐시처럼 남아 있다).
 
 ---
@@ -198,7 +198,7 @@ ERP DB에는 `greeme@ax.local`이 이미 있었다(검증 완료, 비밀번호 �
 2. **조용한 건너뜀 금지.** 실패 시 원인(모듈 없음/DB 연결 실패)과 해결 명령을 출력한다.
 3. 런처에 **티어 4(ERP·R&D API)** 기동을 추가했다. ERP는 uvicorn :8000, R&D는 `pnpm dev:api` :4080,
    각각 `OIDC_ISSUER`·`OIDC_ALLOWED_AZP`를 주입한다. API 기동 후 계정 주입을 한 번 더 실행한다.
-4. `AX-Portal Fix SSO.command`에 **앱 계정 주입 + API 점검** 단계를 추가했다. API가 죽어 있으면
+4. `AX-EP Fix SSO.command`에 **앱 계정 주입 + API 점검** 단계를 추가했다. API가 죽어 있으면
    "이 상태면 SSO 로그인에 실패가 뜬다"와 함께 기동 명령을 출력한다.
 
 ### 교훈
@@ -210,7 +210,7 @@ ERP DB에는 `greeme@ax.local`이 이미 있었다(검증 완료, 비밀번호 �
 ## 9. 3차 장애 조치 — ERR_CONNECTION_REFUSED (2026-07-31)
 
 ### 증상
-`AX-Portal Fix SSO` → `AX-Portal Launch` 실행 후 Chrome에서
+`AX-EP Fix SSO` → `AX-EP Launch` 실행 후 Chrome에서
 **"localhost에서 연결을 거부했습니다 · ERR_CONNECTION_REFUSED"**.
 
 ### 원인 — 런처 창을 닫는 순간 서버가 함께 죽었다
@@ -231,7 +231,7 @@ ERP DB에는 `greeme@ax.local`이 이미 있었다(검증 완료, 비밀번호 �
 3. **기동 상태 표.** 9개 웹 + 포털 + ERP/R&D API를 포트 기준으로 하나씩 ✔/x로 보여준다.
 4. **브라우저는 포털이 뜬 뒤에만 연다.** 안 뜨면 열지 않고 `portal.log` 확인을 안내한다.
 5. **의존성 설치 실패를 검출**해 `npm/pnpm install` 로그를 지목한다.
-6. `AX-Portal Stop.command`가 PID뿐 아니라 **포트 기준으로도 정리**하고, ERP(8000)·R&D(4080) API까지 내린다.
+6. `AX-EP Stop.command`가 PID뿐 아니라 **포트 기준으로도 정리**하고, ERP(8000)·R&D(4080) API까지 내린다.
 
 ### 검증
 `spawn`/`wait_port` 로직을 그대로 떼어내 실행 — 정상 서버는 부모 셸 종료 후에도 **생존 확인**,
@@ -242,7 +242,7 @@ ERP DB에는 `greeme@ax.local`이 이미 있었다(검증 완료, 비밀번호 �
 ## 10. 4차 조치 — "적절한 접근 권한이 없기 때문에 실행할 수 없습니다" (2026-07-31)
 
 ### 증상
-Finder에서 `AX-Portal Fix SSO.command` 더블클릭 시 macOS가 실행을 거부.
+Finder에서 `AX-EP Fix SSO.command` 더블클릭 시 macOS가 실행을 거부.
 
 ### 원인 — 파일 편집으로 실행 비트(+x)가 떨어졌다
 `Fix SSO.command`의 권한이 `-rw-------`였다(다른 두 .command는 `-rwx------` 유지).
@@ -251,7 +251,7 @@ Finder에서 `AX-Portal Fix SSO.command` 더블클릭 시 macOS가 실행을 거
 
 ### 조치
 1. 모든 `.command`와 `platform/infra/keycloak/*.sh`, `platform/*.sh`에 **+x 재부여**.
-2. **`AX-Portal 권한복구.command` 추가** — 실행 권한을 일괄 복구하고 `com.apple.quarantine`
+2. **`AX-EP 권한복구.command` 추가** — 실행 권한을 일괄 복구하고 `com.apple.quarantine`
    확장속성도 제거한다(외부에서 받은 파일 대비).
 3. **자체 복구 내장.** `Fix SSO`와 `Launch`가 시작 시 관련 스크립트에 `chmod +x`를 수행해
    같은 문제가 재발해도 스스로 회복한다.
@@ -281,7 +281,7 @@ Finder에서 `AX-Portal Fix SSO.command` 더블클릭 시 macOS가 실행을 거
 **원인: SCM API(4090)를 런처가 아예 기동하지 않았다.** 4차 조치에서 ERP(8000)·R&D(4080)만 추가하고
 SCM을 빠뜨렸다.
 
-> 조치: 티어 4에 **SCM API(`pnpm dev:api`, :4090)** 추가. `AX-Portal Stop`도 4090을 정리한다.
+> 조치: 티어 4에 **SCM API(`pnpm dev:api`, :4090)** 추가. `AX-EP Stop`도 4090을 정리한다.
 
 ### (3) MES — `/login?callbackUrl=…` + ChunkLoadError
 두 가지가 겹쳤다.

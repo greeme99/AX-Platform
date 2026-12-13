@@ -1,0 +1,69 @@
+# QMS API E2E (실 DB · OIDC 모드)
+
+`node --test tests/*.test.mjs` 단위 테스트와 별개로, 실제 PostgreSQL과 OIDC 검증 경로를 통과하는 API E2E다. Keycloak 없이도 돌릴 수 있도록 RS256 서명 토큰과 JWKS를 내주는 개발 전용 Mock Keycloak을 함께 둔다. 실 Keycloak이 있으면 Mock 대신 그것을 쓴다(`/__token` 대신 direct grant 토큰 필요).
+
+```bash
+# 1. PostgreSQL 준비 후 스키마 적용
+DATABASE_URL=postgresql://USER:PW@localhost:5432/qms npx prisma db push --skip-generate
+
+# 2. Mock Keycloak(8081)
+node tests/e2e/mock-keycloak.mjs
+
+# 3. QMS API(4070, OIDC 모드)
+pnpm --filter @ax/qms build
+DATABASE_URL=... AUTH_MODE=oidc OIDC_ISSUER=http://localhost:8081/realms/ax-enterprise OIDC_ALLOWED_AZP=ax-qms-web,ax-qms-api node dist/main.js
+
+# 4. E2E
+node tests/e2e/api-e2e.mjs
+# 문서관리. API와 같은 DOCUMENT_STORAGE_DIR를 주면 저장 파일 변조 감지까지 확인한다.
+DOCUMENT_STORAGE_DIR=... node tests/e2e/document-e2e.mjs
+# P1 불량 코드·NCR 첨부·분석·일괄 NCR (DOCUMENT_STORAGE_DIR를 주면 첨부 변조 409까지)
+DOCUMENT_STORAGE_DIR=... node tests/e2e/defect-e2e.mjs
+# P2 실시간 SPC
+node tests/e2e/spc-e2e.mjs
+node tests/e2e/sampling-e2e.mjs
+# P4 계측기·교정·MSA
+node tests/e2e/metrology-e2e.mjs
+# P4b 설비·지그·치공구(보전·수명)
+node tests/e2e/p4b-e2e.mjs
+# P5 현장 작업자 화면(작업장·작업표준)
+node tests/e2e/kiosk-e2e.mjs
+# P6 고객 불만·8D·SCAR·협력사 평가표
+node tests/e2e/p6-e2e.mjs
+# P7 내부감사·지적·통합 조치
+node tests/e2e/p7-e2e.mjs
+# P8 양산 전 품질계획(PFMEA·관리계획·초도품 검사). PLM 제품 검증을 타므로 Mock PLM 연계 API(4071)에서 실행한다. 타사 확인용으로 Mock Keycloak /__token?company= 를 쓴다.
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/p8-e2e.mjs
+# P9 AI-assistant. 활성 API(4071, ASSISTANT_PROVIDER=mock 추가 기동)와 비활성 API(4070, 미설정)를 함께 쓴다. codex 실호출은 하지 않는다.
+QMS_API=http://127.0.0.1:4071/api/v1 QMS_API_OFF=http://127.0.0.1:4070/api/v1 node tests/e2e/p9-e2e.mjs
+# DEC-031/032 열람 범위·사용자명·PLM 제품 연계. Mock PLM(4041)과 PLM 연계를 켠 API(4071)가 따로 필요하다.
+node tests/e2e/mock-plm.mjs
+PORT=4071 PLM_API_BASE_URL=http://127.0.0.1:4041/api/v1 PLM_TOKEN_URL=http://127.0.0.1:4041/token PLM_CLIENT_ID=svc-qms-plm PLM_CLIENT_SECRET=mock-plm-secret PLM_SITE_IDS="1000=SITE-1000-A" <3번과 같은 환경> node dist/main.js
+node tests/e2e/reference-e2e.mjs
+```
+
+Mock PLM은 AX-PLM 실제 계약 모양(`/parts/{id}`, `/parts/{id}/revisions`, `/revisions/{id}`, `/search?q&object_type=PartMaster`, `site_id`, Revision `state`)을 따른다(DEC-QP-001). `PLM_SITE_IDS`는 `회사코드=site_id,site_id;…` 형식이며, 회사에 배정된 사업장의 part만 참조된다.
+
+reference-e2e 범위. P6 조회의 검사원 403·조회자 200, actors 디렉터리(같은 회사·형식 400·101개 400), PLM 제품 검증(없음·타 사업장·사업장 없음·리비전 전부 Obsolete 422, 리비전 없는 신규 part 허용, 다른 제품 리비전·Obsolete 리비전 422, Superseded 허용), 조회 프록시(상태 RELEASED·NO_REVISION·OBSOLETE, 사업장 필터·타 사업장 404, 검색어 2자), PLM 장애 시 쓰기 503·캐시 표시 유지·검색 503. PLM_* 미설정 API(4070)는 제품 검증을 건너뛴다(개발 전용).
+
+문서관리 E2E 범위. 제정·개정, 파일 없는 제출·허용 외 확장자 422, 버전 불일치 409, 한글 파일명 보존, 작성·검토·승인·발효 서명과 본문 SHA-256 결속, 다중 역할 사용자의 자기 검토·승인 403, 현장 역할의 발효본 한정 노출(그 외 404), 개정 발효 시 이전 발효본 SUPERSEDED, 저장 파일 변조 409, 폐지 후 현장 비노출.
+
+defect-e2e 범위. 카탈로그 CRUD·중복 409·예약 코드, 코드 선택 NCR, 첨부 업로드·동일 파일 재업로드·viewer 403·변조 409, Pareto·추세 집계, 일괄 NCR 원자성, 수량·Lot 참조 검증.
+
+spc-e2e 범위. SPC 설정 검증, I-MR 이상점 신호와 TREND NCR 멱등, X̄-R 부분군 GATE 409와 확인 후 완료, 확인 권한·버전·재확인, 신호 필터, 계량형·계수형 관리도 값.
+
+sampling-e2e 범위. ISO 2859-1 계획 미리보기, 샘플링 설정 400, 수량 없는 Lot 422, 완료 수량 검증 422, Ac 판정, 보통→까다로운 자동 전환, 전환 전 생성 Lot 미반영, 수월한 수동 전환 통제(403·422·409), 검사 중지 Lot 생성 409와 까다로운 재개, 검사 주기.
+
+metrology-e2e 범위. 계측기 등록 권한 403·코드 400·중복 409, 미교정·만료·불합격·사용중지 계측기 측정 422, gaugeRequired 특성의 계측기 누락 422, 미래 교정·만료일 역전·주기 초과 만료일·현재 유효 교정보다 이른 새 기록 422, null 필드 400, 상태 변경 사유 필수·버전 409, 불합격 교정 영향 범위(측정 수·Lot)와 재교정 후 보존, 교정 정정 계보(원기록 보존·불합격→합격 자기 정정 403·순서 앞지르기 422·재정정 409·타 계측기 422), 정정 측정의 계측기 승계, Type 1 Cg·표본 부족·공차 0 400, Gage R&R AIAG 예제 %GRR 27.86·ndc 4·불균형 422, 폐기 계측기 종단.
+
+p4b-e2e 범위. 계측기 교정 주기 누락 422·잘못된 구분 400, 구분 필터, 보전 주기 없는 생산설비의 무교정 측정 허용과 보전 등록 422, 미점검·보전 만료 측정 422, 미래·현재 유효 보전보다 이른 새 보전 기록 422, 만료일 = 점검일 + 주기, 사용 한도 도달 후 422와 차단 시도 미집계, 한도 상향 후 재사용, 보전 불량 즉시 차단·불량에 만료일 422, 불량→양호 자기 정정 403·타 엔지니어 정정·재정정 409, 계측기 필수 특성에 지그 422, 지그 교정 등록·교정 주기 PATCH 422, 한도 < 사용 횟수 422, 설비 승계 정정 미집계, 보전 정정 순서 앞지르기 422, 보전 만료일 상한 422, 폐기 설비 측정·보전 422.
+
+검증 범위(api-e2e). azp 허용 목록, 검사기준 SoD 3-actor, 역할 403, 자동 판정·NCR 자동 생성, Idempotency 재전송·충돌, 추적 연결 기록·자기참조·중복·순환·무효화, 역추적·순추적과 노드별 검사·NCR, 깊이 상한·truncated, 부품 200종 역추적 응답 시간.
+
+Mock Keycloak은 `/__token?user=`로 비밀번호 없이 토큰을 발급하므로 개발·검증 PC에서만 실행한다.
+
+# P10 알림(Slack·Telegram). 외부 발송 없이 Mock 수신기(4051)로만 검증한다(H-05). API(4071)는 NOTIFY_* 를 Mock으로 두고 짧은 폴링·백오프로 기동한다.
+node tests/e2e/mock-notify.mjs
+NOTIFY_SLACK_WEBHOOK_URL=http://127.0.0.1:4051/slack NOTIFY_TELEGRAM_BOT_TOKEN=tg-secret-token-123 NOTIFY_TELEGRAM_CHAT_ID=chat-1 NOTIFY_TELEGRAM_API_BASE=http://127.0.0.1:4051 NOTIFY_POLL_MS=1000 NOTIFY_BACKOFF_BASE_MS=500 NOTIFY_DIGEST_HOUR=0 <4071 기존 환경> node dist/main.js
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/p10-e2e.mjs
+# 운영 env: NOTIFY_SLACK_WEBHOOK_URL, NOTIFY_TELEGRAM_BOT_TOKEN+NOTIFY_TELEGRAM_CHAT_ID, NOTIFY_EVENTS(기본 Outbox 5종), NOTIFY_POLL_MS(30000), NOTIFY_DIGEST_HOUR(8), NOTIFY_BACKOFF_BASE_MS(60000), QMS_WEB_BASE_URL(http://localhost:3004). 채널 미설정이면 비활성.

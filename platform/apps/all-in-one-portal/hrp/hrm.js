@@ -20,3 +20,26 @@ async function triggerErpPayrollSlip() {
 function filterEmp(dept) {
   alert(dept + ' 부서 임직원 필터가 적용되었습니다.');
 }
+
+// 임직원 명부를 AX-HRP API로 채운다. 토큰 없음·오류 시 기존 정적 행을 유지한다.
+async function loadEmployees() {
+  const tbody = document.getElementById('emp-table-body');
+  if (!tbody) return;
+  const r = await hrpFetch('/employees').catch(() => null);
+  if (!r || !r.ok || !Array.isArray(r.body.data)) return;
+  const statusLabel = { ACTIVE: ['재직중', 'ok'] };
+  tbody.replaceChildren(...r.body.data.map((e) => {
+    const tr = document.createElement('tr');
+    const [label, cls] = statusLabel[e.status] || [e.status, 'warn'];
+    [e.empNo, e.name, e.deptCode, e.positionTitle, e.email, e.hireDate].forEach((v, i) => {
+      const td = document.createElement('td');
+      if (i === 0) { const s = document.createElement('strong'); s.textContent = v; td.append(s); } else td.textContent = v ?? '';
+      tr.append(td);
+    });
+    const td = document.createElement('td'); const pill = document.createElement('span');
+    pill.className = `pill ${cls}`; pill.textContent = label; td.append(pill); tr.append(td);
+    return tr;
+  }));
+}
+document.addEventListener('DOMContentLoaded', loadEmployees);
+window.addEventListener('ax:token', loadEmployees);

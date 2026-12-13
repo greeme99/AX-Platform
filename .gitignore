@@ -29,8 +29,6 @@ out/
 *.tsbuildinfo
 generated/
 prisma/generated/
-target/
-services/*/target/
 
 # --- 로컬 DB·데이터 ---
 *.sqlite
@@ -57,3 +55,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# QMS 로컬 문서 저장소(E2E 업로드 산출물)
+platform/apps/qms/data/

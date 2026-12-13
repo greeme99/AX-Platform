@@ -35,7 +35,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
 export function parseVersion(raw?: string) {
   const version = Number(raw);
-  if (!raw || !Number.isInteger(version) || version < 1) throw problem(400, "Invalid If-Match-Version", "If-Match-Version must be a positive integer");
+  if (!raw || !Number.isInteger(version) || version < 1 || version > 2_147_483_647) throw problem(400, "Invalid If-Match-Version", "If-Match-Version must be a positive integer");
   return version;
 }
 
@@ -47,7 +47,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
     if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method) || req.originalUrl.includes("/internal/events/")) return next.handle();
     const key = req.header("Idempotency-Key")?.trim();
     if (!key || key.length > 128) throw problem(400, "Idempotency-Key required");
-    const scope = `${req.claims?.companyCode ?? "dual-mode"}:${req.method}:${req.originalUrl}:${key}`;
+    // O1 하드닝: 멱등성 범위에 companyCode뿐 아니라 actor(sub)도 포함해 타 행위자 캐시 재사용을 막는다.
+    const scope = `${req.claims?.companyCode ?? "dual-mode"}:${req.claims?.sub ?? "dual-actor"}:${req.method}:${req.originalUrl}:${key}`;
     const requestHash = createHash("sha256").update(JSON.stringify({ body: req.body ?? null, version: req.header("If-Match-Version") ?? null })).digest("hex");
     const existing = await this.prisma.idempotencyRecord.findUnique({ where: { scope } });
     if (existing && existing.requestHash !== requestHash) throw problem(409, "Idempotency conflict");
@@ -69,8 +70,11 @@ export class IdempotencyInterceptor implements NestInterceptor {
 export class PlatformService {
   private readonly logger = new Logger(PlatformService.name);
   constructor(private readonly prisma: PrismaService) {}
-  audit(actor: ActorContext, action: string, resource: string, resourceId: string, reason?: string, tx: Prisma.TransactionClient | PrismaService = this.prisma) {
-    return tx.auditLog.create({ data: { id: uuidv7(), actorId: actor.actorId, roles: actor.roles, action, resource, resourceId, companyCode: actor.companyCode, reason, traceId: actor.traceId } });
+  async audit(actor: ActorContext, action: string, resource: string, resourceId: string, reason?: string, tx: Prisma.TransactionClient | PrismaService = this.prisma, change?: { before?: unknown; after?: unknown }) {
+    const json = (value: unknown) => (value === undefined ? undefined : (JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue));
+    // 모든 쓰기는 audit을 거치므로 여기서 표시명을 남긴다(DEC-QMS-WEB-031). 이름이 없는 토큰(dual 모드 등)은 건너뛴다.
+    if (actor.name) await tx.actorDirectory.upsert({ where: { companyCode_actorId: { companyCode: actor.companyCode, actorId: actor.actorId } }, create: { companyCode: actor.companyCode, actorId: actor.actorId, displayName: actor.name.slice(0, 200) }, update: { displayName: actor.name.slice(0, 200) } });
+    return tx.auditLog.create({ data: { id: uuidv7(), actorId: actor.actorId, roles: actor.roles, action, resource, resourceId, companyCode: actor.companyCode, reason, traceId: actor.traceId, before: json(change?.before), after: json(change?.after) } });
   }
   event(type: string, data: object, tx: Prisma.TransactionClient | PrismaService = this.prisma) {
     const id = uuidv7();
