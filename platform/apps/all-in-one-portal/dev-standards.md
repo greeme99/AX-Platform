@@ -3,7 +3,7 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 ID | AX-EP-STD-001 |
-| 버전 | v1.5 (2026-12-07) |
+| 버전 | v1.6 (2026-12-14) |
 | 관리 주체 | **AX-IMP** (전산팀 MIS). 이 문서는 IMP 화면의 `6. 개발 표준 규칙집` 탭에서 열람하며 개정도 IMP 담당이 수행한다. |
 | 원본 파일 | `AX-Platform/platform/apps/all-in-one-portal/dev-standards.md` (단일 원본, 복제 금지) |
 | 적용 대상 | 기존 13개 모듈과 향후 추가되는 모든 신규 모듈 (Codex Rust 모듈 AX-IMP, AX-AMP, AX-HRP 포함) |
@@ -34,24 +34,26 @@
 | STD-ARC-08 | 검증 | E2E 관통 판정은 우회 없이 실제 연동으로 수행한다 (P-B5~P-B8) | ADR-022 |
 | STD-ARC-09 | 협업 | 변경 소유권과 병행 개발 규칙을 따른다. 타 시스템 코드는 승인된 API·Event 계약과 Mock 으로만 연계한다 | ADR-021 |
 | STD-ARC-10 | Rust 모듈 | Codex 가 개발하는 Rust 모듈은 OpenAPI 계약, CloudEvents, Keycloak JWT 검증을 동일하게 따르며 Antigravity 가 I/F·관통테스트 가이드를 제공한다. 적용 대상: IMP, AMP, HRP, FPnMRP, CRM(Axum·SQLx, STD-ARC-02 예외) | 협업 문서, CRM-STD-REQ-001 |
-| STD-ARC-11 | 데이터 | 회사코드(`company_code`) 표준값은 `AX`다(법인 SSOT ERP·AMP, 표준 마스터 `golden-master.json`·`verify-master-sync.sh` 기준). Keycloak 사용자·서비스 클라이언트 시드와 포털 업무 기본값도 이 값을 쓴다 | 2026-12-12 결정 |
+| STD-ARC-11 | 데이터 | 회사코드(`company_code`) 표준값은 `AX`, 기본 사업장(`plant_code`)은 `P01`(다사업장 `P02` 등 확장)이며 법인·사업장 SSOT는 `MDM`(`mdm.companies`, `mdm.plants`)이다. Keycloak 사용자·서비스 클라이언트 시드와 포털 업무 기본값도 이 값을 쓴다 | 2026-12-12 결정, 2026-12-14 개정 |
+| STD-ARC-12 | DB 표준 | 전 모듈 운영 DB는 중앙 PostgreSQL(`ax-postgres :15432`)로 단일화한다. 기본은 `axedp` 내 모듈별 전용 스키마 분리(`mdm`, `erp`, `wms`, `plm`, `crm`, `qms`, `ppmrp`, `scm`, `hrp`, `amp`, `imp`, `eis`, `pm`), 독립 모듈은 전용 DB(`mes_db`, `axplatform`, `erp_proto`)를 사용한다. 운영 환경에서 SQLite·로컬 파일 JSON 캐시 사용을 금지한다(단위 테스트용 인메모리/SQLite 폴백만 허용) | ADR-002, 2026-12-14 결정 |
+| STD-ARC-13 | 마스터데이터 | 영역별 SSOT(MDM: 조직·품목·EBOM·거래처·UoM·공통코드, WMS: 창고·로케이션, MES: 공정·설비, HRP: 부서·사원, QMS: 불량·검사특성 코드 G10)를 단일 쓰기 원장으로 삼는다. 소비 모듈은 `X-Internal-Event-Secret` 검증, `event_id` 멱등, 비즈니스 코드+SSOT UUID 이중 키 Upsert, 단조 버전 가드(`NOOP_STALE`), `GET /api/v1/mdm/snapshot` Pull 부트스트랩을 준수하며 정합성은 `docs/orchestrator/MASTER_DATA_STANDARD.md` 및 `scripts/verify-master-sync.sh`로 판정한다 | ADR-007, ADR-025, 2026-12-14 결정 |
 
 ## 3. 플랫폼 레지스트리
 
 | 모듈 | Web | API | Keycloak client | 비고 |
 |---|---|---|---|---|
 | AX-EP Portal | 3010 | - | `ax-platform-web` | All-in-One 진입점 |
-| AX-MES | 3000 | 4000 | `ax-mes-web` | |
-| AX-PLM | 3001 | 4040 | (예정) `ax-plm-web` | |
-| AX-PM | 3005 | (Next route handlers, 3005 동일 포트) | (예정) `ax-pm-web` | 기술특허 게이트 · 포털 순서 R&D↔PLM 사이 · 스키마 `pm` |
-| AX-WMS | 3002 | 4030 | (예정) `ax-wms-web` | |
-| AX-CRM | 3003 | 4060 | `ax-crm-web` | Rust · 정적 UI(`AX-CRM/portal/crm.html`)를 서비스가 3003에서 서빙 · 스키마 `crm` |
-| AX-QMS | 3004 | 4070 | (예정) `ax-qms-web` | |
-| AX-FPnMRP | 3006 | 4140 | (예정) `ax-fpnmrp-web` | Rust · Asprova APS+SCP 벤치마크 (frePPLe+OR-Tools+Timefold) |
-| AX-R&D | 3007 | 4080 | `ax-rnd-web` | |
-| AX-EIS | 3008 | 4100 | (예정) `ax-eis-web` | |
-| AX-SCM | 3009 | 4090 | (예정) `ax-scm-web` | |
-| AX-ERP | 5183 | 4020, 8000 | `ax-erp-web` | |
+| AX-MES | 3000 | 4000 | `ax-mes-web` | PG 전용 DB `mes_db` |
+| AX-PLM | 3001 | 4040 | (예정) `ax-plm-web` | PG `axedp.plm` |
+| AX-PM | 3005 | (Next route handlers, 3005 동일 포트) | (예정) `ax-pm-web` | 기술특허 게이트 · 포털 순서 R&D↔PLM 사이 · PG `axedp.pm` |
+| AX-WMS | 3002 | 4030 | (예정) `ax-wms-web` | PG `axedp.wms` |
+| AX-CRM | 3003 | 4060 | `ax-crm-web` | Rust · 정적 UI(`AX-CRM/portal/crm.html`)를 서비스가 3003에서 서빙 · PG `axedp.crm` |
+| AX-QMS | 3004 | 4070 | (예정) `ax-qms-web` | PG `axedp.qms` (G10 품질코드 SSOT) |
+| AX-FPnMRP | 3006 | 4140 | (예정) `ax-fpnmrp-web` | Rust · Asprova APS+SCP 벤치마크 · PG `axedp.ppmrp` |
+| AX-R&D | 3007 | 4080 | `ax-rnd-web` | PG 전용 DB `axplatform` |
+| AX-EIS | 3008 | 4100 | (예정) `ax-eis-web` | PG `axedp.eis` |
+| AX-SCM | 3009 | 4090 | (예정) `ax-scm-web` | PG `axedp.scm` |
+| AX-ERP | 5183 | 4020, 8000 | `ax-erp-web` | PG `axedp.erp`(:4020) · PG 전용 DB `erp_proto`(:8000) |
 | AX-IMP | `3011` (또는 portal 내 `imp.html`) | 4110 | `ax-platform-web` | Rust · 최종 기준 (EDP-SPEC-028) |
 | AX-AMP | `3012` (또는 portal 내 `amp.html`) | 4120 | `ax-platform-web` | Rust · 최종 기준 (EDP-SPEC-028) |
 | AX-HRP | `3013` (또는 portal 내 `hrp.html`) | 4130 | `ax-platform-web` | Rust · 최종 기준 (EDP-SPEC-028) |
@@ -151,6 +153,8 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 - [ ] 로그인 화면은 Keycloak 로그인 버튼 한 개로 구성했다 (STD-AUTH-01).
 - [ ] OpenAPI 계약과 CloudEvents 스키마를 먼저 커밋했다.
 - [ ] 관통 테스트를 실제 연동으로 수행하고 결과를 기록했다.
+- [ ] `ax-postgres` 전용 스키마(또는 전용 DB)를 구성하고 운영 환경에서 SQLite·파일 캐시 의존을 제거했다 (STD-ARC-12).
+- [ ] 표준 마스터데이터 SSOT 이벤트 수신 4대 불변식(`company_code=AX`, 이중 키, 멱등, 단조 버전)을 구현하고 `scripts/verify-master-sync.sh` 대사를 통과했다 (STD-ARC-11, STD-ARC-13).
 - [ ] 이 규칙집 9장 준수 현황표에 행을 추가했다.
 
 ## 9. 준수 현황 (2026-11-27, 코드 적용 기준)
@@ -182,3 +186,4 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 | v1.4 | 2026-12-02 | 3장 레지스트리에 AX-PM(기술특허 게이트, Web `3005`, `ax-pm-web`, 스키마 `pm`, 포털 순서 R&D↔PLM 사이) 등록, 9장 준수 현황에 AX-PM 온보딩 행 추가 | AX-PM 신규 모듈 온보딩 착수 |
 | v1.5 | 2026-12-12 | STD-ARC-11 신설(회사코드 표준값 `AX`), STD-ARC-10 적용 대상에 AX-CRM(Rust) 추가, 3장 CRM 행 갱신(`ax-crm-web`, Rust 정적 서빙, 스키마 `crm`), 9장 CRM 행 분리, `ax-common.js` 로그아웃 `id_token_hint` 전달 | CRM-STD-REQ-001, CRM-EP-REQ-003 |
 | v1.3 | 2026-11-27 | `STD-UI-06` 사용자 메뉴(`AX-EP` 포털 포함 전 모듈 상시 노출 + 4대 핵심 영역, 4.4절) 및 `STD-UI-04` 화면 모드 토글 배지의 사용자 `환경 설정 > 화면 테마` 단일 일원화, 모듈 열기 방식(`openMode`) 공통 구현 및 `AX-MES` 공통 메뉴 통합 | 글로벌 엔터프라이즈 4대 표준(SAP Fiori·Oracle Fusion·ServiceNow·Microsoft 365) 반영, 중복 UI 제거 및 AX-EP 13개 모듈 창 열기 일원화 |
+| v1.6 | 2026-12-14 | `STD-ARC-11` 개정(MDM 조직 SSOT), `STD-ARC-12` 신설(전사 PostgreSQL 단일화·운영 SQLite/파일캐시 금지), `STD-ARC-13` 신설(영역별 마스터데이터 SSOT 및 소비자 4대 불변식·`verify-master-sync.sh` 판정), 3장 DB/스키마 레지스트리 및 8장 온보딩 체크리스트 보강 | 전 모듈 표준 마스터데이터 구축 및 SCM·PM·ERP-Proto PostgreSQL 단일화 완료(PASS 59/0) 반영 |
