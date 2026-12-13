@@ -1,0 +1,70 @@
+# AX-QMS O2 패키징 — Mode B(단독 실행) Docker Compose 정의.
+# 비밀값은 반드시 외부 .env 파일 또는 비밀 저장소에서 주입한다(하드코딩 금지).
+services:
+  qms-postgres:
+    image: postgres:16-alpine
+    container_name: ax-qms-postgres
+    environment:
+      POSTGRES_USER: ${QMS_DB_USER:?set QMS_DB_USER}
+      POSTGRES_PASSWORD: ${QMS_DB_PASSWORD:?set QMS_DB_PASSWORD}
+      POSTGRES_DB: ${QMS_DB_NAME:-axqms}
+    ports:
+      - "${QMS_DB_PORT:-15433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${QMS_DB_USER:?set QMS_DB_USER} -d ${QMS_DB_NAME:-axqms}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - qms-pgdata:/var/lib/postgresql/data
+
+  qms-keycloak:
+    image: quay.io/keycloak/keycloak:26.1
+    container_name: ax-qms-keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER:?set KC_ADMIN_USER}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:?set KC_ADMIN_PASSWORD}
+    ports:
+      - "${QMS_KC_PORT:-8082}:8080"
+    volumes:
+      - ../../../infra/keycloak/ax-enterprise-realm.json:/opt/keycloak/data/import/ax-enterprise-realm.json:ro
+
+  qms-api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: ax-qms-api
+    depends_on:
+      qms-postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 4070
+      AUTH_MODE: ${AUTH_MODE:-oidc}
+      AX_OIDC_ISSUER: ${AX_OIDC_ISSUER:?set AX_OIDC_ISSUER}
+      OIDC_ALLOWED_AZP: ${OIDC_ALLOWED_AZP:-ax-qms-web,ax-qms-api}
+      DATABASE_URL: postgresql://${QMS_DB_USER:?set QMS_DB_USER}:${QMS_DB_PASSWORD:?set QMS_DB_PASSWORD}@qms-postgres:5432/${QMS_DB_NAME:-axqms}?schema=qms
+      EVENT_ARCHIVE_URL: ${EVENT_ARCHIVE_URL:-http://host.docker.internal:4050/api/v1/archive/events}
+      ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-disabled}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    ports:
+      - "${QMS_API_PORT:-4070}:4070"
+
+  qms-metabase:
+    image: metabase/metabase:latest
+    container_name: ax-qms-metabase
+    profiles: ["bi"]
+    depends_on:
+      qms-postgres:
+        condition: service_healthy
+    ports:
+      - "${QMS_BI_PORT:-3030}:3000"
+    volumes:
+      - qms-metabase-data:/metabase-data
+
+volumes:
+  qms-pgdata:
+  qms-metabase-data:

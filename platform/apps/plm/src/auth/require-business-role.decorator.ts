@@ -4,4 +4,5 @@ import { SetMetadata } from "@nestjs/common";
 
 export type PlmBusinessRole = "plm:engineer" | "plm:reviewer" | "plm:approver";
 export const REQUIRED_BUSINESS_ROLE_KEY = "plmRequiredBusinessRole";
-export const RequireBusinessRole = (role: PlmBusinessRole) => SetMetadata(REQUIRED_BUSINESS_ROLE_KEY, role satisfies AxRole);
+export const RequireBusinessRole = (...roles: [PlmBusinessRole, ...PlmBusinessRole[]]) =>
+  SetMetadata(REQUIRED_BUSINESS_ROLE_KEY, roles satisfies AxRole[]);

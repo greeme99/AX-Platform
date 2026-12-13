@@ -33,4 +33,35 @@ export class HealthController {
       return { status: "not_ready", service: "ax-plm", checks: { database: "down" }, timestamp: new Date().toISOString() };
     }
   }
+
+  @Get("metrics")
+  @Public()
+  async metrics(@Res() response: Response) {
+    const [outbox, products, openChanges] = await Promise.all([
+      this.outbox.getStatus(),
+      this.prisma.product.count(),
+      this.prisma.engineeringChange.count({
+        where: { status: { notIn: ["COMPLETED", "REJECTED", "CANCELLED", "CONVERTED"] } },
+      }),
+    ]);
+    const lines = [
+      "# HELP plm_outbox_pending Pending PLM outbox events awaiting publication",
+      "# TYPE plm_outbox_pending gauge",
+      `plm_outbox_pending ${outbox.pending}`,
+      "# HELP plm_outbox_failed Failed PLM outbox events",
+      "# TYPE plm_outbox_failed gauge",
+      `plm_outbox_failed ${outbox.terminalFailures}`,
+      "# HELP plm_outbox_archive_pending Pending PLM outbox events awaiting archive",
+      "# TYPE plm_outbox_archive_pending gauge",
+      `plm_outbox_archive_pending ${outbox.archivePending}`,
+      "# HELP plm_products_total Total PLM products",
+      "# TYPE plm_products_total gauge",
+      `plm_products_total ${products}`,
+      "# HELP plm_engineering_changes_open Open PLM ECR/ECO count",
+      "# TYPE plm_engineering_changes_open gauge",
+      `plm_engineering_changes_open ${openChanges}`,
+    ];
+    response.setHeader("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
+    response.send(`${lines.join("\n")}\n`);
+  }
 }

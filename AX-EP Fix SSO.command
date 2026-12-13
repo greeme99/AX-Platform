@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  AX-Portal Fix SSO  ·  더블클릭 실행 (macOS)
+#  AX-EP Fix SSO  ·  더블클릭 실행 (macOS)
 #  ERP·R&D가 "All-in-One에서 먼저 로그인하세요"(error=login_required)로 막힐 때 실행한다.
 #  Keycloak의 SSO 클라이언트·역할·그룹·임시계정을 재시드하고, 실제 로그인 가능한지 검사한다.
 # ============================================================================
@@ -9,7 +9,16 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 KC_DIR="$ROOT/AX-Platform/platform/infra/keycloak"
 export KEYCLOAK_BASE="${KEYCLOAK_BASE:-http://localhost:8081}"
 export AX_TEMP_USER="${AX_TEMP_USER:-greeme}"
-export AX_TEMP_PASSWORD="${AX_TEMP_PASSWORD:-moon4606}"
+# 임시 비밀번호는 커밋하지 않는다: 환경변수 → AX-Platform/platform/.env.dev(AX_TEMP_PASSWORD=) 순으로 읽는다.
+if [ -z "${AX_TEMP_PASSWORD:-}" ] && [ -f "$ROOT/AX-Platform/platform/.env.dev" ]; then
+  AX_TEMP_PASSWORD="$(sed -n 's/^AX_TEMP_PASSWORD=//p' "$ROOT/AX-Platform/platform/.env.dev" | tail -n 1 | tr -d '\r"')"
+fi
+if [ -z "${AX_TEMP_PASSWORD:-}" ]; then
+  echo "AX_TEMP_PASSWORD가 없습니다. AX-Platform/platform/.env.dev에 AX_TEMP_PASSWORD=... 를 넣거나 환경변수로 지정하세요."
+  if [ -t 0 ]; then read -r -p "엔터로 창을 닫습니다. " _; fi
+  exit 1
+fi
+export AX_TEMP_PASSWORD
 export AX_TEMP_EMAIL="${AX_TEMP_EMAIL:-greeme@ax.local}"
 
 # 편집 등으로 실행 비트가 떨어져도 자체 복구한다(하위 스크립트를 bash로 호출하므로 실패하지 않지만,
@@ -22,7 +31,7 @@ no(){ printf "\033[0;31mx\033[0m %s\n" "$1"; }
 in_(){ printf "\033[0;36m▸\033[0m %s\n" "$1"; }
 
 echo "════════════════════════════════════════════"
-echo "  AX-Portal Fix SSO"
+echo "  AX-EP Fix SSO"
 echo "════════════════════════════════════════════"
 
 if ! curl -fsS -o /dev/null -m 2 "$KEYCLOAK_BASE/realms/master" 2>/dev/null; then

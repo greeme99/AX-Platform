@@ -37,7 +37,7 @@ test("SQL migration matches G1 infrastructure and enforces state constraints", a
   assert.match(migration, /CHECK \(attempts >= 0\)/);
 });
 
-test("application retains G1 infrastructure and adds only approved Product and Structure modules", async () => {
+test("application retains G1 infrastructure and adds approved Product, Structure and EngineeringChange modules", async () => {
   const app = await read("src/app.module.ts");
   assert.match(app, /PlmAuthGuard/);
   assert.match(app, /IdempotencyInterceptor/);
@@ -45,7 +45,9 @@ test("application retains G1 infrastructure and adds only approved Product and S
   assert.match(app, /HealthController/);
   assert.match(app, /ProductsModule/);
   assert.match(app, /StructuresModule/);
-  assert.doesNotMatch(app, /EngineeringChangeModule/);
+  assert.match(app, /EngineeringChangeModule/);
+  assert.match(app, /EngineeringDocumentsModule/);
+  assert.match(app, /ComplianceModule/);
 });
 
 test("OIDC production safety and PLM role boundary are explicit", async () => {
@@ -66,8 +68,11 @@ test("outbox is PLM sourced and limits development HTTP delivery to Revision Rel
   assert.match(relay, /fetch\(/);
 });
 
-test("source tree contains only G1 infrastructure and approved G2 Product and Structure modules", async () => {
+test("source tree contains only G1 infrastructure and approved G2 modules", async () => {
   const entries = await readdir(new URL("src/", root), { withFileTypes: true });
   const directories = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
-  assert.deepEqual(directories.sort(), ["auth", "common", "config", "prisma", "products", "structures"]);
+  assert.deepEqual(
+    directories.sort(),
+    ["auth", "changes", "common", "compliance", "config", "documents", "integration", "prisma", "products", "structures"],
+  );
 });
