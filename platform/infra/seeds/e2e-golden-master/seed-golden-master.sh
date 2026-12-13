@@ -166,8 +166,12 @@ import time
 # 조직 마스터(회사·사업장) SSOT=MDM (MASTER_DATA_STANDARD v1 결정 1). PUT 멱등 Upsert → com.ax.mdm.org.updated.v1
 status, res = call("PUT", f"/org/companies/{company}", {"companyName": seed.get("companyName", company)}, idem_key=f"golden-org-company-{company}-{int(time.time())}")
 print(f"  [{'OK' if status in (200, 201) else 'FAIL'}] org company {company} (HTTP {status})")
-status, res = call("PUT", f"/org/companies/{company}/plants/{plant}", {"plantName": seed.get("plantName", plant)}, idem_key=f"golden-org-plant-{company}-{plant}-{int(time.time())}")
-print(f"  [{'OK' if status in (200, 201) else 'FAIL'}] org plant {company}/{plant} (HTTP {status})")
+plants_list = seed.get("plants") or [{"plantCode": plant, "plantName": seed.get("plantName", plant)}]
+for pl in plants_list:
+    p_code = pl["plantCode"]
+    p_name = pl.get("plantName", p_code)
+    status, res = call("PUT", f"/org/companies/{company}/plants/{p_code}", {"plantName": p_name}, idem_key=f"golden-org-plant-{company}-{p_code}-{int(time.time())}")
+    print(f"  [{'OK' if status in (200, 201) else 'FAIL'}] org plant {company}/{p_code} (HTTP {status})")
 
 item_ids = {}
 for item in seed["items"]:
@@ -213,30 +217,31 @@ for partner in seed["partners"]:
             print(f"  [ACTIVE] partner {partner['partnerCode']} -> ACTIVE")
 
 print("=== [4/4] MDM EBOM 생성 및 Release ===")
-bom = seed["bom"]
-parent_id = item_ids[bom["parentItemCode"]]
-bom_payload = {
-    "version": bom["version"],
-    "effectiveFrom": bom["effectiveFrom"],
-    "lines": [
-        {
-            "sequence": l["sequence"],
-            "componentItemId": item_ids[l["componentItemCode"]],
-            "quantity": l["quantity"],
-            "scrapRate": l["scrapRate"],
-        }
-        for l in bom["lines"]
-    ],
-}
-status, res = call("POST", f"/items/{parent_id}/boms", bom_payload, idem_key=f"golden-bom-{bom['parentItemCode']}-v{bom['version']}")
-if status in (200, 201):
-    bom_id = res["id"]
-    r_status, r_res = call("POST", f"/boms/{bom_id}/release", {}, idem_key=f"golden-bom-rel-{bom_id}")
-    print(f"  [OK] bom released {bom_id} (HTTP {r_status})")
-elif status == 409:
-    print(f"  [EXISTS] bom {bom['parentItemCode']} v{bom['version']}")
-else:
-    raise SystemExit(f"bom seed failed ({status}): {res}")
+boms_list = seed.get("boms") or ([seed["bom"]] if seed.get("bom") else [])
+for bom in boms_list:
+    parent_id = item_ids[bom["parentItemCode"]]
+    bom_payload = {
+        "version": bom["version"],
+        "effectiveFrom": bom["effectiveFrom"],
+        "lines": [
+            {
+                "sequence": l["sequence"],
+                "componentItemId": item_ids[l["componentItemCode"]],
+                "quantity": l["quantity"],
+                "scrapRate": l["scrapRate"],
+            }
+            for l in bom["lines"]
+        ],
+    }
+    status, res = call("POST", f"/items/{parent_id}/boms", bom_payload, idem_key=f"golden-bom-{bom['parentItemCode']}-v{bom['version']}")
+    if status in (200, 201):
+        bom_id = res["id"]
+        r_status, r_res = call("POST", f"/boms/{bom_id}/release", {}, idem_key=f"golden-bom-rel-{bom_id}")
+        print(f"  [OK] bom released {bom['parentItemCode']} v{bom['version']} -> {bom_id} (HTTP {r_status})")
+    elif status == 409:
+        print(f"  [EXISTS] bom {bom['parentItemCode']} v{bom['version']}")
+    else:
+        raise SystemExit(f"bom seed failed ({status}): {res}")
 PY
 
 echo "=== [5/5] Phase 2 창고(WMS→ERP)·공정자원(MES→FPnMRP)·작업자(HRP→MES) 동기화 ==="
@@ -368,6 +373,50 @@ for emp in seed.get("employees", []):
 st, res = call("POST", "/events/publish-sync")
 print(f"  [{'OK' if st == 200 and isinstance(res, dict) and res.get('success') else 'FAIL'}] HRP publish-sync (HTTP {st}) {res if isinstance(res, dict) else ''}")
 PY3
+
+echo "=== [5c] QMS(:4070) 불량·검사특성 코드 SSOT 적재 → Outbox Fan-Out (MES) ==="
+python3 - "$SEED_FILE" "${QMS_URL:-http://127.0.0.1:4070/api/v1}" "$ACCESS_TOKEN" <<'PYQ'
+import json, sys, urllib.request, urllib.error
+
+seed_path, qms_url, token = sys.argv[1], sys.argv[2], sys.argv[3]
+seed = json.load(open(seed_path, encoding="utf-8"))
+qms_cfg = seed.get("qms") or {}
+
+def call(method, path, body, idem_key):
+    req = urllib.request.Request(
+        f"{qms_url}{path}",
+        data=json.dumps(body).encode("utf-8"),
+        method=method,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "Idempotency-Key": idem_key,
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, r.read().decode("utf-8")[:200]
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")[:200]
+
+for d in qms_cfg.get("defectCodes", []):
+    st, msg = call("PUT", f"/quality-codes/defects/{d['defectCode']}", {
+        "defectName": d["defectName"],
+        "category": d.get("category", "PROCESS"),
+        "severity": d.get("severity", "MAJOR"),
+        "status": d.get("status", "ACTIVE"),
+    }, f"seed-qms-defect-{d['defectCode']}")
+    print(f"  [{'OK' if st in (200, 201) else 'FAIL'}] QMS defect {d['defectCode']} (HTTP {st})")
+
+for c in qms_cfg.get("characteristicCodes", []):
+    st, msg = call("PUT", f"/quality-codes/characteristics/{c['characteristicCode']}", {
+        "characteristicName": c["characteristicName"],
+        "unit": c.get("unit", "EA"),
+        "dataType": c.get("dataType", "NUMERIC"),
+        "status": c.get("status", "ACTIVE"),
+    }, f"seed-qms-char-{c['characteristicCode']}")
+    print(f"  [{'OK' if st in (200, 201) else 'FAIL'}] QMS characteristic {c['characteristicCode']} (HTTP {st})")
+PYQ
 
 echo "=== Fan-Out Relay 전파 대기 (5초) ==="
 sleep 5

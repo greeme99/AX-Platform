@@ -31,6 +31,7 @@ import { ReferenceController } from "./plm/reference.controller";
 import { ReliabilityController } from "./reliability/reliability.controller";
 import { ReliabilityService } from "./reliability/reliability.service";
 import { QualityController } from "./quality/quality.controller";
+import { QualityCodeController } from "./quality/quality-code.controller";
 import { QualityService } from "./quality/quality.service";
 import { SpcController } from "./spc/spc.controller";
 import { MetrologyController } from "./metrology/metrology.controller";
@@ -42,7 +43,7 @@ import { TrainingController } from "./training/training.controller";
 import { TrainingService } from "./training/training.service";
 
 @Module({
-  imports: [PrismaModule], controllers: [HealthController, QualityController, QmsEventsController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, QualityPlanController, AssistantController, NotificationController, ReferenceController, ReliabilityController, TrainingController],
+  imports: [PrismaModule], controllers: [HealthController, QualityController, QualityCodeController, QmsEventsController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, QualityPlanController, AssistantController, NotificationController, ReferenceController, ReliabilityController, TrainingController],
   providers: [ArchiveRelay, OutboxRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, NotificationService, NotificationRelay, PlmProductClient, ReliabilityService, TrainingService, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
 })
 export class AppModule {}
