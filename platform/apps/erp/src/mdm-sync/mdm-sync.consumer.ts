@@ -3,8 +3,10 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
 import {
   ERP_EVENT_TYPES,
+  type CrmHandoffCompletedPayload,
   type CustomerUpdatedPayload,
   type DomainEventEnvelope,
+  type ErpHandoffRequestedPayload,
   type ItemPayload,
   type PartnerPayload,
   type WarehouseSyncedPayload,
@@ -159,7 +161,7 @@ export class MdmSyncConsumer {
             },
           });
 
-      const payload: CustomerUpdatedPayload & { erpCustomerId: string } = {
+      const payload: CustomerUpdatedPayload = {
         id: saved.id,
         erpCustomerId: saved.id,
         customerCode: saved.customerCode,
@@ -168,6 +170,7 @@ export class MdmSyncConsumer {
         currency: saved.currency,
         creditLimit: saved.creditLimit.toString(),
         status: saved.status,
+        version: Math.floor(eventTime.getTime() / 1000),
         updatedAt: eventTime.toISOString(),
       };
       await this.events.enqueue(tx, ERP_EVENT_TYPES.CUSTOMER_UPDATED, payload);
@@ -217,6 +220,80 @@ export class MdmSyncConsumer {
 
       await tx.inboxEvent.create({ data: { eventId: envelope.id, type: envelope.type } });
       return { applied: true, entityId: data.id };
+    });
+  }
+
+  async handleCrmHandoffRequested(
+    envelope: DomainEventEnvelope<ErpHandoffRequestedPayload & { correlationId?: string }>,
+  ): Promise<SyncResult & { status?: 'ACCEPTED' | 'REJECTED'; correlationId?: string }> {
+    this.assertEnvelope(envelope);
+    const data = envelope.data;
+    const customerId = data?.erpCustomerId ?? data?.customerRef;
+    if (!data?.handoffId || !data?.opportunityId || !customerId || !data?.companyCode) {
+      throw new BadRequestException(
+        'CRM handoff payload 필수 필드(handoffId, opportunityId, erpCustomerId, companyCode)가 누락되었습니다',
+      );
+    }
+    const correlationId = data.correlationId ?? data.handoffId;
+
+    return this.prisma.$transaction(async (tx) => {
+      if (await tx.inboxEvent.findUnique({ where: { eventId: envelope.id } })) {
+        return { applied: false, reason: 'DUPLICATE_EVENT', correlationId };
+      }
+
+      const customer = await tx.customer.findFirst({
+        where: { id: customerId, companyCode: data.companyCode },
+      });
+
+      const nowIso = new Date().toISOString();
+      if (!customer || customer.status !== 'ACTIVE') {
+        const rejected: CrmHandoffCompletedPayload = {
+          handoffId: data.handoffId,
+          correlationId,
+          opportunityId: data.opportunityId,
+          companyCode: data.companyCode,
+          status: 'REJECTED',
+          result: 'REJECTED',
+          reason: !customer ? 'ERP customer not found' : `ERP customer status is ${customer.status}`,
+          completedAt: nowIso,
+        };
+        await this.events.enqueue(tx, ERP_EVENT_TYPES.CRM_HANDOFF_COMPLETED, rejected);
+        await tx.inboxEvent.create({ data: { eventId: envelope.id, type: envelope.type } });
+        return { applied: true, status: 'REJECTED', correlationId };
+      }
+
+      const orderNo = `SO-CRM-${data.handoffId.replace(/-/g, '').slice(0, 10).toUpperCase()}`;
+      const customerPoNo = `CRM-${data.handoffId.slice(0, 12)}`;
+      const existingOrder = await tx.salesOrder.findUnique({ where: { orderNo } });
+      const savedOrder =
+        existingOrder ??
+        (await tx.salesOrder.create({
+          data: {
+            id: uuidv7(),
+            orderNo,
+            customerId: customer.id,
+            customerPoNo,
+            companyCode: data.companyCode,
+            currency: customer.currency,
+            status: 'DRAFT',
+            updatedAt: new Date(),
+          },
+        }));
+
+      const accepted: CrmHandoffCompletedPayload = {
+        handoffId: data.handoffId,
+        correlationId,
+        opportunityId: data.opportunityId,
+        companyCode: data.companyCode,
+        salesOrderId: savedOrder.id,
+        externalId: savedOrder.id,
+        status: 'ACCEPTED',
+        result: 'CONVERTED',
+        completedAt: nowIso,
+      };
+      await this.events.enqueue(tx, ERP_EVENT_TYPES.CRM_HANDOFF_COMPLETED, accepted);
+      await tx.inboxEvent.create({ data: { eventId: envelope.id, type: envelope.type } });
+      return { applied: true, status: 'ACCEPTED', entityId: savedOrder.id, correlationId };
     });
   }
 

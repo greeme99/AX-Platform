@@ -15,7 +15,10 @@ interface CloudEventEnvelope {
 }
 
 const MES_RESULT_EVENT = "com.ax.mes.production-result.recorded.v1";
-const CRM_CLAIM_EVENT = "com.ax.crm.customer-claim.received.v1";
+const CRM_CLAIM_EVENTS = new Set([
+  "com.ax.crm.customer-claim.received.v1",
+  "com.ax.crm.customer-claim.referred.v1",
+]);
 
 @Controller("internal/events")
 export class QmsEventsController {
@@ -35,14 +38,96 @@ export class QmsEventsController {
 
   @Post("crm-customer-claim")
   @HttpCode(200)
-  async onCrmCustomerClaim(@Body() event: CloudEventEnvelope) {
+  async onCrmCustomerClaim(
+    @Headers("x-internal-event-secret") secret: string | undefined,
+    @Body() event: CloudEventEnvelope,
+  ) {
+    return this.handleCrmClaim(secret, event);
+  }
+
+  @Post("crm-customer-claim-received")
+  @HttpCode(202)
+  async onCrmCustomerClaimReceived(
+    @Headers("x-internal-event-secret") secret: string | undefined,
+    @Body() event: CloudEventEnvelope,
+  ) {
+    return this.handleCrmClaim(secret, event);
+  }
+
+  private async handleCrmClaim(secret: string | undefined, event: CloudEventEnvelope) {
+    if (secret !== undefined) {
+      this.verifySecret(secret);
+    }
     if (!event?.id || !event?.type || !event?.data) {
       throw problem(400, "Invalid CloudEvent", "id, type, data are required");
     }
-    if (event.type !== CRM_CLAIM_EVENT) {
+    if (!CRM_CLAIM_EVENTS.has(event.type)) {
       return { status: "IGNORED", eventId: event.id, type: event.type };
     }
-    return this.recordEvent(event, "CRM_CUSTOMER_CLAIM", String(event.data.claimId ?? event.id));
+    return this.recordCrmClaim(event);
+  }
+
+  private async recordCrmClaim(event: CloudEventEnvelope) {
+    const eventId = event.id!;
+    const data = event.data ?? {};
+    const claimId = String(data.claimId ?? eventId);
+    const qmsCorrelationId = String(data.qmsCorrelationId ?? claimId);
+    const companyCode = String(data.companyCode ?? "AX");
+    const payloadHash = createHash("sha256").update(JSON.stringify(data)).digest("hex");
+
+    const existing = await this.prisma.processedEvent.findUnique({ where: { eventId } });
+    if (existing) {
+      return { status: "DUPLICATE", eventId };
+    }
+
+    const sevRaw = String(data.severity ?? "MAJOR").toUpperCase();
+    const severity = sevRaw === "CRITICAL" ? "CRITICAL" : sevRaw === "LOW" ? "MINOR" : "MAJOR";
+    const qmsCaseId = uuidv7();
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.processedEvent.create({
+        data: {
+          eventId,
+          eventType: event.type!,
+          eventSource: event.source ?? "/domains/crm",
+          businessKey: claimId,
+          payloadHash,
+        },
+      });
+      await tx.nonconformance.create({
+        data: {
+          id: qmsCaseId,
+          companyCode,
+          sourceType: "CUSTOMER_CLAIM",
+          severity: severity as never,
+          description: String(data.title ?? `CRM Customer Claim ${claimId}`),
+          affectedReference: {
+            source: "CRM",
+            claimId,
+            qmsCorrelationId,
+            erpCustomerId: data.erpCustomerId ?? null,
+            productId: data.productId ?? null,
+          } as never,
+          raisedBy: "svc:crm-claim-consumer",
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          id: uuidv7(),
+          actorId: "svc:event-consumer",
+          roles: ["qms:system"],
+          action: "CUSTOMER_CLAIM_CASE_TRIGGERED",
+          resource: "CRM_CUSTOMER_CLAIM",
+          resourceId: claimId,
+          companyCode,
+          reason: `${event.type} 수신 → NCR Case(${qmsCaseId}) 생성`,
+          after: { ...data, qmsCaseId, qmsCorrelationId } as never,
+          traceId: eventId,
+        },
+      });
+    });
+
+    return { status: "APPLIED", eventId, action: "CUSTOMER_CLAIM_CASE_TRIGGERED", businessKey: claimId, qmsCaseId, qmsCorrelationId };
   }
 
   @Post("mdm-item-upserted")

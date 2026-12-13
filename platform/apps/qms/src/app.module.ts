@@ -3,6 +3,7 @@ import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { QmsAuthGuard } from "./auth/qms-auth";
 import { ArchiveRelay } from "./common/archive-relay.service";
+import { OutboxRelay } from "./common/outbox-relay.service";
 import { IdempotencyInterceptor, PlatformService, ProblemDetailsFilter } from "./common/platform";
 import { AssistantController } from "./assistant/assistant.controller";
 import { AssistantService } from "./assistant/assistant.service";
@@ -42,6 +43,6 @@ import { TrainingService } from "./training/training.service";
 
 @Module({
   imports: [PrismaModule], controllers: [HealthController, QualityController, QmsEventsController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, QualityPlanController, AssistantController, NotificationController, ReferenceController, ReliabilityController, TrainingController],
-  providers: [ArchiveRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, NotificationService, NotificationRelay, PlmProductClient, ReliabilityService, TrainingService, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
+  providers: [ArchiveRelay, OutboxRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, NotificationService, NotificationRelay, PlmProductClient, ReliabilityService, TrainingService, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
 })
 export class AppModule {}

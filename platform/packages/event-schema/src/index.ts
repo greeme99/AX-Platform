@@ -1,5 +1,5 @@
 // CloudEvents 1.0 기반 전사 Event Catalog·스키마 패키지 진입점 (ADR-005). Event Owner와 버전을 중앙관리한다.
-export const EVENT_SCHEMA_VERSION = "0.8.0";
+export const EVENT_SCHEMA_VERSION = "0.9.0";
 export interface DomainEventEnvelope<T> {
   specversion: "1.0";
   id: string;

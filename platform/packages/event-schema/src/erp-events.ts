@@ -55,20 +55,26 @@ export interface ShipmentInstructionCancelledPayload {
 // 고객 마스터 갱신 (ERP 소유, ADR-007). CRM이 소비해 Customer 360 Projection을 갱신한다(ADR-018).
 export interface CustomerUpdatedPayload {
   id: string;
+  erpCustomerId?: string; // AX-CRM Projection 상관키(id와 동일)
   customerCode: string;
   customerName: string;
   companyCode: string;
   currency: string;
   creditLimit: string; // Decimal 문자열
   status: string;
+  version?: number; // 역순 이벤트 방어용 단조 증가 버전(source_version)
   updatedAt: string; // RFC3339
 }
 
 // CRM 수주 전환 요청(erp-handoff.requested)에 대한 ERP 회신 (ADR-018).
 export interface CrmHandoffCompletedPayload {
   handoffId: string;
+  correlationId?: string; // AX-CRM external_handoffs.correlation_id
   opportunityId: string;
+  companyCode?: string;
   salesOrderId?: string;
+  externalId?: string; // AX-CRM external_handoffs.external_id (salesOrderId와 동일)
+  status?: "ACCEPTED" | "REJECTED"; // AX-CRM HandoffStatus 정본
   result: "CONVERTED" | "REJECTED";
   reason?: string;
   completedAt: string;
