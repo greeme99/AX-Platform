@@ -4,6 +4,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import type { Outbox } from "../../node_modules/.prisma-plm/client";
 import { loadAppConfig, type AppConfig } from "../config/app-config";
 import { PrismaService } from "../prisma/prisma.service";
+import { publishToRedisStream } from "./redis-streams.publisher";
 
 interface RevisionReleasedEnvelope {
   id: string;
@@ -64,6 +65,29 @@ export class OutboxRelay {
           this.lastWarningAt = Date.now();
         }
         this.lastPendingCount = pending;
+      } else if (this.config.outboxTransport === "redis") {
+        const pending = await this.prisma.outbox.findMany({
+          where: { publishedAt: null, failedAt: null },
+          orderBy: { createdAt: "asc" },
+          take: 100,
+        });
+        for (const event of pending) {
+          try {
+            const streamId = await publishToRedisStream(this.config.redisUrl!, this.config.redisStreamKey, {
+              id: event.id,
+              type: event.type,
+              source: event.source,
+              time: event.time.toISOString(),
+              payload: JSON.stringify(event.payload),
+            });
+            await this.markPublished(event.id);
+            this.logger.log(`Published ${event.type} to Redis Stream ${this.config.redisStreamKey} streamId=${streamId}`);
+            delivered += 1;
+          } catch (error) {
+            await this.prisma.outbox.update({ where: { id: event.id }, data: { attempts: { increment: 1 } } });
+            this.logger.error(`Redis Stream publish failed id=${event.id}: ${error instanceof Error ? error.message : String(error)}`);
+          }
+        }
       } else {
         if (!this.mdmRelay && !this.warnedMdmRelayDisabled) {
           this.logger.warn("MDM item projection relay is disabled because its URL or service-account configuration is missing");
@@ -89,6 +113,7 @@ export class OutboxRelay {
     try {
       if (!this.mdmRelay) {
         await this.deliverMes(event);
+        await this.notifyQms(event);
         await this.markPublished(event.id);
         this.logger.log(`Delivered ${event.type} id=${event.id}`);
         return true;
@@ -108,6 +133,7 @@ export class OutboxRelay {
           data: { mdmProjectionDeliveredAt: new Date() },
         });
       }
+      await this.notifyQms(event);
       await this.markPublished(event.id);
       this.logger.log(`Delivered ${event.type} to MES and MDM id=${event.id}`);
       return true;
@@ -138,6 +164,24 @@ export class OutboxRelay {
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) throw new RelayHttpError(`MES consumer returned HTTP ${response.status}`, false);
+  }
+
+  private async notifyQms(event: Outbox): Promise<void> {
+    const qmsUrl = this.config.outboxHttpQmsRevisionReleasedUrl;
+    if (!qmsUrl) return;
+    try {
+      const headers: Record<string, string> = { "Content-Type": "application/json", "X-AX-Relay": "plm-qms-r5" };
+      if (this.serviceToken) headers.Authorization = `Bearer ${await this.getAccessToken(this.serviceToken)}`;
+      const response = await fetch(qmsUrl, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(event.payload),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) this.logger.warn(`QMS R5 notification returned HTTP ${response.status} id=${event.id}`);
+    } catch (error) {
+      this.logger.warn(`QMS R5 notification failed id=${event.id}: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   private async deliverMdmProjection(event: Outbox): Promise<void> {

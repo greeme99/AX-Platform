@@ -11,6 +11,7 @@ import { PartnersModule } from './partners/partners.module';
 import { BomsModule } from './boms/boms.module';
 import { DelegationModule } from './delegation/delegation.module';
 import { SnapshotModule } from './snapshot/snapshot.module';
+import { OrgModule } from './org/org.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { SnapshotModule } from './snapshot/snapshot.module';
     BomsModule,
     DelegationModule,
     SnapshotModule,
+    OrgModule,
   ],
   controllers: [HealthController],
   providers: [

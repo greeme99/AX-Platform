@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AX-Portal Stop · 런처가 띄운 프런트/포털 프로세스를 종료한다 (역순 원칙).
+# AX-EP Stop · 런처가 띄운 프런트/포털 프로세스를 종료한다 (역순 원칙).
 # Keycloak(docker)은 데이터 정본이므로 기본 유지. 함께 내리려면 AX_STOP_KEYCLOAK=1.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

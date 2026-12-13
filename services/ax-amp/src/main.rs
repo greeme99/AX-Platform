@@ -1,6 +1,8 @@
 #![allow(unused_crate_dependencies)]
 // AX-AMP 운영관리 API와 HRP 동기화·위임·라이선스 처리를 제공한다.
 mod auth;
+mod inbox;
+pub(crate) const EMPLOYEE_SYNCED:&str="com.ax.hrp.employee.synced.v1";pub(crate) const DEPARTMENT_SYNCED:&str="com.ax.hrp.department.synced.v1";
 use std::env;
 use axum::{extract::{Request, State},http::StatusCode,middleware::{self,Next},response::{IntoResponse,Response},routing::{get,post},Json,Router};
 use chrono::{DateTime,Utc}; use serde::{Deserialize,Serialize}; use serde_json::{json,Value}; use sqlx::{postgres::PgPoolOptions,PgPool,Row}; use tower_http::{cors::CorsLayer,trace::TraceLayer}; use uuid::Uuid;
@@ -21,9 +23,7 @@ async fn sync(State(app):State<App>)->Result<Json<Value>,Response>{
     let list=body.get("data").and_then(Value::as_array).cloned().unwrap_or_default();
     let _=sqlx::query("create schema if not exists amp").execute(&app.pool).await;
     let _=sqlx::query("create table if not exists amp.hr_user_sync(emp_no varchar(50) primary key,name varchar(100) not null,dept_code varchar(50) not null,position_title varchar(100),email varchar(200),status varchar(20) not null default 'ACTIVE',synced_at timestamptz not null default now())").execute(&app.pool).await;
-    let mes_url=env::var("MES_HRP_SYNC_URL").unwrap_or_else(|_|"http://127.0.0.1:4000/api/internal/events/hrp-employee-synced".into());
-    let secret=env::var("INTERNAL_EVENT_SECRET").unwrap_or_default();
-    let mut new_joined=0usize; let mut dept_moved=0usize; let mut mes_synced=0usize;
+    let mut new_joined=0usize; let mut dept_moved=0usize;
     for emp in &list {
         let emp_no=emp.get("empNo").and_then(Value::as_str).unwrap_or("");
         let name=emp.get("name").and_then(Value::as_str).unwrap_or("");
@@ -35,14 +35,10 @@ async fn sync(State(app):State<App>)->Result<Json<Value>,Response>{
         let prev:Option<String>=sqlx::query_scalar("select dept_code from amp.hr_user_sync where emp_no=$1").bind(emp_no).fetch_optional(&app.pool).await.unwrap_or(None);
         match prev.as_deref() { None => new_joined+=1, Some(d) if d!=dept => dept_moved+=1, _ => {} }
         let _=sqlx::query("insert into amp.hr_user_sync(emp_no,name,dept_code,position_title,email,status,synced_at) values($1,$2,$3,$4,$5,$6,now()) on conflict(emp_no) do update set name=excluded.name,dept_code=excluded.dept_code,position_title=excluded.position_title,email=excluded.email,status=excluded.status,synced_at=now()").bind(emp_no).bind(name).bind(dept).bind(pos).bind(email).bind(status).execute(&app.pool).await;
-        let ev=json!({"specversion":"1.0","id":Uuid::new_v4().to_string(),"source":"/domains/hrp","type":"com.ax.hrp.employee.synced.v1","time":Utc::now(),"datacontenttype":"application/json","data":{"companyCode":"AX","empNo":emp_no,"name":name,"deptCode":dept,"positionTitle":pos,"email":email,"status":status,"syncedAt":Utc::now()}});
-        let mut req=app.http.post(&mes_url).json(&ev);
-        if !secret.is_empty() { req=req.header("x-internal-event-secret",&secret); }
-        if req.send().await.map(|r|r.status().is_success()).unwrap_or(false) { mes_synced+=1; }
     }
-    Ok(Json(json!({"success":true,"syncedUsers":list.len(),"newJoined":new_joined,"departmentMoved":dept_moved,"mesSynced":mes_synced,"syncedAt":Utc::now()})))
+    Ok(Json(json!({"success":true,"syncedUsers":list.len(),"newJoined":new_joined,"departmentMoved":dept_moved,"syncedAt":Utc::now()})))
 }
 async fn delegate(State(app):State<App>,Json(v):Json<Delegation>)->Result<(StatusCode,Json<Value>),Response>{if v.from>=v.to{return Err(fail(StatusCode::BAD_REQUEST,"Invalid request","validFrom must precede validTo"));}let dn=employee_name(&app,&v.delegator).await?;let en=employee_name(&app,&v.delegatee).await?;let id=Uuid::new_v4();sqlx::query("insert into amp.workflow_delegations(delegation_id,delegator_id,delegator_name,delegatee_id,delegatee_name,valid_from,valid_to,scope,approval_limit_amount) values($1,$2,$3,$4,$5,$6,$7,$8,$9)").bind(id).bind(&v.delegator).bind(&dn).bind(&v.delegatee).bind(&en).bind(v.from).bind(v.to).bind(v.scope.unwrap_or_else(||"ALL_UNDER_LIMIT".into())).bind(v.limit).execute(&app.pool).await.map_err(|_|fail(StatusCode::SERVICE_UNAVAILABLE,"Database unavailable","delegation write failed"))?;Ok((StatusCode::CREATED,Json(json!({"success":true,"data":{"delegationId":id,"delegatorId":v.delegator,"delegateeId":v.delegatee}}))))}
 async fn revoke(State(app):State<App>,Json(v):Json<Revoke>)->Result<Json<Value>,Response>{if v.days<1{return Err(fail(StatusCode::BAD_REQUEST,"Invalid request","idleThresholdDays must be positive"));}let rows=sqlx::query("update amp.license_tracking set status='REVOKED' where status='ACTIVE' and idle_days >= $1 returning user_id,monthly_cost_krw").bind(v.days).fetch_all(&app.pool).await.map_err(|_|fail(StatusCode::SERVICE_UNAVAILABLE,"Database unavailable","license update failed"))?;let saved:i32=rows.iter().map(|r|r.get::<i32,_>("monthly_cost_krw")).sum();let users:Vec<String>=rows.iter().map(|r|r.get("user_id")).collect();Ok(Json(json!({"success":true,"revokedCount":users.len(),"monthlyCostSavedKrw":saved,"revokedUsers":users})))}
-#[tokio::main]async fn main(){tracing_subscriber::fmt::init();let c=cfg();let pool=PgPoolOptions::new().max_connections(10).connect(&env::var("DATABASE_URL").expect("DATABASE_URL is required")).await.expect("AX-AMP database connection failed");let port=c.port;let state=App{cfg:c,http:reqwest::Client::new(),jwks:auth::JwksCache::new(),pool};let secured=Router::new().route("/api/v1/amp/users/sync-hr",post(sync)).route("/api/v1/amp/workflows/delegations",post(delegate)).route("/api/v1/amp/licenses/revoke-idle",post(revoke)).route_layer(middleware::from_fn_with_state(state.clone(),guard));let router=Router::new().route("/api/v1/health/ready",get(ready)).merge(secured).layer(CorsLayer::permissive()).layer(TraceLayer::new_for_http()).with_state(state);let l=tokio::net::TcpListener::bind(("127.0.0.1",port)).await.expect("AX-AMP port bind failed");axum::serve(l,router).await.expect("AX-AMP server failed")}
+#[tokio::main]async fn main(){tracing_subscriber::fmt::init();let c=cfg();let pool=PgPoolOptions::new().max_connections(10).connect(&env::var("DATABASE_URL").expect("DATABASE_URL is required")).await.expect("AX-AMP database connection failed");let port=c.port;let state=App{cfg:c,http:reqwest::Client::new(),jwks:auth::JwksCache::new(),pool};let secured=Router::new().route("/api/v1/amp/users/sync-hr",post(sync)).route("/api/v1/amp/workflows/delegations",post(delegate)).route("/api/v1/amp/licenses/revoke-idle",post(revoke)).route_layer(middleware::from_fn_with_state(state.clone(),guard));let router=Router::new().route("/api/v1/health/ready",get(ready)).route("/api/v1/internal/events/hrp-employee-synced",post(inbox::employee_synced)).route("/api/v1/internal/events/hrp-department-synced",post(inbox::department_synced)).merge(secured).layer(CorsLayer::permissive()).layer(TraceLayer::new_for_http()).with_state(state);let l=tokio::net::TcpListener::bind(("127.0.0.1",port)).await.expect("AX-AMP port bind failed");axum::serve(l,router).await.expect("AX-AMP server failed")}
 #[cfg(test)]mod tests{use super::*;#[test]fn approved_port(){assert_eq!(PORT,4120)}}

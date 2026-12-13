@@ -5,7 +5,7 @@
 # 왜 서비스계정인가. 릴레이가 정적 Bearer나 사람 사용자 토큰을 저장하면 IAM 기준(08 §3) 위반이다.
 # confidential client + client_credentials 로 릴레이가 자기 신원으로 단명 토큰을 발급받는다.
 #
-# 발급 토큰 클레임(=@ax/auth parseClaims 요건). sub · roles(["svc:event-archive"]) · company_code(=1000).
+# 발급 토큰 클레임(=@ax/auth parseClaims 요건). sub · roles(["svc:event-archive"]) · company_code(=AX).
 # 역할 svc:event-archive 는 신원·감사 추적용이다. 아카이브 수집 엔드포인트는 @RequireRoles 미선언이라
 # 인증만 요구하지만(문서 26 §4.3), 도메인 릴레이가 위임용 svc:plm-relay를 빌려 쓰지 않도록 계정을 분리한다
 # (문서 27 §5 '역할 확산 금지'). 이 계정은 MDM 위임 등 다른 라우트의 @AllowRoles에 넣지 않는다.
@@ -19,7 +19,7 @@ ADMIN="${KEYCLOAK_ADMIN:-admin}"
 ADMIN_PW="${KEYCLOAK_ADMIN_PASSWORD:-admin}"
 ARCHIVE_CLIENT="${ARCHIVE_CLIENT:-svc-event-archive}"
 ARCHIVE_ROLE="${ARCHIVE_ROLE:-svc:event-archive}"
-COMPANY="${PLM_COMPANY_CODE:-1000}"
+COMPANY="${PLM_COMPANY_CODE:-AX}"
 PLANT="${PLM_PLANT_CODE:-P100}"
 ARCHIVE_BASE="${ARCHIVE_BASE:-http://localhost:4050}"
 

@@ -162,6 +162,13 @@ def call(method, path, body=None, idem_key=None):
         raw = e.read().decode("utf-8")
         return e.code, raw
 
+import time
+# 조직 마스터(회사·사업장) SSOT=MDM (MASTER_DATA_STANDARD v1 결정 1). PUT 멱등 Upsert → com.ax.mdm.org.updated.v1
+status, res = call("PUT", f"/org/companies/{company}", {"companyName": seed.get("companyName", company)}, idem_key=f"golden-org-company-{company}-{int(time.time())}")
+print(f"  [{'OK' if status in (200, 201) else 'FAIL'}] org company {company} (HTTP {status})")
+status, res = call("PUT", f"/org/companies/{company}/plants/{plant}", {"plantName": seed.get("plantName", plant)}, idem_key=f"golden-org-plant-{company}-{plant}-{int(time.time())}")
+print(f"  [{'OK' if status in (200, 201) else 'FAIL'}] org plant {company}/{plant} (HTTP {status})")
+
 item_ids = {}
 for item in seed["items"]:
     payload = {**item, "companyCode": company, "plantCode": plant}
@@ -325,19 +332,42 @@ for wc in seed.get("workCenters", []):
         "syncedAt": now,
     }
     post_event("http://127.0.0.1:3006/api/internal/events/mes-resource-synced", "com.ax.mes.resource.synced.v1", "/domains/mes", payload)
+PY2
+
+echo "=== [5b] HRP(:4130) 부서·사원 SSOT 적재 → publish-sync Fan-Out (AMP·MES) ==="
+python3 - "$SEED_FILE" "${HRP_URL:-http://127.0.0.1:4130/api/v1/hrp}" "$ACCESS_TOKEN" <<'PY3'
+import json, sys, urllib.request, urllib.error
+
+seed_path, hrp_url, token = sys.argv[1], sys.argv[2], sys.argv[3]
+seed = json.load(open(seed_path, encoding="utf-8"))
+
+def call(method, path, body=None):
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(f"{hrp_url}{path}", data=data, method=method,
+                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.status, json.loads(r.read().decode("utf-8") or "{}")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")[:200]
+
+for dept in seed.get("departments", []):
+    st, _ = call("PUT", f"/departments/{dept['deptCode']}", {"deptName": dept["deptName"], "deptLevel": dept.get("deptLevel", 1)})
+    print(f"  [{'OK' if st == 200 else 'FAIL'}] HRP dept {dept['deptCode']} (HTTP {st})")
 
 for emp in seed.get("employees", []):
-    emp_payload = {
-        "companyCode": company,
-        "empNo": emp["empNo"],
-        "name": emp["name"],
-        "deptCode": emp["deptCode"],
-        "status": emp.get("status", "ACTIVE"),
-        "skills": emp.get("skills", []),
-        "syncedAt": now,
-    }
-    post_event("http://127.0.0.1:4000/api/internal/events/hrp-employee-synced", "com.ax.hrp.employee.synced.v1", "/domains/hrp", emp_payload)
-PY2
+    st, res = call("POST", "/employees", {
+        "empNo": emp["empNo"], "name": emp["name"], "deptCode": emp["deptCode"],
+        "positionTitle": emp.get("positionTitle", "사원"),
+        "email": emp.get("email", f"{emp['empNo'].lower()}@ax-e2e.example"),
+        "hireDate": emp.get("hireDate", "2026-01-01"),
+    })
+    tag = "OK" if st == 201 else ("EXISTS" if st == 409 else "FAIL")
+    print(f"  [{tag}] HRP employee {emp['empNo']} (HTTP {st})")
+
+st, res = call("POST", "/events/publish-sync")
+print(f"  [{'OK' if st == 200 and isinstance(res, dict) and res.get('success') else 'FAIL'}] HRP publish-sync (HTTP {st}) {res if isinstance(res, dict) else ''}")
+PY3
 
 echo "=== Fan-Out Relay 전파 대기 (5초) ==="
 sleep 5
@@ -411,7 +441,8 @@ for partner in seed.get("partners", []):
             "updatedAt": now,
         },
     }
-    st, res = call(f"{crm_url}/internal/events", "POST", ev, headers={"X-Internal-Event-Secret": secret, **auth_hdr})
+    # 내부 이벤트는 릴레이와 동일하게 시크릿만 보낸다. Bearer가 붙으면 CRM이 JWT 경로(aud=ax-crm-web 검증)로 처리한다.
+    st, res = call(f"{crm_url}/internal/events", "POST", ev, headers={"X-Internal-Event-Secret": secret})
     if st in (200, 201, 202):
         print(f"  [OK] CRM account_projection {pcode} -> {erp_row['id']} (HTTP {st})")
     else:

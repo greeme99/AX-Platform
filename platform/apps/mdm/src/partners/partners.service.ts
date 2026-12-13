@@ -93,6 +93,7 @@ export class PartnersService {
         data: {
           ...rest,
           updatedAt: new Date(),
+          version: { increment: 1 },
           ...(roles
             ? {
                 roles: {
@@ -125,6 +126,7 @@ export class PartnersService {
       contact: p.contact ?? undefined,
       status: p.status as MasterStatus,
       companyCode: p.companyCode,
+      version: p.version,
       roles: p.roles.map((r) => ({
         role: r.role as PayloadRole,
         paymentTerm: r.paymentTerm ?? undefined,

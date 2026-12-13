@@ -147,7 +147,7 @@ export class MdmSyncConsumer {
           })
         : await tx.customer.create({
             data: {
-              id: uuidv7(),
+              id: data.id, // 전사 고객 ID 통일: ERP 고객 ID = MDM 거래처 ID
               customerCode: data.partnerCode,
               customerName: data.partnerName,
               mdmPartnerId: data.id,

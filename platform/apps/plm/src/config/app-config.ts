@@ -7,8 +7,11 @@ export interface AppConfig {
   oidcIssuer: string;
   oidcAudience?: string;
   outboxRelayIntervalMs: number;
-  outboxTransport: "log" | "http";
+  outboxTransport: "log" | "http" | "redis";
+  redisUrl?: string;
+  redisStreamKey: string;
   outboxHttpRevisionReleasedUrl?: string;
+  outboxHttpQmsRevisionReleasedUrl?: string;
   outboxHttpMdmItemProjectionUrl?: string;
   mdmRelayTokenUrl?: string;
   mdmRelayClientId?: string;
@@ -28,10 +31,15 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (env.NODE_ENV === "production" && authMode === "dual") {
     throw new Error("AUTH_MODE=dual is forbidden in production");
   }
-  const outboxTransport = (env.OUTBOX_TRANSPORT ?? "log") as "log" | "http";
-  if (outboxTransport !== "log" && outboxTransport !== "http") throw new Error("OUTBOX_TRANSPORT must be log or http");
+  const outboxTransport = (env.OUTBOX_TRANSPORT ?? "log") as "log" | "http" | "redis";
+  if (outboxTransport !== "log" && outboxTransport !== "http" && outboxTransport !== "redis") {
+    throw new Error("OUTBOX_TRANSPORT must be log, http or redis");
+  }
   if (outboxTransport === "http" && !env.OUTBOX_HTTP_REVISION_RELEASED_URL) {
     throw new Error("OUTBOX_HTTP_REVISION_RELEASED_URL is required for HTTP transport");
+  }
+  if (outboxTransport === "redis" && !env.REDIS_URL) {
+    throw new Error("REDIS_URL is required for Redis Streams transport");
   }
   const mdmRelay = {
     url: env.OUTBOX_HTTP_MDM_ITEM_PROJECTION_URL,
@@ -56,7 +64,10 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     oidcAudience: env.OIDC_AUDIENCE,
     outboxRelayIntervalMs: positiveInteger(env.OUTBOX_RELAY_INTERVAL_MS, 2000, "OUTBOX_RELAY_INTERVAL_MS"),
     outboxTransport,
+    redisUrl: env.REDIS_URL,
+    redisStreamKey: env.REDIS_STREAM_KEY ?? "ax:events:plm",
     outboxHttpRevisionReleasedUrl: env.OUTBOX_HTTP_REVISION_RELEASED_URL,
+    outboxHttpQmsRevisionReleasedUrl: env.OUTBOX_HTTP_QMS_REVISION_RELEASED_URL,
     outboxHttpMdmItemProjectionUrl: mdmRelay.url,
     mdmRelayTokenUrl: mdmRelay.tokenUrl,
     mdmRelayClientId: mdmRelay.clientId,

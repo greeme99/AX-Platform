@@ -24,6 +24,7 @@ export class UpdateProductDto {
 export class ListProductsQuery {
   @IsOptional() @IsEnum(ProductStatus) status?: ProductStatus;
   @IsOptional() @IsEnum(ProductType) productType?: ProductType;
+  @IsOptional() @IsString() @MaxLength(50) productGroup?: string;
   @IsOptional() @IsString() @MaxLength(200) q?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page = 1;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) size = 50;

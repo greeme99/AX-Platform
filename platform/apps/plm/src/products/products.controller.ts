@@ -5,7 +5,7 @@ import type { AuthenticatedRequest } from "../auth/plm-auth.guard";
 import { RequireBusinessRole } from "../auth/require-business-role.decorator";
 import { parseVersionHeader } from "../common/version-header";
 import { CreateProductDto, ListProductsQuery, UpdateProductDto } from "./dto/product.dto";
-import { CreateRevisionDto } from "./dto/revision.dto";
+import { CreateRevisionDto, ListRevisionsQuery } from "./dto/revision.dto";
 import { ProductsService } from "./products.service";
 import { RevisionsService } from "./revisions.service";
 
@@ -41,8 +41,12 @@ export class ProductsController {
   }
 
   @Get(":id/revisions")
-  listRevisions(@Req() request: AuthenticatedRequest, @Param("id", new ParseUUIDPipe()) id: string) {
-    return this.revisions.list(id, actorContext(request));
+  listRevisions(
+    @Req() request: AuthenticatedRequest,
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Query() query: ListRevisionsQuery,
+  ) {
+    return this.revisions.list(id, actorContext(request), query);
   }
 
   @Post(":id/revisions")
