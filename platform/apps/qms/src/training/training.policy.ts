@@ -1,60 +1,53 @@
-// P13 교육체계(자격 유효성 판정·필수 교육 미이수/만료 차단·문서 개정 재교육) 순수 정책을 고정한다.
-import { UnprocessableEntityException } from "@nestjs/common";
+// P13 교육체계의 유효 이수 판정·만료일·직무분리·검사 차단 규칙을 순수 함수로 고정한다(DEC-QMS-WEB-039).
+import { ForbiddenException } from "@nestjs/common";
+import { problem } from "../common/platform";
 
-export interface CourseRule { id: string; courseCode: string; targetRole: string; workCenter?: string | null; mandatory: boolean; status: string; }
-export interface RecordState { courseId: string; status: string; expiresAt: Date; }
+export const TARGET_ROLES = ["qms:engineer", "qms:reviewer", "qms:approver", "qms:inspector", "qms:effectiveness-reviewer", "qms:viewer"] as const;
+export const RESULTS = ["PASS", "FAIL"] as const;
+export type TrainingState = "QUALIFIED" | "EXPIRING" | "EXPIRED" | "RETRAINING" | "MISSING";
+export const EXPIRING_DAYS = 30;
+const DAY_MS = 86_400_000;
 
-export function computeRecordStatus(record: Pick<RecordState, "status" | "expiresAt">, now = new Date()): "VALID" | "EXPIRED" | "RETRAINING_REQUIRED" {
-  if (record.status === "RETRAINING_REQUIRED") return "RETRAINING_REQUIRED";
-  return record.expiresAt.getTime() <= now.getTime() ? "EXPIRED" : "VALID";
+// 이수일 + 유효기간(개월). 말일 초과는 그 달 말일로 맞춘다(1/31 + 1개월 = 2/28).
+export function expiryOf(completedAt: Date, validityMonths: number | null | undefined): Date | null {
+  if (!validityMonths) return null;
+  const d = new Date(completedAt.getTime());
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + validityMonths);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, last));
+  return d;
 }
 
-export function evaluateQualification(
-  courses: CourseRule[],
-  records: RecordState[],
-  roles: string[],
-  workCenter?: string,
-  now = new Date(),
-) {
-  const required = courses.filter(
-    (c) =>
-      c.status === "ACTIVE" &&
-      c.mandatory &&
-      roles.includes(c.targetRole) &&
-      (!c.workCenter || !workCenter || c.workCenter === workCenter),
-  );
-  const missingCourseCodes: string[] = [];
-  const expiredCourseCodes: string[] = [];
-  const retrainingCourseCodes: string[] = [];
-
-  for (const course of required) {
-    const matching = records.filter((r) => r.courseId === course.id).sort((a, b) => b.expiresAt.getTime() - a.expiresAt.getTime());
-    const latest = matching[0];
-    if (!latest) {
-      missingCourseCodes.push(course.courseCode);
-      continue;
-    }
-    const status = computeRecordStatus(latest, now);
-    if (status === "EXPIRED") expiredCourseCodes.push(course.courseCode);
-    else if (status === "RETRAINING_REQUIRED") retrainingCourseCodes.push(course.courseCode);
-  }
-
-  return {
-    qualified: missingCourseCodes.length === 0 && expiredCourseCodes.length === 0 && retrainingCourseCodes.length === 0,
-    requiredCount: required.length,
-    missingCourseCodes,
-    expiredCourseCodes,
-    retrainingCourseCodes,
-  };
+// 열린 재교육 과제가 있으면 RETRAINING, PASS가 없으면 MISSING, 만료일이 지났으면 EXPIRED, 30일 이내면 EXPIRING.
+export function trainingState(latestPass: { expiresAt: Date | null } | null | undefined, openTask: boolean, now: Date): TrainingState {
+  if (openTask) return "RETRAINING";
+  if (!latestPass) return "MISSING";
+  if (!latestPass.expiresAt) return "QUALIFIED";
+  const left = latestPass.expiresAt.getTime() - now.getTime();
+  return left < 0 ? "EXPIRED" : left <= EXPIRING_DAYS * DAY_MS ? "EXPIRING" : "QUALIFIED";
 }
 
-export function assertQualified(result: ReturnType<typeof evaluateQualification>) {
-  if (!result.qualified) {
-    const reasons = [
-      result.missingCourseCodes.length ? `missing=[${result.missingCourseCodes.join(",")}]` : "",
-      result.expiredCourseCodes.length ? `expired=[${result.expiredCourseCodes.join(",")}]` : "",
-      result.retrainingCourseCodes.length ? `retraining=[${result.retrainingCourseCodes.join(",")}]` : "",
-    ].filter(Boolean).join("; ");
-    throw new UnprocessableEntityException(`Actor training qualification incomplete (${reasons})`);
-  }
+// 본인 이수 기록은 불가(직무분리).
+export function assertNotSelfRecord(actorId: string, traineeId: string) {
+  if (actorId === traineeId) throw new ForbiddenException("Self training record is forbidden");
+}
+
+// 새 개정이 EFFECTIVE 되면 최근 PASS가 다른(이전) 개정이거나 개정 정보가 없는 이수자가 재교육 대상이다.
+export const needsRetraining = (passRevision: string | null | undefined, newRevision: string) => passRevision !== newRevision;
+
+export interface BlockCourse { id: string; courseNo: string; active: boolean; blockInspection: boolean; targetRoles: unknown }
+const targets = (c: BlockCourse, role: string) => Array.isArray(c.targetRoles) && c.targetRoles.includes(role);
+export const isInspectionBlocker = (c: BlockCourse) => c.active && c.blockInspection && targets(c, "qms:inspector");
+
+// 검사 차단 과정(검사원 대상) 중 이수자 상태가 QUALIFIED·EXPIRING이 아닌 과정 번호. 검사원 역할이 아니면 빈 배열.
+export function blockingCourseNos(roles: string[], courses: BlockCourse[], states: ReadonlyMap<string, TrainingState>): string[] {
+  if (!roles.includes("qms:inspector")) return [];
+  return courses.filter(isInspectionBlocker).filter((c) => { const s = states.get(c.id) ?? "MISSING"; return s !== "QUALIFIED" && s !== "EXPIRING"; }).map((c) => c.courseNo).sort();
+}
+
+export function assertInspectionAllowed(roles: string[], courses: BlockCourse[], states: ReadonlyMap<string, TrainingState>) {
+  const nos = blockingCourseNos(roles, courses, states);
+  if (nos.length) throw problem(403, "Training required", `Inspection is blocked until required training is valid: ${nos.join(", ")}`);
 }

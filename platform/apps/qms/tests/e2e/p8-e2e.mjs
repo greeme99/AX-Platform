@@ -189,7 +189,7 @@ await step("FAI 불합격: NCR·증빙 검증, 제출 후 측정 409, 승인 422
   await expect(409, call("qms.approver", "POST", `first-article-inspections/${fai1.id}/approve`, { version: fai1.version }), "approve after reject");
 });
 
-await step("FAI 전부 합격: NCR 연결 422(불합격 없음), 작성자 승인 403, 타 승인자 승인", async () => {
+await step("FAI 전부 합격: NCR 연결 422(불합격 없음), 작성자 승인·반려 403, 타 승인자 승인", async () => {
   fai2 = ok(await call("qms.allrounder", "POST", "first-article-inspections", { body: { faiNo: `FAI-2-${run}`, controlPlanId: planB.id, reason: "PROCESS_CHANGE" } }), "create");
   fai2 = ok(await call("qms.allrounder", "POST", `first-article-inspections/${fai2.id}/measurements`, { version: fai2.version, body: { characteristicCode: DIM, numericValue: "10.5" } }), "DIM at limit");
   fai2 = ok(await call("qms.allrounder", "POST", `first-article-inspections/${fai2.id}/measurements`, { version: fai2.version, body: { characteristicCode: OKC, booleanValue: true } }), "OK");
@@ -197,6 +197,7 @@ await step("FAI 전부 합격: NCR 연결 422(불합격 없음), 작성자 승�
   await expect(422, call("qms.allrounder", "POST", `first-article-inspections/${fai2.id}/submit`, { version: fai2.version, body: { ncrId: ncr.id } }), "ncr without failure");
   fai2 = ok(await call("qms.allrounder", "POST", `first-article-inspections/${fai2.id}/submit`, { version: fai2.version, body: { evidenceUri: "http://files.example.com/fai-2.pdf" } }), "submit");
   await expect(403, call("qms.allrounder", "POST", `first-article-inspections/${fai2.id}/approve`, { version: fai2.version }), "self approval");
+  await expect(403, call("qms.allrounder", "POST", `first-article-inspections/${fai2.id}/reject`, { version: fai2.version, body: { reason: "자기 반려" } }), "self rejection (DEC-040)");
   await expect(409, call("qms.approver", "POST", `first-article-inspections/${fai2.id}/approve`, { version: fai2.version - 1 }), "stale version");
   fai2 = ok(await call("qms.approver", "POST", `first-article-inspections/${fai2.id}/approve`, { version: fai2.version }), "approve");
   assert.deepEqual([fai2.status, fai2.decidedBy], ["APPROVED", "sub-qms.approver"]);

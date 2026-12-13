@@ -33,7 +33,7 @@ services:
   qms-api:
     build:
       context: ..
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.standalone
     container_name: ax-qms-api
     depends_on:
       qms-postgres:

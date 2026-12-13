@@ -24,6 +24,9 @@ const REVISIONS_BY_PART = {
 };
 const REVISIONS = Object.fromEntries(Object.values(REVISIONS_BY_PART).flat().map((r) => [r.id, r]));
 const parts = Object.values(PARTS);
+// AX-PLM domains/core/contracts/openapi.yaml EngineeringChange(camelCase, 목록은 배열) 모양. 4M 변경 연결용(DEC-QMS-WEB-044).
+const change = (n, changeNo, type, status, title) => ({ id: id(n), changeNo, type, status, title, reason: "mock", priority: "NORMAL", requestedBy: "plm-user", impacts: [], actions: [], version: 1 });
+export const CHANGES = [change("c001", "ECO-2026-001", "ECO", "APPROVED", "A100 커넥터 변경"), change("c002", "ECR-2026-009", "ECR", "REJECTED", "반려된 요청")];
 let down = false;
 
 http.createServer((req, res) => {
@@ -47,6 +50,12 @@ http.createServer((req, res) => {
     if (m) { const row = parts.find((p) => p.id === m[1]); return row ? send(200, row) : notFound(); }
     m = url.pathname.match(/^\/api\/v1\/revisions\/([0-9a-f-]{36})$/);
     if (m) return REVISIONS[m[1]] ? send(200, REVISIONS[m[1]]) : notFound();
+    if (url.pathname === "/api/v1/engineering-changes") {
+      const status = url.searchParams.get("status");
+      return send(200, CHANGES.filter((c) => !status || c.status === status));
+    }
+    m = url.pathname.match(/^\/api\/v1\/engineering-changes\/([0-9a-f-]{36})$/);
+    if (m) { const row = CHANGES.find((c) => c.id === m[1]); return row ? send(200, row) : notFound(); }
     if (url.pathname === "/api/v1/search") {
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
       if (q.length < 2 || q.length > 200) return send(422, { code: "VALIDATION_ERROR", message: "q must be 2-200 characters" });

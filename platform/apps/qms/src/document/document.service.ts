@@ -9,6 +9,7 @@ import { PrismaService } from "../prisma/prisma";
 import type { CreateDocumentDto, CreateDocumentVersionDto } from "./document.dto";
 import { assertDistinctSigners, assertDocTransition, assertFileSignature, assertUploaderSubmits, isDocumentStaff, OPEN_STATUSES, storageKey, validateUpload, visibleVersions } from "./document.policy";
 import { DocumentStorage, sha256 } from "./document.storage";
+import { emitRetraining } from "../training/training.service";
 
 type Tx = Prisma.TransactionClient;
 type Meaning = "AUTHORED" | "REVIEWED" | "CHANGES_REQUESTED" | "APPROVED" | "RELEASED" | "OBSOLETED";
@@ -197,6 +198,7 @@ export class DocumentService {
       await this.update(tx, id, expected, { status: "EFFECTIVE", effectiveAt: now, releasedBy: actor.actorId });
       await this.sign(tx, actor, id, "qms:approver", "RELEASED", current.fileSha256!, comment);
       await this.platform.audit(actor, "RELEASE", "DocumentVersion", id, comment, tx);
+      await emitRetraining(this.platform, actor, tx, current.documentId, current.revision); // 활성 연결 교육 과정이 없으면 no-op
       return this.view(await this.versionOf(actor, id, tx));
     });
   }

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadNotifyConfig, enabledChannels } from "../dist/notification/notification.channels.js";
-import { buildDigest, buildMessage, DEFAULT_EVENTS, digestKey, MAX_ATTEMPTS, nextDelayMs, sanitizeError } from "../dist/notification/notification.policy.js";
+import { buildDigest, buildMessage, DEFAULT_EVENTS, digestKey, initialStatus, MAX_ATTEMPTS, nextDelayMs, sanitizeError } from "../dist/notification/notification.policy.js";
 
 const ID = "0190f5f8-7c20-7000-8000-00000000a001";
 const BASE = "http://localhost:3004";
@@ -34,11 +34,17 @@ test("backoff doubles 1,2,4,8,16 minutes and the 6th failure (5th retry) is fina
 
 test("digest key is per date and company, and zero counts are omitted", () => {
   assert.equal(digestKey("2026-12-04", "1000"), "digest:2026-12-04:1000");
-  const zero = { actionOverdue: 0, capaActionOverdue: 0, calibrationSoon: 0, calibrationExpired: 0 };
+  const zero = { actionOverdue: 0, capaActionOverdue: 0, calibrationSoon: 0, calibrationExpired: 0, reliabilityOverdue: 0, trainingIssues: 0 };
   assert.equal(buildDigest(zero, BASE), null);
   const text = buildDigest({ ...zero, actionOverdue: 2, calibrationSoon: 1 }, BASE);
   assert.match(text, /조치 기한 초과 2건/);
   assert.match(text, /7일 이내 1건/);
+  assert.match(text, /신뢰성 시험 초과 0건/);
+  // 신뢰성 초과만 있어도 발송 대상이며 문구는 '신뢰성 시험 초과 N건'
+  assert.match(buildDigest({ ...zero, reliabilityOverdue: 3 }, BASE), /신뢰성 시험 초과 3건/);
+  // 교육 건수는 0이면 문구 생략, 1건 이상이면 발송 대상이며 '교육 만료·재교육 N건'(사람 이름 없음)
+  assert.doesNotMatch(text, /교육/);
+  assert.match(buildDigest({ ...zero, trainingIssues: 4 }, BASE), /교육 만료·재교육 4건/);
 });
 
 test("error text drops urls, bot tokens and known secrets and is capped at 200 chars", () => {
@@ -62,4 +68,11 @@ test("channels are enabled only when fully configured; defaults apply", () => {
   assert.deepEqual(enabledChannels(both), ["SLACK", "TELEGRAM"]);
   assert.deepEqual(both.events, ["a", "b"]);
   assert.equal(both.digestHour, 8);
+});
+
+test("first boot skips events created before process start (DEC-040)", () => {
+  const boot = new Date("2026-12-08T09:00:00Z");
+  assert.equal(initialStatus(true, new Date("2026-12-08T08:59:59Z"), boot), "SKIPPED");
+  assert.equal(initialStatus(true, new Date("2026-12-08T09:00:01Z"), boot), "PENDING");
+  assert.equal(initialStatus(false, new Date("2026-12-01T00:00:00Z"), boot), "PENDING");
 });
