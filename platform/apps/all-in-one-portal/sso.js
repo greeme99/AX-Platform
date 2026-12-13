@@ -143,7 +143,11 @@ async function completeLogin() {
   if (error) {
     cleanCallbackUrl();
     // silent 확인 실패는 정상 경로다. 사용자는 버튼으로 대화형 로그인을 시작하면 된다.
-    if (error === 'login_required' || error === 'interaction_required') return false;
+    if (error === 'login_required' || error === 'interaction_required') {
+      // 로그인 필수 페이지(window.AX_REQUIRE_LOGIN)는 바로 대화형 로그인 화면으로 보낸다.
+      if (window.AX_REQUIRE_LOGIN) await authorize({ silent: false });
+      return false;
+    }
     throw new Error(`SSO 로그인에 실패했습니다 (${error})`);
   }
 
@@ -158,6 +162,10 @@ async function completeLogin() {
   sessionStorage.removeItem(pendingKey);
 
   const accessToken = await exchangeCode(code, pending.verifier);
+  // 같은 탭의 모듈 화면(hrp.html 등)이 API 호출에 쓰도록 공유한다. ponytail: 갱신(refresh) 없음, 만료 시 재로그인.
+  sessionStorage.setItem('ax.platform.access_token', accessToken);
+  window.AX_ACCESS_TOKEN = accessToken;
+  window.dispatchEvent(new Event('ax:token'));
   const profile = await readProfile(accessToken);
   cleanCallbackUrl();
   const decision = applyEntitlements(profile);
@@ -169,6 +177,7 @@ async function completeLogin() {
   window.AX_LOGOUT = () => {
     sessionStorage.removeItem(pendingKey);
     sessionStorage.removeItem(silentAttemptKey);
+    sessionStorage.removeItem('ax.platform.access_token');
   };
   // 전 모듈 공통 셸(ax-common.js)이 사용자 표시에 쓰도록 쿠키로 공유한다. 쿠키는 포트와 무관하게 localhost 전체에 공유된다.
   document.cookie = `ax_user=${encodeURIComponent(JSON.stringify(sharedUser))}; path=/; max-age=28800; SameSite=Lax`;
@@ -177,23 +186,32 @@ async function completeLogin() {
   return true;
 }
 
+/** 저장된 토큰이 30초 이상 남았는지. */
+function tokenValid() {
+  try {
+    const t = sessionStorage.getItem('ax.platform.access_token');
+    return !!t && JSON.parse(atob(t.split('.')[1].replaceAll('-', '+').replaceAll('_', '/'))).exp * 1000 > Date.now() + 30000;
+  } catch { return false; }
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   const loginButton = document.querySelector('[data-sso-login]');
   const status = document.querySelector('[data-sso-status]');
 
   loginButton?.addEventListener('click', () => {
     sessionStorage.removeItem(silentAttemptKey);
-    authorize({ silent: false }).catch((e) => { status.textContent = e.message; });
+    authorize({ silent: false }).catch((e) => { if (status) status.textContent = e.message; });
   });
 
   try {
     if (await completeLogin()) return;
-    // 탭 단위 1회 가드. silent 확인이 계속 실패해도 리다이렉트 루프에 빠지지 않는다.
-    if (!sessionStorage.getItem(silentAttemptKey)) {
-      sessionStorage.setItem(silentAttemptKey, '1');
+    // 탭 첫 진입 또는 토큰 없음·만료 시 silent 재로그인. 60초 가드로 실패 시 리다이렉트 루프를 막는다.
+    const last = Number(sessionStorage.getItem(silentAttemptKey)) || 0;
+    if (!sessionStorage.getItem(silentAttemptKey) || (!tokenValid() && Date.now() - last > 60000)) {
+      sessionStorage.setItem(silentAttemptKey, String(Date.now()));
       await authorize({ silent: true });
     }
   } catch (error) {
-    status.textContent = error.message;
+    if (status) status.textContent = error.message;
   }
 });

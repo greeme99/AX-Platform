@@ -8,7 +8,7 @@ import { ArchiveRelay } from './archive-relay';
 @Injectable()
 export class OutboxRelay {
   private readonly logger = new Logger(OutboxRelay.name);
-  private readonly targets: Record<string, string> = this.loadTargets();
+  private readonly targets: Record<string, string[]> = this.loadTargets();
   private readonly archiveRelay = new ArchiveRelay('erp');
 
   constructor(private readonly prisma: PrismaService) {}
@@ -31,10 +31,12 @@ export class OutboxRelay {
     let published = 0;
     for (const row of rows) {
       try {
-        const url = this.targets[row.type];
-        if (url) {
-          await this.forward(url, row.payload);
-          this.logger.log(`relay→HTTP ${row.type} id=${row.id} → ${url}`);
+        const urls = this.targets[row.type] ?? [];
+        if (urls.length > 0) {
+          for (const url of urls) {
+            await this.forward(url, row.payload);
+            this.logger.log(`relay→HTTP ${row.type} id=${row.id} → ${url}`);
+          }
         } else {
           this.logger.log(`relay(log) ${row.type} id=${row.id}`);
         }
@@ -68,13 +70,25 @@ export class OutboxRelay {
     }
   }
 
-  private loadTargets(): Record<string, string> {
+  private loadTargets(): Record<string, string[]> {
     const raw = process.env.EVENT_RELAY_MAP;
     if (!raw) {
       return {};
     }
     try {
-      return JSON.parse(raw) as Record<string, string>;
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      const result: Record<string, string[]> = {};
+      for (const [eventType, value] of Object.entries(parsed)) {
+        if (typeof value === 'string' && value.trim()) {
+          result[eventType] = [value.trim()];
+        } else if (Array.isArray(value)) {
+          const urls = value
+            .map((v) => (typeof v === 'string' ? v.trim() : typeof v === 'object' && v && typeof (v as { url?: unknown }).url === 'string' ? ((v as { url: string }).url).trim() : ''))
+            .filter(Boolean);
+          if (urls.length > 0) result[eventType] = urls;
+        }
+      }
+      return result;
     } catch {
       this.logger.warn('EVENT_RELAY_MAP 파싱 실패 — 로그 발행으로 폴백');
       return {};
@@ -82,9 +96,14 @@ export class OutboxRelay {
   }
 
   private async forward(url: string, payload: unknown): Promise<void> {
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    const secret = process.env.INTERNAL_EVENT_SECRET?.trim();
+    if (secret) {
+      headers['x-internal-event-secret'] = secret;
+    }
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers,
       body: JSON.stringify(payload),
     });
     if (!res.ok) {

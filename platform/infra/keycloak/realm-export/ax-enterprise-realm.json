@@ -272,7 +272,7 @@
           "config": {
             "user.attribute": "plant_codes",
             "claim.name": "plant_codes",
-            "jsonType.label": "JSON",
+            "jsonType.label": "String",
             "multivalued": "true",
             "access.token.claim": "true"
           }
@@ -312,7 +312,7 @@
       "credentials": [{ "type": "password", "value": "devadmin123!", "temporary": true }],
       "realmRoles": ["platform:admin", "mes:admin", "mdm:admin"],
       "attributes": {
-        "company_code": ["1000"],
+        "company_code": ["AX"],
         "plant_codes": ["P100"],
         "sensitivity_clearance": ["3"]
       }
@@ -326,7 +326,7 @@
       "credentials": [{ "type": "password", "value": "devoper123!", "temporary": true }],
       "realmRoles": ["mes:operator"],
       "attributes": {
-        "company_code": ["1000"],
+        "company_code": ["AX"],
         "plant_codes": ["P100"],
         "sensitivity_clearance": ["1"]
       }

@@ -3,6 +3,7 @@ import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { QmsAuthGuard } from "./auth/qms-auth";
 import { ArchiveRelay } from "./common/archive-relay.service";
+import { OutboxRelay } from "./common/outbox-relay.service";
 import { IdempotencyInterceptor, PlatformService, ProblemDetailsFilter } from "./common/platform";
 import { AssistantController } from "./assistant/assistant.controller";
 import { AssistantService } from "./assistant/assistant.service";
@@ -50,6 +51,7 @@ import { DocumentStorage } from "./document/document.storage";
 import { GenealogyController } from "./genealogy/genealogy.controller";
 import { GenealogyService } from "./genealogy/genealogy.service";
 import { HealthController } from "./health.controller";
+import { QmsEventsController } from "./integration/qms-events.controller";
 import { PrismaModule } from "./prisma/prisma";
 import { PlmProductClient } from "./plm/plm-product.client";
 import { ReferenceController } from "./plm/reference.controller";
@@ -63,7 +65,7 @@ import { SamplingService } from "./sampling/sampling.service";
 import { SpcService } from "./spc/spc.service";
 
 @Module({
-  imports: [PrismaModule], controllers: [HealthController, QualityController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, QualityPlanController, AssistantController, NotificationController, ReferenceController, ReliabilityController, TrainingController, ChangeController, CopqController, ApqpController, SupplierController, CustomerController, CustomerPortalController, PortalController],
-  providers: [ArchiveRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, NotificationService, NotificationRelay, ReliabilityService, TrainingService, ChangeService, CopqService, ApqpService, PpapService, SupplierService, CustomerService, CustomerPortalService, InquiryService, CertificateService, NoticeService, SupplierAuditService, SupplierPpapService, SupplierMessageService, SupplierMessageRelay, PortalService, ScarEvidenceService, PlmProductClient, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
+  imports: [PrismaModule], controllers: [HealthController, QualityController, QmsEventsController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, QualityPlanController, AssistantController, NotificationController, ReferenceController, ReliabilityController, TrainingController, ChangeController, CopqController, ApqpController, SupplierController, CustomerController, CustomerPortalController, PortalController],
+  providers: [ArchiveRelay, OutboxRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, NotificationService, NotificationRelay, ReliabilityService, TrainingService, ChangeService, CopqService, ApqpService, PpapService, SupplierService, CustomerService, CustomerPortalService, InquiryService, CertificateService, NoticeService, SupplierAuditService, SupplierPpapService, SupplierMessageService, SupplierMessageRelay, PortalService, ScarEvidenceService, PlmProductClient, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
 })
 export class AppModule {}

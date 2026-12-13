@@ -10,9 +10,18 @@ import { CustomersModule } from './customers/customers.module';
 import { SalesOrdersModule } from './sales-orders/sales-orders.module';
 import { FulfillmentModule } from './fulfillment/fulfillment.module';
 import { BillingModule } from './billing/billing.module';
+import { MdmSyncModule } from './mdm-sync/mdm-sync.module';
 
 @Module({
-  imports: [PrismaModule, CommonModule, CustomersModule, SalesOrdersModule, FulfillmentModule, BillingModule],
+  imports: [
+    PrismaModule,
+    CommonModule,
+    CustomersModule,
+    SalesOrdersModule,
+    FulfillmentModule,
+    BillingModule,
+    MdmSyncModule,
+  ],
   controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: AxJwtGuard },

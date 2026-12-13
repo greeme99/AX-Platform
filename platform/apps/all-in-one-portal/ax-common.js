@@ -252,10 +252,10 @@
   };
   const DEFAULT_WORK_DEFAULTS = {
     variant: 'HQ_STD',
-    companyCode: '1000',
-    plantCode: 'P100',
-    storageLoc: 'WH01',
-    lineCode: 'L01',
+    companyCode: 'AX',
+    plantCode: 'P01',
+    storageLoc: 'WH-FG-01',
+    lineCode: 'WC-ASSY-01',
     costCenter: 'CC-1100',
     purchOrg: 'PO-10',
     currency: 'KRW',
@@ -279,11 +279,11 @@
     openMode: 'self',
   };
   const VARIANT_PRESETS = {
-    HQ_STD: { companyCode: '1000', plantCode: 'P100', storageLoc: 'WH01', lineCode: 'L01', costCenter: 'CC-1100', purchOrg: 'PO-10', currency: 'KRW' },
-    PLANT_MES: { companyCode: '1000', plantCode: 'P200', storageLoc: 'WH04', lineCode: 'L03', costCenter: 'CC-2400', purchOrg: 'PO-20', currency: 'KRW' },
-    GLOBAL_USD: { companyCode: '2000', plantCode: 'P300', storageLoc: 'WH10', lineCode: 'L01', costCenter: 'CC-3100', purchOrg: 'PO-30', currency: 'USD' },
+    HQ_STD: { companyCode: 'AX', plantCode: 'P01', storageLoc: 'WH-FG-01', lineCode: 'WC-ASSY-01', costCenter: 'CC-1100', purchOrg: 'PO-10', currency: 'KRW' },
+    PLANT_MES: { companyCode: 'AX', plantCode: 'P01', storageLoc: 'WH-RM-01', lineCode: 'WC-SMT-01', costCenter: 'CC-2400', purchOrg: 'PO-20', currency: 'KRW' },
+    GLOBAL_USD: { companyCode: 'AX', plantCode: 'P01', storageLoc: 'WH-FG-01', lineCode: 'WC-ASSY-01', costCenter: 'CC-3100', purchOrg: 'PO-30', currency: 'USD' },
   };
-  const MODULE_ACCESS_LIST = ['EP', 'ERP', 'MES', 'PLM', 'WMS', 'CRM', 'QMS', 'FPnMRP', 'R&D', 'EIS', 'SCM', 'IMP', 'AMP', 'HRP'];
+  const MODULE_ACCESS_LIST = ['EP', 'ERP', 'MES', 'PLM', 'PM', 'WMS', 'CRM', 'QMS', 'FPnMRP', 'R&D', 'EIS', 'SCM', 'IMP', 'AMP', 'HRP'];
 
   function currentUser() {
     const live = window.AX_USER;
@@ -442,7 +442,8 @@
   }
 
   async function logout() {
-    try { if (typeof window.AX_LOGOUT === 'function') await window.AX_LOGOUT(); } catch { /* 모듈 세션 정리 실패여도 SSO 로그아웃은 계속한다 */ }
+    let hint = null; // 모듈이 { idToken, clientId }를 돌려주면 Keycloak 확인 화면 없이 단일 로그아웃한다
+    try { if (typeof window.AX_LOGOUT === 'function') hint = await window.AX_LOGOUT(); } catch { /* 모듈 세션 정리 실패여도 SSO 로그아웃은 계속한다 */ }
     try {
       sessionStorage.clear();
       Object.keys(localStorage).filter((k) => /token|session/i.test(k)).forEach((k) => localStorage.removeItem(k));
@@ -451,7 +452,9 @@
     const ext = readJson('ax_user_ext', {});
     if (ext.impersonatedRole) { ext.impersonatedRole = ''; cookie.set('ax_user_ext', JSON.stringify(ext)); }
     const url = new URL(`${ISSUER}/protocol/openid-connect/logout`);
-    url.searchParams.set('client_id', 'ax-platform-web');
+    const useHint = hint && typeof hint.idToken === 'string' && typeof hint.clientId === 'string';
+    url.searchParams.set('client_id', useHint ? hint.clientId : 'ax-platform-web');
+    if (useHint) url.searchParams.set('id_token_hint', hint.idToken);
     url.searchParams.set('post_logout_redirect_uri', `${EP}/`);
     location.assign(url.toString());
   }
@@ -623,8 +626,8 @@
     const bg = modal('환경 설정', html, (el) => {
       const defPatch = {
         variant: el.querySelector('[name="variant"]').value,
-        companyCode: el.querySelector('[name="companyCode"]').value.trim() || '1000',
-        plantCode: el.querySelector('[name="plantCode"]').value.trim() || 'P100',
+        companyCode: el.querySelector('[name="companyCode"]').value.trim() || 'AX',
+        plantCode: el.querySelector('[name="plantCode"]').value.trim() || 'P01',
         storageLoc: el.querySelector('[name="storageLoc"]').value.trim() || 'WH01',
         lineCode: el.querySelector('[name="lineCode"]').value.trim() || 'L01',
         oooEnabled: !!el.querySelector('[name="oooEnabled"]').checked,

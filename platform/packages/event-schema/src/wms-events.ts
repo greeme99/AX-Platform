@@ -39,12 +39,28 @@ export interface StockAdjustedPayload {
   occurredAt: string;
 }
 
+// 창고 마스터 동기화(ADR-016·025). ERP(:4020/:8000)와 PP/MRP가 WMS Warehouse를 참조 동기화한다.
+export interface WarehouseSyncedPayload {
+  id: string;
+  companyCode: string;
+  warehouseCode: string;
+  warehouseName: string;
+  status: string;
+  locations?: Array<{
+    code: string;
+    type: string;
+    status: string;
+  }>;
+  syncedAt: string; // RFC3339
+}
+
 // ---------- Event Types (Catalog 등록 명칭) ----------
 
 export const WMS_EVENT_TYPES = {
   GOODS_RECEIPT_RECORDED: "com.ax.wms.goods-receipt.recorded.v1",
   GOODS_ISSUE_RECORDED: "com.ax.wms.goods-issue.recorded.v1",
   STOCK_ADJUSTED: "com.ax.wms.stock.adjusted.v1",
+  WAREHOUSE_SYNCED: "com.ax.wms.warehouse.synced.v1",
 } as const;
 
 export type WmsEventType = (typeof WMS_EVENT_TYPES)[keyof typeof WMS_EVENT_TYPES];
@@ -60,8 +76,12 @@ export type GoodsIssueRecordedEvent = DomainEventEnvelope<GoodsIssuePayload> & {
 export type StockAdjustedEvent = DomainEventEnvelope<StockAdjustedPayload> & {
   type: typeof WMS_EVENT_TYPES.STOCK_ADJUSTED;
 };
+export type WarehouseSyncedEvent = DomainEventEnvelope<WarehouseSyncedPayload> & {
+  type: typeof WMS_EVENT_TYPES.WAREHOUSE_SYNCED;
+};
 
 export type WmsEvent =
   | GoodsReceiptRecordedEvent
   | GoodsIssueRecordedEvent
-  | StockAdjustedEvent;
+  | StockAdjustedEvent
+  | WarehouseSyncedEvent;

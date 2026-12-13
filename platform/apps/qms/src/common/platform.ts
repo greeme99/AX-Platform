@@ -50,7 +50,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
     if (req.portal && req.is("multipart/form-data") && key && key.length <= 128) return next.handle();
     if (!key || key.length > 128) throw problem(400, "Idempotency-Key required");
     // 포털 사용자는 협력사·고객 코드까지 범위에 넣어 다른 협력사의 같은 키 재생을 막는다.
-    const who = req.portal ? `${req.portal.companyCode}:portal:${req.portal.supplierCode ?? req.portal.customerCode}` : (req.claims?.companyCode ?? "dual-mode");
+    // O1 하드닝: 사내 사용자는 companyCode뿐 아니라 actor(sub)도 포함해 타 행위자 캐시 재사용을 막는다.
+    const who = req.portal ? `${req.portal.companyCode}:portal:${req.portal.supplierCode ?? req.portal.customerCode}` : `${req.claims?.companyCode ?? "dual-mode"}:${req.claims?.sub ?? "dual-actor"}`;
     const scope = `${who}:${req.method}:${req.originalUrl}:${key}`;
     const requestHash = createHash("sha256").update(JSON.stringify({ body: req.body ?? null, version: req.header("If-Match-Version") ?? null })).digest("hex");
     const existing = await this.prisma.idempotencyRecord.findUnique({ where: { scope } });

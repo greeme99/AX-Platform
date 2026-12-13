@@ -1,5 +1,11 @@
-// Item Revision 생성·수정·검토·Release 입력을 검증한다.
-import { IsDateString, IsOptional, IsString, IsUUID, MaxLength, MinLength } from "class-validator";
+// Item Revision 생성·수정·검토·Release·조회 입력을 검증한다.
+import { IsDateString, IsEnum, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength } from "class-validator";
+import { RevisionStatus } from "../../../node_modules/.prisma-plm/client";
+
+export class ListRevisionsQuery {
+  @IsOptional() @IsEnum(RevisionStatus) status?: RevisionStatus;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "asOf must be a YYYY-MM-DD date" }) asOf?: string;
+}
 
 export class CreateRevisionDto {
   @IsString() @MinLength(1) @MaxLength(20) revisionCode!: string;

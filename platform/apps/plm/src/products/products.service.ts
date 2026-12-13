@@ -1,7 +1,7 @@
 // 회사 경계 안에서 Product 원본과 Lifecycle을 관리한다.
 import { Injectable } from "@nestjs/common";
 import { v7 as uuidv7 } from "uuid";
-import { Prisma, type Product } from "../../node_modules/.prisma-plm/client";
+import { ChangeStatus, Prisma, ProductStatus, StructureStatus, type Product } from "../../node_modules/.prisma-plm/client";
 import type { ActorContext } from "../auth/actor-context";
 import { AuditService } from "../common/audit.service";
 import { jsonSnapshot } from "../common/json-snapshot";
@@ -22,6 +22,7 @@ export class ProductsService {
       companyCode: context.companyCode,
       status: query.status,
       productType: query.productType,
+      productGroup: query.productGroup,
       ...(query.q ? {
         OR: [
           { productCode: { contains: query.q, mode: "insensitive" } },
@@ -82,6 +83,9 @@ export class ProductsService {
     if (Object.keys(dto).length === 0) throw this.conflict("Product update requires at least one field", 400);
     const current = await this.get(id, context);
     if (dto.status) assertProductTransition(current.status, dto.status);
+    if (dto.status === ProductStatus.OBSOLETE && current.status !== ProductStatus.OBSOLETE) {
+      await this.assertNoActiveObsoleteReferences(id, context.companyCode);
+    }
 
     return this.prisma.$transaction(async (tx) => {
       const result = await tx.product.updateMany({
@@ -100,6 +104,43 @@ export class ProductsService {
       }, tx);
       return product;
     });
+  }
+
+  private async assertNoActiveObsoleteReferences(productId: string, companyCode: string): Promise<void> {
+    const activeBomRef = await this.prisma.productStructureLine.findFirst({
+      where: {
+        componentProductId: productId,
+        structure: {
+          status: { not: StructureStatus.SUPERSEDED },
+          parentRevision: { product: { companyCode } },
+        },
+      },
+      select: { id: true },
+    });
+    if (activeBomRef) {
+      throw this.conflict("Product is referenced by an active EBOM and cannot transition to OBSOLETE");
+    }
+
+    const revisions = await this.prisma.itemRevision.findMany({
+      where: { productId },
+      select: { id: true },
+    });
+    const targetIds = [productId, ...revisions.map((r) => r.id)];
+    const openChange = await this.prisma.changeImpact.findFirst({
+      where: {
+        targetId: { in: targetIds },
+        change: {
+          companyCode,
+          status: {
+            notIn: [ChangeStatus.COMPLETED, ChangeStatus.REJECTED, ChangeStatus.CANCELLED, ChangeStatus.CONVERTED],
+          },
+        },
+      },
+      select: { id: true },
+    });
+    if (openChange) {
+      throw this.conflict("Product or its Revision is referenced by an open Engineering Change and cannot transition to OBSOLETE");
+    }
   }
 
   private notFound(): ProblemException {

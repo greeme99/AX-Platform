@@ -7,7 +7,7 @@ REALM="${KEYCLOAK_REALM:-ax-enterprise}"
 ADMIN="${KEYCLOAK_ADMIN:-admin}"
 ADMIN_PW="${KEYCLOAK_ADMIN_PASSWORD:-admin}"
 CLIENT_ID="${QMS_TOKEN_CLIENT:-ax-qms-api}"
-COMPANY="${QMS_COMPANY_CODE:-1000}"
+COMPANY="${QMS_COMPANY_CODE:-AX}"
 PLANT="${QMS_PLANT_CODE:-P100}"
 USER_PW="${QMS_ACTOR_PASSWORD:-qms-dev-1234}"
 
@@ -74,7 +74,7 @@ print(json.dumps(value))
 done
 
 step "2. QMS 역할과 토큰 클라이언트"
-for role in qms:engineer qms:reviewer qms:approver; do
+for role in qms:engineer qms:reviewer qms:approver qms:inspector qms:viewer qms:effectiveness-reviewer plm:viewer; do
   CODE=$(kc_post '/roles' "{\"name\":\"$role\",\"description\":\"AX-QMS $role\"}")
   case "$CODE" in 201|409) ok "역할 준비 $role" ;; *) ng "역할 $role" "HTTP $CODE" ;; esac
 done
@@ -139,6 +139,9 @@ seed_user() {
 seed_user qms.engineer qms:engineer Engineer
 seed_user qms.reviewer qms:reviewer Reviewer
 seed_user qms.approver qms:approver Approver
+seed_user qms.inspector qms:inspector Inspector
+seed_user qms.viewer qms:viewer Viewer
+seed_user qms.effectiveness qms:effectiveness-reviewer Effectiveness
 
 step "4. 토큰과 SoD 전제 검증"
 issue_token() {

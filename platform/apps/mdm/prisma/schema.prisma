@@ -22,6 +22,48 @@ model Uom {
   @@schema("mdm")
 }
 
+model Company {
+  companyCode String    @id @map("company_code") @db.VarChar(10)
+  companyName String    @map("company_name") @db.VarChar(200)
+  countryCode String    @default("KR") @map("country_code") @db.VarChar(2)
+  currency    String    @default("KRW") @db.VarChar(3)
+  status      String    @default("ACTIVE") @db.VarChar(20)
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime? @map("updated_at")
+  plants      Plant[]
+
+  @@map("companies")
+  @@schema("mdm")
+}
+
+model Plant {
+  companyCode String    @map("company_code") @db.VarChar(10)
+  plantCode   String    @map("plant_code") @db.VarChar(10)
+  plantName   String    @map("plant_name") @db.VarChar(200)
+  status      String    @default("ACTIVE") @db.VarChar(20)
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime? @map("updated_at")
+  company     Company   @relation(fields: [companyCode], references: [companyCode])
+
+  @@id([companyCode, plantCode])
+  @@map("plants")
+  @@schema("mdm")
+}
+
+model CodeValue {
+  codeType  String  @map("code_type") @db.VarChar(30)
+  code      String  @db.VarChar(30)
+  name      String  @db.VarChar(100)
+  sortOrder Int?    @map("sort_order")
+  isActive  Boolean @default(true) @map("is_active")
+
+  @@id([codeType, code])
+  @@map("code_values")
+  @@schema("mdm")
+}
+
 model CodeRule {
   entity  String @id @db.VarChar(20)
   pattern String @db.VarChar(100)
@@ -165,18 +207,36 @@ model PartnerRole {
 
 // Transactional Outbox — 도메인 트랜잭션과 원자적으로 Event를 적재하고, 릴레이가 브로커로 발행한다(ADR-005 at-least-once).
 model Outbox {
-  id          String    @id @db.Uuid
-  type        String    @db.VarChar(200)
-  source      String    @db.VarChar(100)
+  id          String           @id @db.Uuid
+  type        String           @db.VarChar(200)
+  source      String           @db.VarChar(100)
   time        DateTime
   payload     Json
-  createdAt   DateTime  @default(now()) @map("created_at")
-  publishedAt DateTime? @map("published_at")
-  archivedAt  DateTime? @map("archived_at")
-  attempts    Int       @default(0)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  publishedAt DateTime?        @map("published_at")
+  archivedAt  DateTime?        @map("archived_at")
+  attempts    Int              @default(0)
+  deliveries  OutboxDelivery[]
 
   @@index([publishedAt])
   @@index([archivedAt, createdAt])
   @@map("outbox")
+  @@schema("mdm")
+}
+
+// 멀티 타깃 HTTP Fan-Out 소비자별 배달 추적 (ADR-025, EDP-MDM-032 §3.1).
+model OutboxDelivery {
+  outboxId    String    @map("outbox_id") @db.Uuid
+  targetName  String    @map("target_name") @db.VarChar(40)
+  targetUrl   String    @map("target_url") @db.VarChar(300)
+  status      String    @default("PENDING") @db.VarChar(20)
+  attempts    Int       @default(0)
+  lastError   String?   @map("last_error") @db.VarChar(500)
+  deliveredAt DateTime? @map("delivered_at")
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at")
+  outbox      Outbox    @relation(fields: [outboxId], references: [id], onDelete: Cascade)
+
+  @@id([outboxId, targetName])
+  @@map("outbox_deliveries")
   @@schema("mdm")
 }

@@ -203,6 +203,38 @@ model RevenueRecognition {
   @@schema("erp")
 }
 
+// MDM 품목 마스터 읽기 전용 Projection 캐시 (ADR-025).
+model ItemReference {
+  itemId          String   @id @map("item_id") @db.Uuid
+  itemCode        String   @unique @map("item_code") @db.VarChar(50)
+  itemName        String   @map("item_name") @db.VarChar(200)
+  itemType        String   @default("PRODUCT") @map("item_type") @db.VarChar(20)
+  baseUom         String   @default("EA") @map("base_uom") @db.VarChar(10)
+  revision        String   @default("A") @db.VarChar(20)
+  status          String   @default("ACTIVE") @db.VarChar(20)
+  companyCode     String   @map("company_code") @db.VarChar(10)
+  sourceUpdatedAt DateTime @default(now()) @map("source_updated_at") @db.Timestamptz(3)
+
+  @@index([companyCode, status])
+  @@map("item_references")
+  @@schema("erp")
+}
+
+// WMS 창고 마스터 읽기 전용 Projection 캐시 (ADR-016·025).
+model WarehouseReference {
+  warehouseId     String   @id @map("warehouse_id") @db.Uuid
+  companyCode     String   @map("company_code") @db.VarChar(10)
+  warehouseCode   String   @map("warehouse_code") @db.VarChar(30)
+  warehouseName   String   @map("warehouse_name") @db.VarChar(120)
+  status          String   @default("ACTIVE") @db.VarChar(20)
+  sourceUpdatedAt DateTime @default(now()) @map("source_updated_at") @db.Timestamptz(3)
+
+  @@unique([companyCode, warehouseCode])
+  @@index([companyCode, status])
+  @@map("warehouse_references")
+  @@schema("erp")
+}
+
 // 멱등 소비 Inbox (ADR-005) — 처리한 Event id를 기록해 중복 적용을 막는다.
 model InboxEvent {
   eventId     String   @id @map("event_id") @db.Uuid

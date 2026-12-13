@@ -31,6 +31,7 @@ export interface ItemPayload {
 export interface BomReleasedPayload {
   id: string; // BOM header UUID
   parentItemId: string;
+  parentItemCode?: string; // 비즈니스 키 병행 전달 (ADR-025)
   bomType: "EBOM";
   version: string;
   effectiveFrom: string; // ISO date
@@ -38,6 +39,7 @@ export interface BomReleasedPayload {
   lines: Array<{
     sequence: number;
     componentItemId: string;
+    componentItemCode?: string; // 비즈니스 키 병행 전달 (ADR-025)
     quantity: string; // Decimal 문자열 직렬화 (정밀도 보존)
     scrapRate: string;
   }>;
@@ -54,12 +56,25 @@ export interface PartnerPayload {
   contact?: string;
   status: MasterStatus;
   companyCode: string;
+  version?: number; // 단조 증가. 소비자(CRM 등)의 역순 이벤트 방어용 sourceVersion
   roles: Array<{
     role: PartnerRole;
     paymentTerm?: string;
     currency?: string;
     isActive: boolean;
   }>;
+}
+
+// 조직 마스터(회사·사업장). SSOT=MDM (MASTER_DATA_STANDARD v1 결정 1).
+export interface OrgPayload {
+  entity: "COMPANY" | "PLANT";
+  companyCode: string;
+  plantCode?: string; // entity=PLANT일 때만
+  name: string;
+  countryCode?: string; // COMPANY
+  currency?: string; // COMPANY
+  status: MasterStatus;
+  version: number; // 단조 증가. 소비자 역순 방어용
 }
 
 // ---------- Event Types (Catalog 등록 명칭) ----------
@@ -71,6 +86,7 @@ export const MDM_EVENT_TYPES = {
   BOM_RELEASED: "com.ax.mdm.bom.released.v1",
   PARTNER_CREATED: "com.ax.mdm.partner.created.v1",
   PARTNER_UPDATED: "com.ax.mdm.partner.updated.v1",
+  ORG_UPDATED: "com.ax.mdm.org.updated.v1",
 } as const;
 
 export type MdmEventType = (typeof MDM_EVENT_TYPES)[keyof typeof MDM_EVENT_TYPES];
@@ -96,10 +112,15 @@ export type PartnerUpdatedEvent = DomainEventEnvelope<PartnerPayload> & {
   type: typeof MDM_EVENT_TYPES.PARTNER_UPDATED;
 };
 
+export type OrgUpdatedEvent = DomainEventEnvelope<OrgPayload> & {
+  type: typeof MDM_EVENT_TYPES.ORG_UPDATED;
+};
+
 export type MdmEvent =
   | ItemCreatedEvent
   | ItemUpdatedEvent
   | ItemDeactivatedEvent
   | BomReleasedEvent
   | PartnerCreatedEvent
-  | PartnerUpdatedEvent;
+  | PartnerUpdatedEvent
+  | OrgUpdatedEvent;

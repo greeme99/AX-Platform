@@ -156,7 +156,7 @@ print(json.dumps({
   "firstName": "AX Platform",
   "lastName": "Administrator",
   "requiredActions": [],
-  "attributes": {"company_code": ["1000"], "plant_codes": ["P100"]},
+  "attributes": {"company_code": ["AX"], "plant_codes": ["P100"]},
 }))
 ')
   if [ -z "$USER_ID" ]; then

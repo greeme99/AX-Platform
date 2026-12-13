@@ -1,7 +1,7 @@
 // 화면 표시용 참조 조회: 사용자명 디렉터리(DEC-QMS-WEB-031)와 PLM 제품 마스터(DEC-QMS-WEB-032). 읽기 전용, QMS 역할이면 조회 가능.
-import { BadRequestException, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Query, Req } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/qms-auth";
-import { actorContext } from "../auth/qms-auth";
+import { actorContext, RequireQmsRole } from "../auth/qms-auth";
 import { PrismaService } from "../prisma/prisma";
 import { PlmProductClient } from "./plm-product.client";
 
@@ -36,5 +36,37 @@ export class ReferenceController {
     const row = await this.plm.product(actorContext(r).companyCode, id);
     if (!row) throw new NotFoundException(this.plm.enabled ? "Product not found in PLM or PLM is unavailable" : "PLM integration is not configured");
     return { id: row.id, productCode: row.productCode, productName: row.productName, status: row.status, currentRevisionId: row.currentRevisionId };
+  }
+
+  // R3: 특정 일자 유효 리비전 조회 (Platform PLM 정본 연동)
+  @Get("plm/products/:id/effective-revisions") async effectiveRevisions(
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Query("asOf") asOf?: string,
+  ) {
+    const date = (asOf ?? new Date().toISOString().slice(0, 10)).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BadRequestException("asOf must be YYYY-MM-DD");
+    return this.plm.effectiveRevisions(id, date);
+  }
+
+  // R4: 리비전 특별특성(CC/SC/KPC) 조회 (DEC-QP-002)
+  @Get("plm/revisions/:id/characteristics") async characteristics(@Param("id", new ParseUUIDPipe()) id: string) {
+    return this.plm.characteristics(id);
+  }
+
+  // R5: PLM com.ax.plm.revision.released.v1 이벤트 수신 → 제품 캐시 즉시 무효화
+  @Post("plm/events/revision-released")
+  @HttpCode(HttpStatus.OK)
+  @RequireQmsRole("qms:engineer")
+  async onRevisionReleased(@Body() body: { data?: { productId?: string; revisionId?: string; revisionCode?: string } }) {
+    const productId = body?.data?.productId;
+    if (!productId) throw new BadRequestException("data.productId is required");
+    const evicted = this.plm.invalidateProduct(productId);
+    return {
+      invalidated: true,
+      evicted,
+      productId,
+      revisionId: body.data?.revisionId ?? null,
+      revisionCode: body.data?.revisionCode ?? null,
+    };
   }
 }

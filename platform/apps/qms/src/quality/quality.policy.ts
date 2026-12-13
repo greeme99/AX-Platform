@@ -1,10 +1,10 @@
 // QMS 상태전이, 자동 판정과 직무분리 불변식을 순수 함수로 고정한다.
-import { ForbiddenException, UnprocessableEntityException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, UnprocessableEntityException } from "@nestjs/common";
 export interface Characteristic { code: string; required: boolean; valueType: "NUMERIC" | "TEXT" | "BOOLEAN"; lowerSpecLimit?: string; upperSpecLimit?: string; allowedValues?: string[]; gaugeRequired?: boolean; }
 export interface MeasurementValue { characteristicCode: string; numericValue?: string; textValue?: string; booleanValue?: boolean; correctsMeasurementId?: string; }
 
 export function assertTransition(current: string, expected: string) {
-  if (current !== expected) throw new Error(`Expected ${expected} but found ${current}`);
+  if (current !== expected) throw new ConflictException(`Expected ${expected} but found ${current}`);
 }
 export function assertDifferentActor(actorId: string, previousActorId: string | null | undefined, action: string) {
   if (previousActorId === actorId) throw new ForbiddenException(`Self ${action} is forbidden`);
@@ -43,5 +43,5 @@ export function assertLimits(item: { code: string; valueType?: string; lowerSpec
   if (item.lowerSpecLimit !== undefined && item.upperSpecLimit !== undefined && Number(item.lowerSpecLimit) >= Number(item.upperSpecLimit)) throw new UnprocessableEntityException(`Characteristic ${item.code}: lowerSpecLimit must be below upperSpecLimit`);
 }
 export function assertCapaReady(capa: { rootCause?: string | null; effectivenessCriteria?: string | null }, actionCount: number) {
-  if (!capa.rootCause || !capa.effectivenessCriteria || actionCount < 1) throw new Error("Root cause, effectiveness criteria and at least one action are required");
+  if (!capa.rootCause || !capa.effectivenessCriteria || actionCount < 1) throw new UnprocessableEntityException("Root cause, effectiveness criteria and at least one action are required");
 }

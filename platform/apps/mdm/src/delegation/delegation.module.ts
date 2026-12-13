@@ -4,10 +4,12 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { CommonModule } from '../common/common.module';
 import { ItemProjectionController } from './item-projection.controller';
 import { ItemProjectionService } from './item-projection.service';
+import { BomProjectionController } from './bom-projection.controller';
+import { BomProjectionService } from './bom-projection.service';
 
 @Module({
   imports: [PrismaModule, CommonModule],
-  controllers: [ItemProjectionController],
-  providers: [ItemProjectionService],
+  controllers: [ItemProjectionController, BomProjectionController],
+  providers: [ItemProjectionService, BomProjectionService],
 })
 export class DelegationModule {}
