@@ -115,3 +115,6 @@ DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connec
 
 ## training-session-e2e (DEC-QMS-WEB-051-1)
 교육 회차·배정·출석·취소(정원 동시성). 전제: sub-qms.inspector·approver·reviewer가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/training-session-e2e.mjs`
+
+## training-exam-e2e (DEC-QMS-WEB-051-2)
+교육 시험 정의·채점·재응시 상한·동시 응시. 전제: sub-qms.inspector·approver가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/training-exam-e2e.mjs`
