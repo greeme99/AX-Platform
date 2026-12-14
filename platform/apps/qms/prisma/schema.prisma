@@ -1014,6 +1014,41 @@ model TrainingEnrollment {
   @@schema("qms")
 }
 
+// DEC-QMS-WEB-051-2. 과정별 시험 1개. questions: [{text, choices[], answer}] 객관식 단일 정답, 정답은 응시 응답에 싣지 않는다. 변경은 이후 응시에만 적용.
+model TrainingExam {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  courseId String @map("course_id") @db.Uuid
+  passScore Int @map("pass_score")
+  maxAttempts Int @map("max_attempts")
+  questions Json
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([courseId])
+  @@index([companyCode])
+  @@map("training_exams")
+  @@schema("qms")
+}
+
+// 응시 기록(추가 전용). score는 0~100 정수, 응시 당시 정답표로 채점. recordId는 같은 트랜잭션에서 만든 이수 기록.
+model TrainingExamAttempt {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  examId String @map("exam_id") @db.Uuid
+  courseId String @map("course_id") @db.Uuid
+  traineeId String @map("trainee_id") @db.VarChar(100)
+  score Int
+  result String @db.VarChar(8)
+  answers Json
+  recordId String? @map("record_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, courseId, traineeId, createdAt])
+  @@map("training_exam_attempts")
+  @@schema("qms")
+}
+
 // DEC-QMS-WEB-044. 4M 변경(Man·Machine·Material·Method). status: DRAFT|PENDING_APPROVAL|APPROVED|IN_IMPLEMENTATION|CLOSED|REJECTED|CANCELLED.
 // impacts: 생성 시 서버가 목록화한 영향 항목 [{ key, itemType, itemId, itemNo, revision, baseVersion?, verdict, note, newItemId, newRevision }].
 // plmChange*: PLM ECR/ECO 조회 스냅샷(연결 시점). 협력사 발생은 supplierCode에 대리 등록.
