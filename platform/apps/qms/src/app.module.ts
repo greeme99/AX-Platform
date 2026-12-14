@@ -27,6 +27,7 @@ import { CustomerService } from "./customer/customer.service";
 import { CustomerPortalController } from "./customer/customer-portal.controller";
 import { CustomerPortalService } from "./customer/customer-portal.service";
 import { InquiryService } from "./customer/inquiry.service";
+import { ClosureService } from "./customer/closure.service";
 import { SupplierController } from "./supplier/supplier.controller";
 import { ScarEvidenceService } from "./complaint/scar-evidence.service";
 import { PortalController } from "./portal/portal.controller";
@@ -67,6 +68,6 @@ import { SpcService } from "./spc/spc.service";
 
 @Module({
   imports: [PrismaModule], controllers: [HealthController, QualityController, QualityCodeController, QmsEventsController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, QualityPlanController, AssistantController, NotificationController, ReferenceController, ReliabilityController, TrainingController, ChangeController, CopqController, ApqpController, SupplierController, CustomerController, CustomerPortalController, PortalController],
-  providers: [ArchiveRelay, OutboxRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, NotificationService, NotificationRelay, ReliabilityService, TrainingService, ChangeService, CopqService, ApqpService, PpapService, SupplierService, CustomerService, CustomerPortalService, InquiryService, CertificateService, NoticeService, SupplierAuditService, SupplierPpapService, SupplierMessageService, SupplierMessageRelay, PortalService, ScarEvidenceService, PlmProductClient, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
+  providers: [ArchiveRelay, OutboxRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, NotificationService, NotificationRelay, ReliabilityService, TrainingService, ChangeService, CopqService, ApqpService, PpapService, SupplierService, CustomerService, CustomerPortalService, InquiryService, ClosureService, CertificateService, NoticeService, SupplierAuditService, SupplierPpapService, SupplierMessageService, SupplierMessageRelay, PortalService, ScarEvidenceService, PlmProductClient, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
 })
 export class AppModule {}

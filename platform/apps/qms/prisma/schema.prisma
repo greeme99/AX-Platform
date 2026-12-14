@@ -631,6 +631,10 @@ model Complaint {
   customerSummary Json? @map("customer_summary")
   disclosedAt DateTime? @map("disclosed_at") @db.Timestamptz(3)
   disclosedBy String? @map("disclosed_by") @db.VarChar(100)
+  /// 고객 종결 확인 이력(DEC-QMS-WEB-050-5): [{decision, satisfaction, comment, at, by, reopened}]. confirmedAt은 현재 종결에 대한 승인 시각(재오픈 시 비움).
+  confirmations Json @default("[]")
+  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(3)
+  reopenCount Int @default(0) @map("reopen_count")
   parentComplaintId String? @map("parent_complaint_id") @db.Uuid
   nonconformanceId String? @map("nonconformance_id") @db.Uuid
   createdBy String @map("created_by") @db.VarChar(100)

@@ -1,6 +1,6 @@
 // 고객 마스터 API 입력 검증(DEC-QMS-WEB-050-1). SLA 세부 검증은 customer.policy의 parseSla가 한다.
 import { Transform } from "class-transformer";
-import { IsBoolean, IsEmail, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, Matches, MaxLength } from "class-validator";
+import { IsBoolean, IsEmail, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, Matches, MaxLength, Max, Min } from "class-validator";
 
 const CODE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
@@ -45,4 +45,10 @@ export class CreateInquiryDto {
 }
 export class AnswerInquiryDto {
   @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(4000) answer!: string;
+}
+
+export class ConfirmClosureDto {
+  @IsIn(["ACCEPT", "REJECT"]) decision!: "ACCEPT" | "REJECT";
+  @IsInt() @Min(1) @Max(5) satisfaction!: number;
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(2000) comment?: string;
 }

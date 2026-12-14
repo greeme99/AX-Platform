@@ -44,3 +44,12 @@ export function assertDisclosable(summary: CustomerSummary | null, disclosedAt: 
   if (summary.preparedBy === actorId) throw new ForbiddenException("The preparer of the customer summary cannot disclose it");
   return summary;
 }
+
+// 종결 확인(DEC-QMS-WEB-050-5). 거부이거나 만족도 2 이하면 재오픈이며, 이때는 사유(comment)가 필수다.
+export const REOPEN_MAX_SATISFACTION = 2;
+export const REOPEN_FROM_STAGE = ["D4", "D5", "D6", "D7", "D8"] as const; // 재조사: 근본 원인부터 다시
+export function decideConfirmation(decision: "ACCEPT" | "REJECT", satisfaction: number, comment: string | undefined): { reopen: boolean } {
+  const reopen = decision === "REJECT" || satisfaction <= REOPEN_MAX_SATISFACTION;
+  if (reopen && !comment?.trim()) throw new UnprocessableEntityException("A comment is required when rejecting or rating the closure low");
+  return { reopen };
+}

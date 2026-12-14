@@ -13,6 +13,7 @@ export const DEFAULT_EVENTS = [
   "com.ax.qms.inspection.completed.v1",
   "com.ax.qms.inspection-specification.activated.v1",
   "com.ax.qms.capa.completed.v1",
+  "com.ax.qms.complaint.reopened.v1",
 ] as const;
 // DEC-036: 첫 시도 + 재시도 5회(1·2·4·8·16분) = 총 6회 실패 시 FAILED.
 export const MAX_ATTEMPTS = 6;
@@ -27,6 +28,7 @@ const EVENTS: Record<string, { label: string; idField: string; path: string; sta
   "com.ax.qms.inspection.completed.v1": { label: "검사 완료", idField: "inspectionLotId", path: "inspection-lots", status: "완료" },
   "com.ax.qms.inspection-specification.activated.v1": { label: "검사기준 활성화", idField: "specificationId", path: "specifications", status: "활성" },
   "com.ax.qms.capa.completed.v1": { label: "CAPA 완료", idField: "capaId", path: "capas", status: "완료" },
+  "com.ax.qms.complaint.reopened.v1": { label: "고객 불만 재오픈", idField: "complaintId", path: "complaints", status: "재오픈" },
 };
 // 판정 값은 허용 목록만 노출한다(자유 텍스트 유입 방지).
 const DECISIONS = new Set(["PASS", "FAIL", "CONDITIONAL", "PENDING"]);
