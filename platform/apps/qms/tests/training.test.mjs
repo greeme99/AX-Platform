@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BadRequestException, ConflictException, ForbiddenException, UnprocessableEntityException } from "@nestjs/common";
-import { assertAnswersShape, assertExamQuestions, examEligibility, examResult, scoreExam, assertAttendanceOpen, assertEnrollable, assertSessionStart, assertInspectionAllowed, assertNotSelfRecord, blockingCourseNos, expiryOf, needsRetraining, trainingState } from "../dist/training/training.policy.js";
+import { nextAssignment, stateSummary, assertAnswersShape, assertExamQuestions, examEligibility, examResult, scoreExam, assertAttendanceOpen, assertEnrollable, assertSessionStart, assertInspectionAllowed, assertNotSelfRecord, blockingCourseNos, expiryOf, needsRetraining, trainingState } from "../dist/training/training.policy.js";
 
 const DAY = 86_400_000;
 const NOW = new Date("2026-12-07T00:00:00Z");
@@ -102,4 +102,14 @@ test("examEligibility: attendance required, passed, attempts", () => {
   assert.equal(examEligibility(t(2), t(3), 1, 3).reason, "ALREADY_PASSED");
   assert.equal(examEligibility(t(5), t(3), 0, 3).eligible, true); // 재출석 뒤에는 다시 응시 가능
   assert.deepEqual(examEligibility(t(2), null, 3, 3), { eligible: false, reason: "NO_ATTEMPTS_LEFT", attemptsLeft: 0 });
+});
+
+test("stateSummary counts per state", () => {
+  assert.deepEqual(stateSummary(["QUALIFIED", "MISSING", "MISSING", "EXPIRED"]), { QUALIFIED: 1, EXPIRING: 0, EXPIRED: 1, RETRAINING: 0, MISSING: 2 });
+  assert.deepEqual(stateSummary([]), { QUALIFIED: 0, EXPIRING: 0, EXPIRED: 0, RETRAINING: 0, MISSING: 0 });
+});
+test("nextAssignment picks the earliest start", () => {
+  assert.equal(nextAssignment([]), null);
+  const a = { id: "a", startsAt: new Date(2026, 0, 5) }, b = { id: "b", startsAt: new Date(2026, 0, 2) };
+  assert.equal(nextAssignment([a, b]).id, "b");
 });
