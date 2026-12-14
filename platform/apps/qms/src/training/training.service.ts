@@ -117,19 +117,23 @@ export class TrainingService {
     return this.prisma.$transaction(async (tx) => {
       const course = await this.get(actor, courseId, tx);
       if (!course.active) throw new ConflictException("TrainingCourse is inactive");
-      if (!(await tx.actorDirectory.count({ where: { companyCode: actor.companyCode, actorId: dto.traineeId } }))) throw new UnprocessableEntityException(`Trainee ${dto.traineeId} is not a known QMS user in this company`);
-      // 소급 기록 금지: 최신 판정·개정 스냅샷·재교육 종결이 어긋나지 않도록 이수일은 그 이수자의 마지막 기록보다 앞설 수 없다.
-      const last = await tx.trainingRecord.findFirst({ where: { companyCode: actor.companyCode, courseId, traineeId: dto.traineeId }, orderBy: LATEST, select: { completedAt: true } });
-      if (last && completedAt.getTime() < last.completedAt.getTime()) throw new UnprocessableEntityException("completedAt cannot be earlier than the trainee's latest record for this course");
-      if (course.documentId) await tx.$queryRaw`SELECT id FROM qms.controlled_documents WHERE id = ${course.documentId}::uuid FOR SHARE`;
-      const documentRevision = await effectiveRevision(tx, actor.companyCode, course.documentId);
-      const expiresAt = dto.result === "PASS" ? expiryOf(completedAt, course.validityMonths) : null;
-      const row = await tx.trainingRecord.create({ data: { id: uuidv7(), companyCode: actor.companyCode, courseId, traineeId: dto.traineeId, completedAt, result: dto.result, documentRevision, expiresAt, recordedBy: actor.actorId } });
-      let closed = 0;
-      if (dto.result === "PASS") closed = (await tx.retrainingTask.updateMany({ where: { companyCode: actor.companyCode, courseId, traineeId: dto.traineeId, status: "OPEN" }, data: { status: "DONE", closedAt: new Date() } })).count;
-      await this.platform.audit(actor, "CREATE", "TrainingRecord", row.id, `${course.courseNo} ${dto.result}`, tx, { after: { courseId, traineeId: dto.traineeId, result: dto.result, documentRevision, expiresAt, closedTasks: closed } });
-      return row;
+      return this.recordInTx(tx, actor, course, dto.traineeId, dto.result, completedAt);
     });
+  }
+  // 이수 기록 한 건을 호출 쪽 트랜잭션 안에서 만든다(이수 기록 API·회차 출석 처리가 공유). 과정 활성 여부·본인 기록 금지는 호출 쪽이 먼저 확인한다.
+  async recordInTx(tx: Prisma.TransactionClient, actor: ActorContext, course: Course, traineeId: string, result: "PASS" | "FAIL", completedAt: Date) {
+    if (!(await tx.actorDirectory.count({ where: { companyCode: actor.companyCode, actorId: traineeId } }))) throw new UnprocessableEntityException(`Trainee ${traineeId} is not a known QMS user in this company`);
+    // 소급 기록 금지: 최신 판정·개정 스냅샷·재교육 종결이 어긋나지 않도록 이수일은 그 이수자의 마지막 기록보다 앞설 수 없다.
+    const last = await tx.trainingRecord.findFirst({ where: { companyCode: actor.companyCode, courseId: course.id, traineeId }, orderBy: LATEST, select: { completedAt: true } });
+    if (last && completedAt.getTime() < last.completedAt.getTime()) throw new UnprocessableEntityException("completedAt cannot be earlier than the trainee's latest record for this course");
+    if (course.documentId) await tx.$queryRaw`SELECT id FROM qms.controlled_documents WHERE id = ${course.documentId}::uuid FOR SHARE`;
+    const documentRevision = await effectiveRevision(tx, actor.companyCode, course.documentId);
+    const expiresAt = result === "PASS" ? expiryOf(completedAt, course.validityMonths) : null;
+    const row = await tx.trainingRecord.create({ data: { id: uuidv7(), companyCode: actor.companyCode, courseId: course.id, traineeId, completedAt, result, documentRevision, expiresAt, recordedBy: actor.actorId } });
+    let closed = 0;
+    if (result === "PASS") closed = (await tx.retrainingTask.updateMany({ where: { companyCode: actor.companyCode, courseId: course.id, traineeId, status: "OPEN" }, data: { status: "DONE", closedAt: new Date() } })).count;
+    await this.platform.audit(actor, "CREATE", "TrainingRecord", row.id, `${course.courseNo} ${result}`, tx, { after: { courseId: course.id, traineeId, result, documentRevision, expiresAt, closedTasks: closed } });
+    return row;
   }
   async listRecords(actor: ActorContext, courseId: string) {
     await this.get(actor, courseId);

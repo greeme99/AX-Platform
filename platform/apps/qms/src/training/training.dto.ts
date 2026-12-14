@@ -1,7 +1,7 @@
 // 교육체계 API의 신뢰 경계 입력을 검증한다(P13, DEC-QMS-WEB-039). expiresAt·documentRevision·recordedBy는 입력받지 않고 서버가 정한다.
-import { Transform } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf } from "class-validator";
-import { RESULTS, TARGET_ROLES } from "./training.policy";
+import { Transform, Type } from "class-transformer";
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from "class-validator";
+import { RESULTS, SESSION_BATCH_MAX, TARGET_ROLES } from "./training.policy";
 
 const NO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
@@ -31,4 +31,22 @@ export class CreateTrainingRecordDto {
 }
 export class TrainingMatrixQueryDto {
   @IsOptional() @IsUUID() courseId?: string;
+}
+
+// DEC-QMS-WEB-051. 상태·생성자는 입력받지 않는다.
+export class CreateTrainingSessionDto {
+  @IsDateString() startsAt!: string;
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(100) location?: string;
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(100) instructor?: string;
+  @IsInt() @Min(1) @Max(500) capacity!: number;
+}
+export class EnrollTraineesDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(SESSION_BATCH_MAX) @ArrayUnique() @Transform(({ value }) => (Array.isArray(value) ? value.map((v) => (typeof v === "string" ? v.trim() : v)) : value)) @IsString({ each: true }) @IsNotEmpty({ each: true }) @MaxLength(100, { each: true }) traineeIds!: string[];
+}
+export class AttendanceEntryDto {
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(100) traineeId!: string;
+  @IsBoolean() attended!: boolean;
+}
+export class RecordAttendanceDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(SESSION_BATCH_MAX) @ValidateNested({ each: true }) @Type(() => AttendanceEntryDto) entries!: AttendanceEntryDto[];
 }

@@ -1,5 +1,5 @@
 // P13 교육체계의 유효 이수 판정·만료일·직무분리·검사 차단 규칙을 순수 함수로 고정한다(DEC-QMS-WEB-039).
-import { ForbiddenException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, UnprocessableEntityException } from "@nestjs/common";
 import { problem } from "../common/platform";
 
 export const TARGET_ROLES = ["qms:engineer", "qms:reviewer", "qms:approver", "qms:inspector", "qms:effectiveness-reviewer", "qms:viewer"] as const;
@@ -50,4 +50,24 @@ export function blockingCourseNos(roles: string[], courses: BlockCourse[], state
 export function assertInspectionAllowed(roles: string[], courses: BlockCourse[], states: ReadonlyMap<string, TrainingState>) {
   const nos = blockingCourseNos(roles, courses, states);
   if (nos.length) throw problem(403, "Training required", `Inspection is blocked until required training is valid: ${nos.join(", ")}`);
+}
+
+// 교육 회차(DEC-QMS-WEB-051). 시작 시각은 과거 30일~미래 400일 안(소급 등록 허용, 오입력 차단).
+export const SESSION_STATUS = ["PLANNED", "CANCELLED"] as const;
+export const SESSION_BATCH_MAX = 50;
+const SESSION_PAST_MS = 30 * DAY_MS, SESSION_FUTURE_MS = 400 * DAY_MS;
+export function assertSessionStart(startsAt: Date, now: Date) {
+  const diff = startsAt.getTime() - now.getTime();
+  if (Number.isNaN(diff)) throw new UnprocessableEntityException("startsAt is not a valid date");
+  if (diff < -SESSION_PAST_MS || diff > SESSION_FUTURE_MS) throw new UnprocessableEntityException("startsAt must be within 30 days past and 400 days future");
+}
+// 배정: PLANNED 회차만, 새로 더할 인원이 남은 자리 이하여야 한다.
+export function assertEnrollable(status: string, capacity: number, taken: number, adding: number) {
+  if (status !== "PLANNED") throw new ConflictException("Session is not open for enrollment");
+  if (adding > capacity - taken) throw new ConflictException("Session capacity exceeded");
+}
+// 출석 처리: PLANNED 회차이고 시작 시각이 지났어야 한다.
+export function assertAttendanceOpen(status: string, startsAt: Date, now: Date) {
+  if (status !== "PLANNED") throw new ConflictException("Session is not open for attendance");
+  if (startsAt.getTime() > now.getTime()) throw new ConflictException("Session has not started yet");
 }

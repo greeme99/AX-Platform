@@ -978,6 +978,42 @@ model RetrainingTask {
   @@schema("qms")
 }
 
+// DEC-QMS-WEB-051. 교육 회차(계획·일정). status: PLANNED|CANCELLED. 배정·출석·취소는 회차 행 잠금(FOR UPDATE)으로 직렬화한다.
+model TrainingSession {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  courseId String @map("course_id") @db.Uuid
+  startsAt DateTime @map("starts_at") @db.Timestamptz(3)
+  location String? @db.VarChar(100)
+  instructor String? @db.VarChar(100)
+  capacity Int
+  status String @default("PLANNED") @db.VarChar(10)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, courseId, startsAt])
+  @@map("training_sessions")
+  @@schema("qms")
+}
+
+// 회차 배정·출석. attendance: ENROLLED|ATTENDED|ABSENT. ATTENDED면 recordId가 그때 만든 이수 기록(PASS)을 가리킨다.
+model TrainingEnrollment {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  sessionId String @map("session_id") @db.Uuid
+  courseId String @map("course_id") @db.Uuid
+  traineeId String @map("trainee_id") @db.VarChar(100)
+  attendance String @default("ENROLLED") @db.VarChar(10)
+  recordId String? @map("record_id") @db.Uuid
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(3)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([sessionId, traineeId])
+  @@index([companyCode, traineeId])
+  @@index([companyCode, courseId])
+  @@map("training_enrollments")
+  @@schema("qms")
+}
+
 // DEC-QMS-WEB-044. 4M 변경(Man·Machine·Material·Method). status: DRAFT|PENDING_APPROVAL|APPROVED|IN_IMPLEMENTATION|CLOSED|REJECTED|CANCELLED.
 // impacts: 생성 시 서버가 목록화한 영향 항목 [{ key, itemType, itemId, itemNo, revision, baseVersion?, verdict, note, newItemId, newRevision }].
 // plmChange*: PLM ECR/ECO 조회 스냅샷(연결 시점). 협력사 발생은 supplierCode에 대리 등록.
