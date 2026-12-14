@@ -27,7 +27,7 @@
       <a href="#overview" class="active" aria-current="page" title="통합 포털 홈"><svg class="ax-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></a>
       <a href="#overview" title="즐겨찾기">☆ MY</a>
       <span class="domain-nav-divider"></span>
-      <a href="http://localhost:3008/eis_prototype_v3.html" target="_blank" rel="noreferrer">EIS</a>
+      <a href="http://localhost:3008/" target="_blank" rel="noreferrer">EIS</a>
       <a href="http://localhost:5183/" target="_blank" rel="noreferrer">ERP</a>
       <a href="http://localhost:3003/" target="_blank" rel="noreferrer">CRM</a>
       <a href="http://localhost:3007/" target="_blank" rel="noreferrer">R&amp;D</a>
@@ -37,6 +37,7 @@
       <a href="http://localhost:3000/" target="_blank" rel="noreferrer">MES</a>
       <a href="http://localhost:3006/" target="_blank" rel="noreferrer" title="Factory Planning &amp; MRP (AX-FPnMRP)">FPnMRP</a>
       <a href="http://localhost:3004/" target="_blank" rel="noreferrer">QMS</a>
+      <a href="http://localhost:3014/" target="_blank" rel="noreferrer" title="Environment Health &amp; Safety (AX-EHS)">EHS</a>
       <a href="http://localhost:3002/" target="_blank" rel="noreferrer">WMS</a>
       <a href="./hrp.html" title="Human Resource Portal (인사·조직·급여 관리)">HRP</a>
       <span class="domain-nav-divider"></span>
@@ -69,7 +70,7 @@
           <span>카드를 클릭해 각 단위 시스템의 전용 포털로 바로 이동</span>
         </div>
         <div class="system-grid">
-          <a class="system-card" data-sys="eis" data-home="http://localhost:3008/eis_prototype_v3.html" data-login="http://localhost:3008/eis_prototype_v3.html" href="http://localhost:3008/eis_prototype_v3.html" target="_blank" rel="noreferrer">
+          <a class="system-card" data-sys="eis" data-home="http://localhost:3008/" data-login="http://localhost:3008/" href="http://localhost:3008/" target="_blank" rel="noreferrer">
             <span class="icon">EIS</span>
             <div><h3>Executive Information</h3><p>경영정보·전사 KPI 관제</p></div>
             <em class="access" data-access></em>
@@ -126,6 +127,12 @@
           <a class="system-card" data-sys="qms" data-home="http://localhost:3004/" data-login="http://localhost:3004/" href="http://localhost:3004/" target="_blank" rel="noreferrer">
             <span class="icon">QMS</span>
             <div><h3>Quality Management</h3><p>검사기준과 품질 운영</p></div>
+            <em class="access" data-access></em>
+            <b>열기 →</b>
+          </a>
+          <a class="system-card" data-sys="ehs" data-home="http://localhost:3014/" data-login="http://localhost:3014/" href="http://localhost:3014/" target="_blank" rel="noreferrer">
+            <span class="icon">EHS</span>
+            <div><h3>Environment Health &amp; Safety</h3><p>환경·안전·보건 (EHS · 7개 사업장)</p></div>
             <em class="access" data-access></em>
             <b>열기 →</b>
           </a>
@@ -194,8 +201,10 @@
           <a href="http://localhost:4050/api/v1/health/ready" target="_blank" rel="noreferrer">Archive 4050</a>
           <a href="http://localhost:4060/api/v1/health/ready" target="_blank" rel="noreferrer">CRM API 4060</a>
           <a href="http://localhost:4070/api/v1/health/ready" target="_blank" rel="noreferrer">QMS API 4070</a>
+          <a href="http://localhost:4150/api/v1/health/ready" target="_blank" rel="noreferrer">EHS API 4150</a>
           <a href="http://localhost:4000/api/health" target="_blank" rel="noreferrer">MES API 4000</a>
-          <a href="http://localhost:3008/eis_prototype_v3.html" target="_blank" rel="noreferrer">AX-EIS 3008</a>
+          <a href="http://localhost:4100/api/eis/health" target="_blank" rel="noreferrer">EIS API 4100</a>
+          <a href="http://localhost:3008/" target="_blank" rel="noreferrer">AX-EIS 3008</a>
           <a href="http://localhost:8080/api/v1/mes/health" target="_blank" rel="noreferrer">Gateway 8080</a>
           <a href="http://localhost:8081/" target="_blank" rel="noreferrer">Keycloak 8081</a>
         </div>

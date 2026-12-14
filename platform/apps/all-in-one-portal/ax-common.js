@@ -283,7 +283,7 @@
     PLANT_MES: { companyCode: 'AX', plantCode: 'P01', storageLoc: 'WH-RM-01', lineCode: 'WC-SMT-01', costCenter: 'CC-2400', purchOrg: 'PO-20', currency: 'KRW' },
     GLOBAL_USD: { companyCode: 'AX', plantCode: 'P01', storageLoc: 'WH-FG-01', lineCode: 'WC-ASSY-01', costCenter: 'CC-3100', purchOrg: 'PO-30', currency: 'USD' },
   };
-  const MODULE_ACCESS_LIST = ['EP', 'ERP', 'MES', 'PLM', 'PM', 'WMS', 'CRM', 'QMS', 'FPnMRP', 'R&D', 'EIS', 'SCM', 'IMP', 'AMP', 'HRP'];
+  const MODULE_ACCESS_LIST = ['EP', 'ERP', 'MES', 'PLM', 'PM', 'WMS', 'CRM', 'QMS', 'EHS', 'FPnMRP', 'R&D', 'EIS', 'SCM', 'IMP', 'AMP', 'HRP'];
 
   function currentUser() {
     const live = window.AX_USER;

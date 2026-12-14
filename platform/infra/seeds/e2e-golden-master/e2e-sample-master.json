@@ -1,0 +1,443 @@
+{
+  "version": "2.0",
+  "companyCode": "AX",
+  "companyName": "AX 전자",
+  "plantCode": "P01",
+  "plantName": "P01 사업장",
+  "plants": [
+    { "plantCode": "P01", "plantName": "P01 사업장 (수원 스마트공장)" },
+    { "plantCode": "P02", "plantName": "P02 사업장 (구미 정밀공장)" }
+  ],
+  "items": [
+    {
+      "itemCode": "PRD-E2E-001",
+      "itemName": "스마트 제어모듈 A1",
+      "itemNameEn": "Smart Control Module A1",
+      "itemType": "PRODUCT",
+      "baseUom": "EA",
+      "spec": "24V / 4CH / Industrial",
+      "revision": "A",
+      "drawingNo": "DWG-PRD-E2E-001-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "PRD-E2E-002",
+      "itemName": "산업용 IoT 게이트웨이 G2",
+      "itemNameEn": "Industrial IoT Gateway G2",
+      "itemType": "PRODUCT",
+      "baseUom": "EA",
+      "spec": "Wi-Fi6 / BLE5 / RS485 / DIN-Rail",
+      "revision": "A",
+      "drawingNo": "DWG-PRD-E2E-002-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "PRD-E2E-003",
+      "itemName": "고효율 전원공급장치 PS-500",
+      "itemNameEn": "High-Efficiency Power Supply PS-500",
+      "itemType": "PRODUCT",
+      "baseUom": "EA",
+      "spec": "AC220V to DC24V 500W 94% Eff",
+      "revision": "A",
+      "drawingNo": "DWG-PRD-E2E-003-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "PRD-E2E-004",
+      "itemName": "무선충전 모듈 WC-15W",
+      "itemNameEn": "Wireless Charging Module WC-15W",
+      "itemType": "PRODUCT",
+      "baseUom": "EA",
+      "spec": "Qi2 15W Fast Charging Pad Module",
+      "revision": "A",
+      "drawingNo": "DWG-PRD-E2E-004-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "SEMI-E2E-001",
+      "itemName": "메인 PCBA 보드",
+      "itemNameEn": "Main PCBA Board",
+      "itemType": "SEMI_PRODUCT",
+      "baseUom": "EA",
+      "spec": "4-Layer FR4 SMT",
+      "revision": "A",
+      "drawingNo": "DWG-SEMI-E2E-001-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "SEMI-E2E-002",
+      "itemName": "RF 통신 서브보드",
+      "itemNameEn": "RF Comm Sub-Board",
+      "itemType": "SEMI_PRODUCT",
+      "baseUom": "EA",
+      "spec": "2.4GHz/5GHz Dual Band Shielded",
+      "revision": "A",
+      "drawingNo": "DWG-SEMI-E2E-002-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "SEMI-E2E-003",
+      "itemName": "전원 정류 모듈",
+      "itemNameEn": "Power Rectifier Module",
+      "itemType": "SEMI_PRODUCT",
+      "baseUom": "EA",
+      "spec": "PFC + LLC Resonant Stage",
+      "revision": "A",
+      "drawingNo": "DWG-SEMI-E2E-003-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "SEMI-E2E-004",
+      "itemName": "무선충전 코일 어셈블리",
+      "itemNameEn": "Wireless Charging Coil Assembly",
+      "itemType": "SEMI_PRODUCT",
+      "baseUom": "EA",
+      "spec": "Ferrite Shielded TX Coil 15W",
+      "revision": "A",
+      "drawingNo": "DWG-SEMI-E2E-004-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "SEMI-E2E-005",
+      "itemName": "알루미늄 방열 하우징",
+      "itemNameEn": "Aluminum Heatsink Housing",
+      "itemType": "SEMI_PRODUCT",
+      "baseUom": "EA",
+      "spec": "AL6063 Extruded Anodized",
+      "revision": "A",
+      "drawingNo": "DWG-SEMI-E2E-005-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "RM-E2E-001",
+      "itemName": "MCU 칩셋 32bit",
+      "itemNameEn": "32-bit MCU Chipset",
+      "itemType": "RAW_MATERIAL",
+      "baseUom": "EA",
+      "spec": "ARM Cortex-M4 168MHz",
+      "revision": "A",
+      "drawingNo": "DWG-RM-E2E-001-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "RM-E2E-002",
+      "itemName": "Wi-Fi/BLE 콤보 모듈",
+      "itemNameEn": "Wi-Fi/BLE Combo Module",
+      "itemType": "RAW_MATERIAL",
+      "baseUom": "EA",
+      "spec": "Dual-Band 802.11ax + BLE 5.3",
+      "revision": "A",
+      "drawingNo": "DWG-RM-E2E-002-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "RM-E2E-003",
+      "itemName": "고전압 MOSFET 600V",
+      "itemNameEn": "High-Voltage MOSFET 600V",
+      "itemType": "RAW_MATERIAL",
+      "baseUom": "EA",
+      "spec": "TO-247 600V 30A Low Rds(on)",
+      "revision": "A",
+      "drawingNo": "DWG-RM-E2E-003-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "RM-E2E-004",
+      "itemName": "동선 코일 0.5mm",
+      "itemNameEn": "Copper Wire Coil 0.5mm",
+      "itemType": "RAW_MATERIAL",
+      "baseUom": "M",
+      "spec": "Enameled Litz Copper 0.5mm",
+      "revision": "A",
+      "drawingNo": "DWG-RM-E2E-004-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "RM-E2E-005",
+      "itemName": "FR4 4층 PCB 원판",
+      "itemNameEn": "FR4 4-Layer Bare PCB",
+      "itemType": "RAW_MATERIAL",
+      "baseUom": "EA",
+      "spec": "1.6mm TG170 ENIG Finish",
+      "revision": "A",
+      "drawingNo": "DWG-RM-E2E-005-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "CMP-E2E-001",
+      "itemName": "MLCC 커패시터 10uF",
+      "itemNameEn": "MLCC Capacitor 10uF 25V",
+      "itemType": "COMPONENT",
+      "baseUom": "EA",
+      "spec": "0805 X7R 10uF 25V +/-10%",
+      "revision": "A",
+      "drawingNo": "DWG-CMP-E2E-001-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "CMP-E2E-002",
+      "itemName": "USB-C 리셉터클 커넥터",
+      "itemNameEn": "USB-C Receptacle Connector",
+      "itemType": "COMPONENT",
+      "baseUom": "EA",
+      "spec": "24-Pin Mid-Mount SMD PD 100W",
+      "revision": "A",
+      "drawingNo": "DWG-CMP-E2E-002-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "CON-E2E-001",
+      "itemName": "무연 솔더 페이스트 SAC305",
+      "itemNameEn": "Lead-Free Solder Paste SAC305",
+      "itemType": "CONSUMABLE",
+      "baseUom": "G",
+      "spec": "Type 4 No-Clean RoHS",
+      "revision": "A",
+      "drawingNo": "DWG-CON-E2E-001-A",
+      "status": "ACTIVE"
+    },
+    {
+      "itemCode": "CON-E2E-002",
+      "itemName": "ESD 정전기 방지 포장백",
+      "itemNameEn": "ESD Anti-Static Shielding Bag",
+      "itemType": "CONSUMABLE",
+      "baseUom": "EA",
+      "spec": "150x200mm Heat-Sealable",
+      "revision": "A",
+      "drawingNo": "DWG-CON-E2E-002-A",
+      "status": "ACTIVE"
+    }
+  ],
+  "boms": [
+    {
+      "parentItemCode": "PRD-E2E-001",
+      "version": "1",
+      "effectiveFrom": "2026-01-01",
+      "lines": [
+        { "sequence": 10, "componentItemCode": "SEMI-E2E-001", "quantity": "1.000000", "scrapRate": "0.0000" },
+        { "sequence": 20, "componentItemCode": "RM-E2E-001", "quantity": "2.000000", "scrapRate": "0.0200" }
+      ]
+    },
+    {
+      "parentItemCode": "SEMI-E2E-001",
+      "version": "1",
+      "effectiveFrom": "2026-01-01",
+      "lines": [
+        { "sequence": 10, "componentItemCode": "RM-E2E-005", "quantity": "1.000000", "scrapRate": "0.0100" },
+        { "sequence": 20, "componentItemCode": "CMP-E2E-001", "quantity": "12.000000", "scrapRate": "0.0300" },
+        { "sequence": 30, "componentItemCode": "CON-E2E-001", "quantity": "5.000000", "scrapRate": "0.0500" }
+      ]
+    },
+    {
+      "parentItemCode": "PRD-E2E-002",
+      "version": "1",
+      "effectiveFrom": "2026-01-01",
+      "lines": [
+        { "sequence": 10, "componentItemCode": "SEMI-E2E-001", "quantity": "1.000000", "scrapRate": "0.0000" },
+        { "sequence": 20, "componentItemCode": "SEMI-E2E-002", "quantity": "1.000000", "scrapRate": "0.0100" },
+        { "sequence": 30, "componentItemCode": "SEMI-E2E-005", "quantity": "1.000000", "scrapRate": "0.0000" },
+        { "sequence": 40, "componentItemCode": "CON-E2E-002", "quantity": "1.000000", "scrapRate": "0.0100" }
+      ]
+    },
+    {
+      "parentItemCode": "SEMI-E2E-002",
+      "version": "1",
+      "effectiveFrom": "2026-01-01",
+      "lines": [
+        { "sequence": 10, "componentItemCode": "RM-E2E-002", "quantity": "1.000000", "scrapRate": "0.0100" },
+        { "sequence": 20, "componentItemCode": "CMP-E2E-002", "quantity": "1.000000", "scrapRate": "0.0200" }
+      ]
+    },
+    {
+      "parentItemCode": "PRD-E2E-003",
+      "version": "1",
+      "effectiveFrom": "2026-01-01",
+      "lines": [
+        { "sequence": 10, "componentItemCode": "SEMI-E2E-003", "quantity": "1.000000", "scrapRate": "0.0000" },
+        { "sequence": 20, "componentItemCode": "RM-E2E-003", "quantity": "4.000000", "scrapRate": "0.0200" },
+        { "sequence": 30, "componentItemCode": "SEMI-E2E-005", "quantity": "1.000000", "scrapRate": "0.0000" }
+      ]
+    },
+    {
+      "parentItemCode": "PRD-E2E-004",
+      "version": "1",
+      "effectiveFrom": "2026-01-01",
+      "lines": [
+        { "sequence": 10, "componentItemCode": "SEMI-E2E-004", "quantity": "1.000000", "scrapRate": "0.0100" },
+        { "sequence": 20, "componentItemCode": "RM-E2E-004", "quantity": "2.500000", "scrapRate": "0.0300" },
+        { "sequence": 30, "componentItemCode": "CMP-E2E-002", "quantity": "1.000000", "scrapRate": "0.0100" }
+      ]
+    }
+  ],
+  "partners": [
+    {
+      "partnerCode": "CUST-E2E-001",
+      "partnerName": "한빛전자(주)",
+      "bizRegNo": "110-81-10001",
+      "countryCode": "KR",
+      "contact": "sales@hanbit-elec.example",
+      "status": "ACTIVE",
+      "roles": [{ "role": "CUSTOMER", "paymentTerm": "NET30", "currency": "KRW", "isActive": true }]
+    },
+    {
+      "partnerCode": "CUST-E2E-002",
+      "partnerName": "태양오토모티브(주)",
+      "bizRegNo": "110-81-10002",
+      "countryCode": "KR",
+      "contact": "procurement@taeyang-auto.example",
+      "status": "ACTIVE",
+      "roles": [{ "role": "CUSTOMER", "paymentTerm": "NET45", "currency": "KRW", "isActive": true }]
+    },
+    {
+      "partnerCode": "CUST-E2E-003",
+      "partnerName": "넥스트로보틱스(주)",
+      "bizRegNo": "110-81-10003",
+      "countryCode": "KR",
+      "contact": "scm@next-robotics.example",
+      "status": "ACTIVE",
+      "roles": [{ "role": "CUSTOMER", "paymentTerm": "NET30", "currency": "KRW", "isActive": true }]
+    },
+    {
+      "partnerCode": "CUST-E2E-004",
+      "partnerName": "글로벌스마트홈(주)",
+      "bizRegNo": "110-81-10004",
+      "countryCode": "KR",
+      "contact": "orders@global-smarthome.example",
+      "status": "ACTIVE",
+      "roles": [{ "role": "CUSTOMER", "paymentTerm": "NET60", "currency": "USD", "isActive": true }]
+    },
+    {
+      "partnerCode": "VEND-E2E-001",
+      "partnerName": "코리아반도체(주)",
+      "bizRegNo": "220-81-20002",
+      "countryCode": "KR",
+      "contact": "supply@korea-semi.example",
+      "status": "ACTIVE",
+      "roles": [{ "role": "VENDOR", "paymentTerm": "NET45", "currency": "KRW", "isActive": true }]
+    },
+    {
+      "partnerCode": "VEND-E2E-002",
+      "partnerName": "대한정밀PCB(주)",
+      "bizRegNo": "220-81-20003",
+      "countryCode": "KR",
+      "contact": "sales@daehan-pcb.example",
+      "status": "ACTIVE",
+      "roles": [{ "role": "VENDOR", "paymentTerm": "NET30", "currency": "KRW", "isActive": true }]
+    },
+    {
+      "partnerCode": "VEND-E2E-003",
+      "partnerName": "세진파워소자(주)",
+      "bizRegNo": "220-81-20004",
+      "countryCode": "KR",
+      "contact": "order@sejin-power.example",
+      "status": "ACTIVE",
+      "roles": [{ "role": "VENDOR", "paymentTerm": "NET45", "currency": "KRW", "isActive": true }]
+    },
+    {
+      "partnerCode": "VEND-E2E-004",
+      "partnerName": "유니온커넥터(주)",
+      "bizRegNo": "220-81-20005",
+      "countryCode": "KR",
+      "contact": "biz@union-conn.example",
+      "status": "ACTIVE",
+      "roles": [{ "role": "VENDOR", "paymentTerm": "NET30", "currency": "KRW", "isActive": true }]
+    },
+    {
+      "partnerCode": "VEND-E2E-005",
+      "partnerName": "케이엠알루미늄(주)",
+      "bizRegNo": "220-81-20006",
+      "countryCode": "KR",
+      "contact": "metal@km-alu.example",
+      "status": "ACTIVE",
+      "roles": [{ "role": "VENDOR", "paymentTerm": "NET45", "currency": "KRW", "isActive": true }]
+    }
+  ],
+  "warehouses": [
+    { "code": "WH-FG-01", "name": "완제품창고", "locationCode": "LOC-FG-A1" },
+    { "code": "WH-RM-01", "name": "원자재창고", "locationCode": "LOC-RM-A1" },
+    { "code": "WH-SF-01", "name": "반제품(WIP)창고", "locationCode": "LOC-SF-A1" },
+    { "code": "WH-QA-01", "name": "품질검사·격리창고", "locationCode": "LOC-QA-A1" }
+  ],
+  "workCenters": [
+    { "code": "WC-SMT-01", "name": "SMT 1라인", "machineCode": "MC-SMT-01" },
+    { "code": "WC-ASSY-01", "name": "조립 1라인", "machineCode": "MC-ASSY-01" },
+    { "code": "WC-TEST-01", "name": "기능검사·에이징 라인", "machineCode": "MC-TEST-01" },
+    { "code": "WC-PACK-01", "name": "최종포장 라인", "machineCode": "MC-PACK-01" }
+  ],
+  "departments": [
+    { "deptCode": "PROD-01", "deptName": "생산1팀", "deptLevel": 1 },
+    { "deptCode": "SALES-01", "deptName": "영업1팀", "deptLevel": 1 },
+    { "deptCode": "CS-01", "deptName": "고객지원팀", "deptLevel": 1 },
+    { "deptCode": "QA-01", "deptName": "품질보증팀", "deptLevel": 1 },
+    { "deptCode": "RND-01", "deptName": "선행연구팀", "deptLevel": 1 },
+    { "deptCode": "SCM-01", "deptName": "구매물류팀", "deptLevel": 1 },
+    { "deptCode": "PLAN-01", "deptName": "생산기획팀", "deptLevel": 1 }
+  ],
+  "employees": [
+    { "empNo": "EMP-E2E-001", "name": "김표준(E2E 작업자)", "deptCode": "PROD-01", "positionTitle": "반장", "status": "ACTIVE", "skills": ["SMT", "ASSY"] },
+    { "empNo": "EMP-E2E-002", "name": "박영업(E2E 영업)", "deptCode": "SALES-01", "positionTitle": "과장", "status": "ACTIVE", "skills": ["CRM_SALES"] },
+    { "empNo": "EMP-E2E-003", "name": "이고객(E2E CS)", "deptCode": "CS-01", "positionTitle": "대리", "status": "ACTIVE", "skills": ["CRM_SERVICE"] },
+    { "empNo": "EMP-E2E-004", "name": "최품질(E2E 품질)", "deptCode": "QA-01", "positionTitle": "팀장", "status": "ACTIVE", "skills": ["QMS_NCR", "QMS_CAPA"] },
+    { "empNo": "EMP-E2E-005", "name": "정연구(선행연구)", "deptCode": "RND-01", "positionTitle": "수석연구원", "status": "ACTIVE", "skills": ["RND_HW", "PLM_EBOM"] },
+    { "empNo": "EMP-E2E-006", "name": "강설계(회로설계)", "deptCode": "RND-01", "positionTitle": "책임연구원", "status": "ACTIVE", "skills": ["RND_FW", "PATENT_GATE"] },
+    { "empNo": "EMP-E2E-007", "name": "윤구매(자재구매)", "deptCode": "SCM-01", "positionTitle": "과장", "status": "ACTIVE", "skills": ["SCM_PO", "VENDOR_MGMT"] },
+    { "empNo": "EMP-E2E-008", "name": "송물류(창고운영)", "deptCode": "SCM-01", "positionTitle": "대리", "status": "ACTIVE", "skills": ["WMS_INBOUND", "WMS_OUTBOUND"] },
+    { "empNo": "EMP-E2E-009", "name": "한기획(생산계획)", "deptCode": "PLAN-01", "positionTitle": "차장", "status": "ACTIVE", "skills": ["APS_MPS", "MRP"] },
+    { "empNo": "EMP-E2E-010", "name": "오제조(SMT 오퍼레이터)", "deptCode": "PROD-01", "positionTitle": "사원", "status": "ACTIVE", "skills": ["SMT"] },
+    { "empNo": "EMP-E2E-011", "name": "서검사(출하검사)", "deptCode": "QA-01", "positionTitle": "대리", "status": "ACTIVE", "skills": ["QMS_OQC", "TEST_AGING"] },
+    { "empNo": "EMP-E2E-012", "name": "조영업(해외영업)", "deptCode": "SALES-01", "positionTitle": "대리", "status": "ACTIVE", "skills": ["CRM_SALES", "EXPORT"] }
+  ],
+  "qms": {
+    "defectCodes": [
+      { "defectCode": "DEF-SOL-01", "defectName": "납땜 브리지(Solder Bridge)", "category": "SMT", "severity": "CRITICAL", "status": "ACTIVE" },
+      { "defectCode": "DEF-SOL-02", "defectName": "냉납·미납(Cold/Insufficient Solder)", "category": "SMT", "severity": "MAJOR", "status": "ACTIVE" },
+      { "defectCode": "DEF-DIM-01", "defectName": "치수 규격 이탈", "category": "MECHANICAL", "severity": "MAJOR", "status": "ACTIVE" },
+      { "defectCode": "DEF-PWR-01", "defectName": "전원 출력 전압 이상", "category": "ELECTRICAL", "severity": "CRITICAL", "status": "ACTIVE" },
+      { "defectCode": "DEF-RF-01", "defectName": "RF 통신 감도 미달", "category": "RF_TEST", "severity": "MAJOR", "status": "ACTIVE" },
+      { "defectCode": "DEF-COS-01", "defectName": "외관 스크래치·오염", "category": "COSMETIC", "severity": "MINOR", "status": "ACTIVE" }
+    ],
+    "characteristicCodes": [
+      { "characteristicCode": "CHR-VOLT-01", "characteristicName": "출력 전압", "unit": "V", "dataType": "NUMERIC", "status": "ACTIVE" },
+      { "characteristicCode": "CHR-CURR-01", "characteristicName": "소비 전류", "unit": "mA", "dataType": "NUMERIC", "status": "ACTIVE" },
+      { "characteristicCode": "CHR-DIM-01", "characteristicName": "외형 치수", "unit": "mm", "dataType": "NUMERIC", "status": "ACTIVE" },
+      { "characteristicCode": "CHR-TEMP-01", "characteristicName": "표면 발열 온도", "unit": "C", "dataType": "NUMERIC", "status": "ACTIVE" },
+      { "characteristicCode": "CHR-VIS-01", "characteristicName": "외관 육안 판정", "unit": "EA", "dataType": "BOOLEAN", "status": "ACTIVE" }
+    ]
+  },
+  "crm": {
+    "defaultContacts": [
+      {
+        "customerCode": "CUST-E2E-001",
+        "fullName": "정구매(한빛전자)",
+        "email": "buyer@hanbit-elec.example",
+        "phone": "02-555-1001",
+        "preferredChannel": "EMAIL",
+        "consentStatus": "GRANTED"
+      },
+      {
+        "customerCode": "CUST-E2E-002",
+        "fullName": "김조달(태양오토모티브)",
+        "email": "buyer@taeyang-auto.example",
+        "phone": "031-555-2002",
+        "preferredChannel": "EMAIL",
+        "consentStatus": "GRANTED"
+      },
+      {
+        "customerCode": "CUST-E2E-003",
+        "fullName": "이담당(넥스트로보틱스)",
+        "email": "buyer@next-robotics.example",
+        "phone": "02-555-3003",
+        "preferredChannel": "EMAIL",
+        "consentStatus": "GRANTED"
+      },
+      {
+        "customerCode": "CUST-E2E-004",
+        "fullName": "박소싱(글로벌스마트홈)",
+        "email": "buyer@global-smarthome.example",
+        "phone": "02-555-4004",
+        "preferredChannel": "EMAIL",
+        "consentStatus": "GRANTED"
+      }
+    ]
+  }
+}
