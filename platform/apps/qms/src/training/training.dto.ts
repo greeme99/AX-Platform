@@ -1,7 +1,7 @@
 // 교육체계 API의 신뢰 경계 입력을 검증한다(P13, DEC-QMS-WEB-039). expiresAt·documentRevision·recordedBy는 입력받지 않고 서버가 정한다.
 import { Transform, Type } from "class-transformer";
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from "class-validator";
-import { EXAM_CHOICES_MAX, EXAM_QUESTIONS_MAX, RESULTS, SESSION_BATCH_MAX, TARGET_ROLES } from "./training.policy";
+import { TRAINING_STATES, type TrainingState, EXAM_CHOICES_MAX, EXAM_QUESTIONS_MAX, RESULTS, SESSION_BATCH_MAX, TARGET_ROLES } from "./training.policy";
 
 const NO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
@@ -31,6 +31,7 @@ export class CreateTrainingRecordDto {
 }
 export class TrainingMatrixQueryDto {
   @IsOptional() @IsUUID() courseId?: string;
+  @IsOptional() @IsIn(TRAINING_STATES) state?: TrainingState;
 }
 
 // DEC-QMS-WEB-051. 상태·생성자는 입력받지 않는다.

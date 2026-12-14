@@ -6,7 +6,7 @@ import type { ActorContext } from "../auth/qms-auth";
 import { parseVersion, PlatformService } from "../common/platform";
 import { PrismaService } from "../prisma/prisma";
 import type { CreateTrainingCourseDto, CreateTrainingRecordDto, TrainingMatrixQueryDto, UpdateTrainingCourseDto } from "./training.dto";
-import { assertInspectionAllowed, assertNotSelfRecord, expiryOf, needsRetraining, trainingState, type TrainingState } from "./training.policy";
+import { assertInspectionAllowed, assertNotSelfRecord, expiryOf, needsRetraining, nextAssignment, stateSummary, trainingState, type TrainingState } from "./training.policy";
 
 type Db = PrismaService | Prisma.TransactionClient;
 type Course = Prisma.TrainingCourseGetPayload<object>;
@@ -159,8 +159,9 @@ export class TrainingService {
     return courses.map((c) => { const s = states.get(c.id)!; return { courseId: c.id, courseNo: c.courseNo, title: c.title, blockInspection: c.blockInspection, validityMonths: c.validityMonths, document: docs.get(c.id) ?? null, state: s.state, completedAt: s.latestPass?.completedAt ?? null, expiresAt: s.latestPass?.expiresAt ?? null, documentRevision: s.latestPass?.documentRevision ?? null }; });
   }
 
-  // 과정별 이수자 현황(기록 또는 과제가 있는 사람만). courseId 생략 시 활성 과정 전부.
-  // ponytail: 과정당 기록 5000건까지 메모리 집계, 넘으면 SQL 집계로 전환.
+  // 과정별 이수자 현황: 기록·재교육 과제가 있는 사람 + 회차에 배정된 사람(이수 기록이 없어도). courseId 생략 시 활성 과정 전부, state로 거를 수 있다.
+  // 대상 역할 보유자는 ActorDirectory에 역할이 없어 계산할 수 없으므로 '배정'을 대상자 근거로 쓴다.
+  // ponytail: 과정당 기록·배정 5000건까지 메모리 집계, 넘으면 SQL 집계로 전환.
   async matrix(actor: ActorContext, q: TrainingMatrixQueryDto) {
     const courses = q.courseId ? [await this.get(actor, q.courseId)] : await this.prisma.trainingCourse.findMany({ where: { companyCode: actor.companyCode, active: true }, orderBy: { courseNo: "asc" }, take: 200 });
     const now = new Date();
@@ -168,14 +169,24 @@ export class TrainingService {
     for (const course of courses) {
       const records = await this.prisma.trainingRecord.findMany({ where: { companyCode: actor.companyCode, courseId: course.id }, orderBy: LATEST, take: 5000 });
       const tasks = await this.prisma.retrainingTask.findMany({ where: { companyCode: actor.companyCode, courseId: course.id, status: "OPEN" }, select: { traineeId: true, documentRevision: true } });
-      const ids = [...new Set([...records.map((r) => r.traineeId), ...tasks.map((t) => t.traineeId)])];
+      const enrollments = await this.prisma.trainingEnrollment.findMany({ where: { companyCode: actor.companyCode, courseId: course.id, attendance: { in: ["ENROLLED", "ATTENDED"] } }, take: 5000 });
+      const sessions = enrollments.length ? await this.prisma.trainingSession.findMany({ where: { companyCode: actor.companyCode, id: { in: [...new Set(enrollments.map((e) => e.sessionId))] }, status: "PLANNED" }, select: { id: true, startsAt: true } }) : [];
+      const sessionAt = new Map(sessions.map((s) => [s.id, s.startsAt]));
+      const hasExam = (await this.prisma.trainingExam.count({ where: { companyCode: actor.companyCode, courseId: course.id } })) > 0;
+      const ids = [...new Set([...records.map((r) => r.traineeId), ...tasks.map((t) => t.traineeId), ...enrollments.map((e) => e.traineeId)])];
       const names = new Map((ids.length ? await this.prisma.actorDirectory.findMany({ where: { companyCode: actor.companyCode, actorId: { in: ids } }, select: { actorId: true, displayName: true } }) : []).map((a) => [a.actorId, a.displayName]));
-      const trainees = ids.map((traineeId) => {
+      const all = ids.map((traineeId) => {
         const mine = records.filter((r) => r.traineeId === traineeId); // 최신순
         const latest = mine[0] ?? null, pass = mine.find((r) => r.result === "PASS") ?? null, task = tasks.find((t) => t.traineeId === traineeId) ?? null;
-        return { traineeId, displayName: names.get(traineeId) ?? null, state: trainingState(pass, !!task, now), latestResult: latest?.result ?? null, latestCompletedAt: latest?.completedAt ?? null, expiresAt: pass?.expiresAt ?? null, documentRevision: pass?.documentRevision ?? null, retrainingRevision: task?.documentRevision ?? null };
+        const own = enrollments.filter((e) => e.traineeId === traineeId);
+        const planned = nextAssignment(own.filter((e) => e.attendance === "ENROLLED" && sessionAt.has(e.sessionId)).map((e) => ({ sessionId: e.sessionId, startsAt: sessionAt.get(e.sessionId)! })));
+        // 시험이 있는 과정에서 출석했지만 그 뒤 합격하지 않은 사람 = 응시 대기.
+        const lastAttended = own.filter((e) => e.attendance === "ATTENDED" && e.decidedAt).map((e) => e.decidedAt!.getTime()).sort((a, b) => b - a)[0];
+        const awaitingExam = hasExam && lastAttended !== undefined && (!pass || pass.completedAt.getTime() < lastAttended);
+        return { traineeId, displayName: names.get(traineeId) ?? null, state: trainingState(pass, !!task, now), latestResult: latest?.result ?? null, latestCompletedAt: latest?.completedAt ?? null, expiresAt: pass?.expiresAt ?? null, documentRevision: pass?.documentRevision ?? null, retrainingRevision: task?.documentRevision ?? null, nextSession: planned, awaitingExam };
       }).sort((a, b) => a.traineeId.localeCompare(b.traineeId));
-      result.push({ courseId: course.id, courseNo: course.courseNo, title: course.title, active: course.active, trainees });
+      const trainees = q.state ? all.filter((t) => t.state === q.state) : all;
+      result.push({ courseId: course.id, courseNo: course.courseNo, title: course.title, active: course.active, summary: stateSummary(all.map((t) => t.state)), trainees });
     }
     return result;
   }

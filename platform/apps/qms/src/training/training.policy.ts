@@ -97,3 +97,15 @@ export function examEligibility(attendedAt: Date | null, latestPassAt: Date | nu
   if (attemptsLeft === 0) return { eligible: false, reason: "NO_ATTEMPTS_LEFT", attemptsLeft };
   return { eligible: true, reason: null, attemptsLeft };
 }
+
+// 역량 매트릭스(DEC-QMS-WEB-051-3). 과정 하나의 상태별 인원 수.
+export const TRAINING_STATES: TrainingState[] = ["QUALIFIED", "EXPIRING", "EXPIRED", "RETRAINING", "MISSING"];
+export function stateSummary(states: TrainingState[]): Record<TrainingState, number> {
+  const out = { QUALIFIED: 0, EXPIRING: 0, EXPIRED: 0, RETRAINING: 0, MISSING: 0 } as Record<TrainingState, number>;
+  for (const s of states) out[s]++;
+  return out;
+}
+// 배정된 사람이 이수 기록이 없어도 매트릭스에 나오도록: 가장 이른 미래 회차(PLANNED·ENROLLED)를 고른다.
+export function nextAssignment<T extends { startsAt: Date }>(sessions: T[]): T | null {
+  return sessions.length ? sessions.reduce((a, b) => (b.startsAt.getTime() < a.startsAt.getTime() ? b : a)) : null;
+}
