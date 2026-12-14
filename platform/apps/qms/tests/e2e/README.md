@@ -109,3 +109,6 @@ DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connec
 
 ## customer-closure-e2e (DEC-QMS-WEB-050-5)
 고객 종결 확인·만족도·재오픈. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/customer-closure-e2e.mjs`
+
+## customer-sla-e2e (DEC-QMS-WEB-050-6)
+고객 불만 SLA 알림(스캔·멱등·메일 대기열). API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/customer-sla-e2e.mjs`
