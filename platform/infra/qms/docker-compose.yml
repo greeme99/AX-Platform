@@ -1,0 +1,51 @@
+# AX-QMS 운영 compose(DEC-QMS-WEB-041). QMS api+web만 띄우고 PG·Keycloak·gateway는 기존 인프라를 qms.env로 연결한다.
+# 마이그레이션은 기동과 분리된 1회성 작업이다: docker compose --profile migrate run --rm qms-migrate
+name: ax-qms
+x-api-image: &api-image ${QMS_REGISTRY:-ax}/qms-api:${QMS_TAG:?QMS_TAG(git short SHA) is required}
+services:
+  qms-migrate:
+    image: *api-image
+    profiles: ["migrate"]
+    env_file: qms.env
+    command: ["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
+    restart: "no"
+  # 백업·검증·복구 1회성 작업(O3, DEC-QMS-WEB-043). pg_dump는 서버 이상 버전이어야 하므로 이미지는 서버에 맞춘다.
+  #   docker compose --profile backup run --rm qms-backup [backup | verify <TS> | restore <TS> --yes <DB>]
+  qms-backup:
+    image: ${QMS_PG_CLIENT_IMAGE:-postgres:16-alpine}
+    profiles: ["backup"]
+    env_file: qms.env
+    environment:
+      QMS_BACKUP_KEEP_DAYS: ${QMS_BACKUP_KEEP_DAYS:-}
+    entrypoint: ["sh", "/scripts/qms-backup.sh"]
+    command: ["backup"]
+    volumes:
+      - ./qms-backup.sh:/scripts/qms-backup.sh:ro
+      - ${QMS_BACKUP_DIR:-./backups}:/backups
+      - qms-documents:/data/documents
+    restart: "no"
+  qms-api:
+    image: *api-image
+    env_file: qms.env
+    environment:
+      NODE_ENV: production
+      PORT: "4070"
+      DOCUMENT_STORAGE_DIR: /data/documents
+    volumes:
+      - qms-documents:/data/documents
+    ports:
+      - "${QMS_API_PORT:-4070}:4070"
+    restart: unless-stopped
+  qms-web:
+    image: ${QMS_REGISTRY:-ax}/qms-web:${QMS_TAG:?QMS_TAG is required}
+    environment:
+      QMS_API_BASE_URL: http://qms-api:4070/api/v1
+    ports:
+      - "${QMS_WEB_PORT:-3004}:3004"
+    depends_on:
+      qms-api:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  # 통제문서 원본. 백업 대상(O3).
+  qms-documents:

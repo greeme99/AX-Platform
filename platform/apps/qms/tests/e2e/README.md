@@ -12,6 +12,7 @@ node tests/e2e/mock-keycloak.mjs
 # 3. QMS API(4070, OIDC 모드)
 pnpm --filter @ax/qms build
 DATABASE_URL=... AUTH_MODE=oidc OIDC_ISSUER=http://localhost:8081/realms/ax-enterprise OIDC_ALLOWED_AZP=ax-qms-web,ax-qms-api node dist/main.js
+# DATABASE_URL에 connection_limit·pool_timeout이 없으면 API가 10·30초를 붙인다(DEC-QMS-WEB-040). 운영은 DB max_connections ÷ API 인스턴스 수 이하로 connection_limit을 명시하고, 느린 DB는 pool_timeout을 늘린다(P2024 방지).
 
 # 4. E2E
 node tests/e2e/api-e2e.mjs
@@ -36,13 +37,38 @@ node tests/e2e/p7-e2e.mjs
 QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/p8-e2e.mjs
 # P9 AI-assistant. 활성 API(4071, ASSISTANT_PROVIDER=mock 추가 기동)와 비활성 API(4070, 미설정)를 함께 쓴다. codex 실호출은 하지 않는다.
 QMS_API=http://127.0.0.1:4071/api/v1 QMS_API_OFF=http://127.0.0.1:4070/api/v1 node tests/e2e/p9-e2e.mjs
+# P12 제품 신뢰성 보증(시험 계획 승인·결과·NCR 연계·주기·Pareto). PLM 제품 검증을 타므로 Mock PLM 연계 API(4071)에서 실행한다. 불량 코드·타사 확인은 같은 Mock Keycloak을 쓴다.
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/p12-e2e.mjs
+# 4M 변경관리(DEC-QMS-WEB-044). 제품·PLM ECR/ECO 조회를 타므로 Mock PLM 연계 API(4071)에서 실행한다(Mock PLM `/engineering-changes`).
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/change-e2e.mjs
+# 품질비용 COPQ(DEC-QMS-WEB-045). 제품 단가가 PLM 제품 조회를 타므로 4071. 월 마감은 되돌릴 수 없어 실행마다 과거 임의 월(1000~1999년)을 쓴다.
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/copq-e2e.mjs
+
+# APQP·PPAP(DEC-QMS-WEB-046). 제품 확인이 PLM 조회를 타므로 4071. PFMEA·관리계획·FAI 충족 여부는 DB 상태에 따라 분기한다.
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/apqp-e2e.mjs
+# AI 초안·해석(DEC-QMS-WEB-047). P9와 같이 활성(4071, mock)·비활성(4070) API를 함께 쓴다. 카탈로그 없는 회사(422) 확인에 임의 회사 토큰을 쓴다.
+QMS_API=http://127.0.0.1:4071/api/v1 QMS_API_OFF=http://127.0.0.1:4070/api/v1 node tests/e2e/assistant-ai-e2e.mjs
+# 협력사 마스터·ASL(DEC-QMS-WEB-049 1단계). 4071.
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/supplier-e2e.mjs
+# 협력사 포털 기반(DEC-QMS-WEB-049-3). Mock Keycloak이 포털 realm(ax-partners)을 함께 제공하고, API에 OIDC_PORTAL_ISSUER=http://localhost:8081/realms/ax-partners가 설정돼야 한다(4071).
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-e2e.mjs
+# 협력사 포털 SCAR 응답·증빙 업로드(DEC-QMS-WEB-049-4). 위와 같은 환경(4071).
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-scar-e2e.mjs
+# 협력사 포털 평가표·공지(DEC-QMS-WEB-049-5). 수입검사 Lot에 PLM 제품이 필요해 4071.
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-notice-e2e.mjs
+# 협력사 알림(DEC-QMS-WEB-049-6). Mock SMTP(node tests/e2e/mock-smtp.mjs, 4025/4026)와, API에 SMTP_HOST=127.0.0.1 SMTP_PORT=4025 SMTP_FROM=qms@ax.example.test PORTAL_MAIL_POLL_MS=1000 PORTAL_MAIL_BACKOFF_MS=1000 PORTAL_CERT_SCAN_MS=2000 환경이 필요하다(4071).
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-message-e2e.mjs
+# 협력사 감사 SQA(DEC-QMS-WEB-049-7). 계획→점검표→지적→SCAR 전환→종결·직무분리.
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/sqa-e2e.mjs
+# 협력사 PPAP 제출 접수(DEC-QMS-WEB-049-8). 포털 초안→파일·N/A→제출→사내 결정(반려 시 초안 복귀)·내려받기.
+QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/portal-ppap-e2e.mjs
 # DEC-031/032 열람 범위·사용자명·PLM 제품 연계. Mock PLM(4041)과 PLM 연계를 켠 API(4071)가 따로 필요하다.
 node tests/e2e/mock-plm.mjs
 PORT=4071 PLM_API_BASE_URL=http://127.0.0.1:4041/api/v1 PLM_TOKEN_URL=http://127.0.0.1:4041/token PLM_CLIENT_ID=svc-qms-plm PLM_CLIENT_SECRET=mock-plm-secret PLM_SITE_IDS="1000=SITE-1000-A" <3번과 같은 환경> node dist/main.js
 node tests/e2e/reference-e2e.mjs
 ```
 
-Mock PLM은 AX-PLM 실제 계약 모양(`/parts/{id}`, `/parts/{id}/revisions`, `/revisions/{id}`, `/search?q&object_type=PartMaster`, `site_id`, Revision `state`)을 따른다(DEC-QP-001). `PLM_SITE_IDS`는 `회사코드=site_id,site_id;…` 형식이며, 회사에 배정된 사업장의 part만 참조된다.
+Mock PLM은 AX-PLM 실제 계약 모양(`/parts/{id}`, `/parts/{id}/revisions`, `/revisions/{id}`, `/search?q&object_type=PartMaster`, `site_id`, Revision `state`)을 따른다(DEC-QP-001). ECR/ECO는 AX-PLM 도메인 계약 `EngineeringChange`(camelCase, 목록 배열) 모양으로 `/engineering-changes`, `/engineering-changes/{id}`를 준다(DEC-QMS-WEB-044). `PLM_SITE_IDS`는 `회사코드=site_id,site_id;…` 형식이며, 회사에 배정된 사업장의 part만 참조된다.
 
 reference-e2e 범위. P6 조회의 검사원 403·조회자 200, actors 디렉터리(같은 회사·형식 400·101개 400), PLM 제품 검증(없음·타 사업장·사업장 없음·리비전 전부 Obsolete 422, 리비전 없는 신규 part 허용, 다른 제품 리비전·Obsolete 리비전 422, Superseded 허용), 조회 프록시(상태 RELEASED·NO_REVISION·OBSOLETE, 사업장 필터·타 사업장 404, 검색어 2자), PLM 장애 시 쓰기 503·캐시 표시 유지·검색 503. PLM_* 미설정 API(4070)는 제품 검증을 건너뛴다(개발 전용).
 
@@ -67,3 +93,16 @@ node tests/e2e/mock-notify.mjs
 NOTIFY_SLACK_WEBHOOK_URL=http://127.0.0.1:4051/slack NOTIFY_TELEGRAM_BOT_TOKEN=tg-secret-token-123 NOTIFY_TELEGRAM_CHAT_ID=chat-1 NOTIFY_TELEGRAM_API_BASE=http://127.0.0.1:4051 NOTIFY_POLL_MS=1000 NOTIFY_BACKOFF_BASE_MS=500 NOTIFY_DIGEST_HOUR=0 <4071 기존 환경> node dist/main.js
 QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/p10-e2e.mjs
 # 운영 env: NOTIFY_SLACK_WEBHOOK_URL, NOTIFY_TELEGRAM_BOT_TOKEN+NOTIFY_TELEGRAM_CHAT_ID, NOTIFY_EVENTS(기본 Outbox 5종), NOTIFY_POLL_MS(30000), NOTIFY_DIGEST_HOUR(8), NOTIFY_BACKOFF_BASE_MS(60000), QMS_WEB_BASE_URL(http://localhost:3004). 채널 미설정이면 비활성.
+
+# P11 BI 뷰·롤 권한 시험. API 불필요, DATABASE_URL(qms 소유자)만 필요. 시험용 비밀번호는 스크립트가 무작위 생성해 bi/apply-bi.mjs에 env로만 넘기고, 매핑 없는 시험 롤 qms_ro_zz는 끝에 DROP한다. 접속 지연이 커서 수 분 걸릴 수 있다.
+DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connect_timeout=30&pool_timeout=90" node tests/e2e/p11-bi-e2e.mjs
+# 운영 적용: bi/README.md(QMS_BI_ROLES, QMS_BI_PASSWORD_<회사>). 대시보드 질의는 AX-QMS/domains/core/g2-web/bi-dashboards.md.
+
+## customer-e2e (DEC-QMS-WEB-050-1)
+고객 마스터·SLA. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/customer-e2e.mjs`
+
+## customer-portal-e2e (DEC-QMS-WEB-050-2)
+고객 포털 불만 접수·첨부. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/customer-portal-e2e.mjs`
+
+## customer-inquiry-e2e (DEC-QMS-WEB-050-4)
+고객 추가 정보 요청·회신. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/customer-inquiry-e2e.mjs`

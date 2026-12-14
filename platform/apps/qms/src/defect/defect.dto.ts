@@ -43,5 +43,5 @@ export class AnalyticsQueryDto {
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}/) to?: string;
   @IsOptional() @IsIn(PARETO_GROUPS) groupBy?: (typeof PARETO_GROUPS)[number];
   @IsOptional() @IsIn(TREND_BUCKETS) bucket?: (typeof TREND_BUCKETS)[number];
-  @IsOptional() @IsIn(["INSPECTION", "CLAIM", "AUDIT", "SUPPLIER", "PROCESS", "TREND"]) sourceType?: string;
+  @IsOptional() @IsIn(["INSPECTION", "CLAIM", "AUDIT", "SUPPLIER", "PROCESS", "TREND", "RELIABILITY"]) sourceType?: string;
 }

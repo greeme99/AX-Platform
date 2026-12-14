@@ -625,6 +625,12 @@ model Complaint {
   status String @default("OPEN") @db.VarChar(16)
   // { D0: { summary, completedAt, completedBy }, ... } — 완료된 단계만 기록한다.
   stages Json @default("{}")
+  /// INTERNAL(사내 등록) | PORTAL(고객 포털 접수, DEC-QMS-WEB-050-2)
+  channel String @default("INTERNAL") @db.VarChar(12)
+  /// 고객용 8D 요약 초안·공개(DEC-QMS-WEB-050-3). { problem, containment, rootCause, correctiveAction, preparedBy, preparedAt }. 공개 후에는 고칠 수 없다.
+  customerSummary Json? @map("customer_summary")
+  disclosedAt DateTime? @map("disclosed_at") @db.Timestamptz(3)
+  disclosedBy String? @map("disclosed_by") @db.VarChar(100)
   parentComplaintId String? @map("parent_complaint_id") @db.Uuid
   nonconformanceId String? @map("nonconformance_id") @db.Uuid
   createdBy String @map("created_by") @db.VarChar(100)
@@ -825,7 +831,8 @@ model AssistantExchange {
   id String @id @db.Uuid
   companyCode String @map("company_code") @db.VarChar(32)
   actorId String @map("actor_id") @db.VarChar(100)
-  question String @db.VarChar(1000)
+  question String @db.VarChar(2000)
+  kind String @default("QA") @db.VarChar(16)
   answer String
   citations Json
   droppedCitations Json @map("dropped_citations")
@@ -833,6 +840,7 @@ model AssistantExchange {
   model String? @db.VarChar(100)
   latencyMs Int @map("latency_ms")
   recordCount Int @map("record_count")
+  usedAt DateTime? @map("used_at") @db.Timestamptz(3)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   @@index([companyCode, actorId, createdAt])
   @@map("assistant_exchanges")
@@ -863,88 +871,528 @@ model NotificationDelivery {
   @@schema("qms")
 }
 
-// P12 제품 신뢰성 보증(DEC-QMS-WEB-027). ORT·환경·수명 시험 계획과 실행 결과(불합격 시 NCR 연결).
-model ReliabilityTestPlan {
+// DEC-QMS-WEB-038. 제품 신뢰성 시험 계획(개정식). status: DRAFT|PENDING_APPROVAL|ACTIVE|SUPERSEDED|REJECTED. 같은 제품 ACTIVE는 1개(승인 시 서버가 보장).
+// items: [{ itemNo, testType, name, condition, intervalDays, sampleSize, allowedFailures }]
+model ReliabilityPlan {
   id String @id @db.Uuid
   companyCode String @map("company_code") @db.VarChar(32)
   planNo String @map("plan_no") @db.VarChar(64)
+  revision String @db.VarChar(32)
   productId String @map("product_id") @db.Uuid
-  testType String @map("test_type") @db.VarChar(24)
-  title String @db.VarChar(300)
-  intervalDays Int @map("interval_days")
+  items Json
+  status String @default("DRAFT") @db.VarChar(24)
+  rejectReason String? @map("reject_reason") @db.VarChar(2000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  approvedBy String? @map("approved_by") @db.VarChar(100)
+  approvedAt DateTime? @map("approved_at") @db.Timestamptz(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, planNo, revision])
+  @@index([companyCode, status, productId])
+  @@map("reliability_plans")
+  @@schema("qms")
+}
+
+// 신뢰성 시험 결과(추가 전용, 수정·삭제 없음). failures: [{ defectCode, count }]. 항목 정의는 등록 시점 스냅샷.
+model ReliabilityTestResult {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  planId String @map("plan_id") @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  itemNo String @map("item_no") @db.VarChar(16)
+  testType String @map("test_type") @db.VarChar(16)
+  itemName String @map("item_name") @db.VarChar(200)
+  allowedFailures Int @map("allowed_failures")
+  testedAt DateTime @map("tested_at") @db.Timestamptz(3)
   sampleSize Int @map("sample_size")
-  acceptanceCriteria String @map("acceptance_criteria") @db.VarChar(500)
-  nextDueAt DateTime @map("next_due_at") @db.Timestamptz(3)
-  status String @default("ACTIVE") @db.VarChar(16)
+  failures Json
+  totalFailures Int @map("total_failures")
+  verdict String @db.VarChar(8)
+  ncrId String? @map("ncr_id") @db.Uuid
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, planId, itemNo, testedAt])
+  @@index([companyCode, productId, testedAt])
+  @@map("reliability_test_results")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-039. 교육 과정(역할+문서 매트릭스). targetRoles: ["qms:inspector", ...]. documentId는 같은 회사 ControlledDocument(선택, 관계 없이 서비스가 검증).
+model TrainingCourse {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  courseNo String @map("course_no") @db.VarChar(64)
+  title String @db.VarChar(200)
+  targetRoles Json @map("target_roles")
+  documentId String? @map("document_id") @db.Uuid
+  validityMonths Int? @map("validity_months")
+  blockInspection Boolean @default(false) @map("block_inspection")
+  active Boolean @default(true)
   createdBy String @map("created_by") @db.VarChar(100)
   version Int @default(1)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-  runs ReliabilityTestRun[]
-  @@unique([companyCode, planNo])
-  @@index([companyCode, status, nextDueAt])
-  @@map("reliability_test_plans")
-  @@schema("qms")
-}
-
-model ReliabilityTestRun {
-  id String @id @db.Uuid
-  companyCode String @map("company_code") @db.VarChar(32)
-  planId String @map("plan_id") @db.Uuid
-  plan ReliabilityTestPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
-  runNo String @map("run_no") @db.VarChar(64)
-  sampleTested Int @map("sample_tested")
-  failedCount Int @map("failed_count")
-  failureMode String? @map("failure_mode") @db.VarChar(120)
-  decision String @db.VarChar(16)
-  ncrId String? @map("ncr_id") @db.Uuid
-  notes String? @db.VarChar(1000)
-  testedBy String @map("tested_by") @db.VarChar(100)
-  testedAt DateTime @map("tested_at") @db.Timestamptz(3)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  @@unique([companyCode, runNo])
-  @@index([companyCode, planId, testedAt])
-  @@map("reliability_test_runs")
-  @@schema("qms")
-}
-
-// P13 교육체계(DEC-QMS-WEB-027). 역할·작업장별 필수 교육, 문서 개정 연동 재교육, 자격 만료 판정.
-model TrainingCourse {
-  id String @id @db.Uuid
-  companyCode String @map("company_code") @db.VarChar(32)
-  courseCode String @map("course_code") @db.VarChar(64)
-  title String @db.VarChar(300)
-  targetRole String @map("target_role") @db.VarChar(64)
-  workCenter String? @map("work_center") @db.VarChar(64)
-  documentId String? @map("document_id") @db.Uuid
-  documentVersion Int? @map("document_version")
-  validityDays Int @map("validity_days")
-  mandatory Boolean @default(true)
-  status String @default("ACTIVE") @db.VarChar(16)
-  createdBy String @map("created_by") @db.VarChar(100)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-  records TrainingRecord[]
-  @@unique([companyCode, courseCode])
-  @@index([companyCode, targetRole, status])
+  @@unique([companyCode, courseNo])
+  @@index([companyCode, documentId])
   @@map("training_courses")
   @@schema("qms")
 }
 
+// 이수 기록(추가 전용). documentRevision은 기록 시점 연결 문서의 EFFECTIVE 개정 스냅샷. expiresAt은 PASS + 유효기간이 있을 때만.
 model TrainingRecord {
   id String @id @db.Uuid
   companyCode String @map("company_code") @db.VarChar(32)
   courseId String @map("course_id") @db.Uuid
-  course TrainingCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
   traineeId String @map("trainee_id") @db.VarChar(100)
   completedAt DateTime @map("completed_at") @db.Timestamptz(3)
-  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
-  score Int?
-  status String @default("VALID") @db.VarChar(24)
-  verifiedBy String @map("verified_by") @db.VarChar(100)
+  result String @db.VarChar(8)
+  documentRevision String? @map("document_revision") @db.VarChar(16)
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz(3)
+  recordedBy String @map("recorded_by") @db.VarChar(100)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  @@index([companyCode, traineeId, status])
-  @@index([companyCode, courseId, traineeId])
+  @@index([companyCode, courseId, traineeId, completedAt])
+  @@index([companyCode, traineeId])
   @@map("training_records")
+  @@schema("qms")
+}
+
+// 재교육 과제. 연결 문서의 새 개정이 EFFECTIVE 될 때 생성(OPEN), 이후 PASS 기록이 같은 트랜잭션에서 DONE으로 닫는다.
+model RetrainingTask {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  courseId String @map("course_id") @db.Uuid
+  traineeId String @map("trainee_id") @db.VarChar(100)
+  documentRevision String @map("document_revision") @db.VarChar(16)
+  status String @default("OPEN") @db.VarChar(8)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(3)
+  @@unique([courseId, traineeId, documentRevision])
+  @@index([companyCode, status])
+  @@index([companyCode, traineeId, status])
+  @@map("retraining_tasks")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-044. 4M 변경(Man·Machine·Material·Method). status: DRAFT|PENDING_APPROVAL|APPROVED|IN_IMPLEMENTATION|CLOSED|REJECTED|CANCELLED.
+// impacts: 생성 시 서버가 목록화한 영향 항목 [{ key, itemType, itemId, itemNo, revision, baseVersion?, verdict, note, newItemId, newRevision }].
+// plmChange*: PLM ECR/ECO 조회 스냅샷(연결 시점). 협력사 발생은 supplierCode에 대리 등록.
+model ChangeRequest {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  changeNo String @map("change_no") @db.VarChar(64)
+  title String @db.VarChar(300)
+  category String @db.VarChar(16)
+  description String @db.VarChar(4000)
+  productId String @map("product_id") @db.Uuid
+  origin String @db.VarChar(16)
+  supplierCode String? @map("supplier_code") @db.VarChar(64)
+  plmChangeId String? @map("plm_change_id") @db.Uuid
+  plmChangeNo String? @map("plm_change_no") @db.VarChar(64)
+  plmChangeType String? @map("plm_change_type") @db.VarChar(8)
+  plmChangeStatus String? @map("plm_change_status") @db.VarChar(24)
+  customerApprovalRequired Boolean @default(false) @map("customer_approval_required")
+  customerApprovalReference String? @map("customer_approval_reference") @db.VarChar(300)
+  tightenedLots Int? @map("tightened_lots")
+  impacts Json
+  status String @default("DRAFT") @db.VarChar(24)
+  rejectReason String? @map("reject_reason") @db.VarChar(2000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  approvedBy String? @map("approved_by") @db.VarChar(100)
+  approvedAt DateTime? @map("approved_at") @db.Timestamptz(3)
+  implementedBy String? @map("implemented_by") @db.VarChar(100)
+  implementedAt DateTime? @map("implemented_at") @db.Timestamptz(3)
+  verificationType String? @map("verification_type") @db.VarChar(8)
+  verificationId String? @map("verification_id") @db.Uuid
+  closedBy String? @map("closed_by") @db.VarChar(100)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, changeNo])
+  @@index([companyCode, status, productId])
+  @@index([companyCode, supplierCode])
+  @@map("change_requests")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-045. 품질비용 표준 단가(추가 전용). kind: PRODUCT_UNIT(제품 1개당, productId 필수)|LABOR_HOUR(시간당 공수).
+// scopeKey = kind:productId 또는 kind:-. 조회 시 effectiveFrom ≤ 기준일 중 가장 최근 단가를 쓴다.
+model CopqRate {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  kind String @db.VarChar(16)
+  productId String? @map("product_id") @db.Uuid
+  scopeKey String @map("scope_key") @db.VarChar(64)
+  amount Decimal @db.Decimal(18,2)
+  effectiveFrom DateTime @map("effective_from") @db.Date
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([companyCode, scopeKey, effectiveFrom])
+  @@map("copq_rates")
+  @@schema("qms")
+}
+
+// 품질비용 기록(추가 전용). category는 element에서 서버가 정한다. 정정은 역분개(reversesId, 원 기록당 1회, 금액 = -원 금액).
+// basis STANDARD_RATE: 서버가 수량×제품 단가 또는 공수×시간 단가로 계산(rateId). source*: NCR|COMPLAINT|SCAR|INSPECTION_LOT|NONE.
+model CopqEntry {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  period String @db.VarChar(7)
+  category String @db.VarChar(24)
+  element String @db.VarChar(32)
+  amount Decimal @db.Decimal(18,2)
+  quantity Decimal? @db.Decimal(18,6)
+  hours Decimal? @db.Decimal(10,2)
+  basis String @db.VarChar(16)
+  rateId String? @map("rate_id") @db.Uuid
+  sourceType String @map("source_type") @db.VarChar(16)
+  sourceId String? @map("source_id") @db.Uuid
+  productId String? @map("product_id") @db.Uuid
+  defectCode String? @map("defect_code") @db.VarChar(64)
+  supplierCode String? @map("supplier_code") @db.VarChar(64)
+  memo String? @db.VarChar(1000)
+  reversesId String? @unique @map("reverses_id") @db.Uuid
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, period])
+  @@index([companyCode, sourceType, sourceId])
+  @@index([companyCode, supplierCode, period])
+  @@map("copq_entries")
+  @@schema("qms")
+}
+
+// 월(YYYY-MM) 상태. 기록·매출 입력 시 OPEN으로 생기고, 승인자가 CLOSED로 마감하면 그 달 기록·매출 변경 불가. revenue: 월 매출(수동).
+model CopqPeriod {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  period String @db.VarChar(7)
+  revenue Decimal? @db.Decimal(18,2)
+  status String @default("OPEN") @db.VarChar(8)
+  closedBy String? @map("closed_by") @db.VarChar(100)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, period])
+  @@map("copq_periods")
+  @@schema("qms")
+}
+
+// 협력사 구상 청구. status: OPEN|SETTLED(회수액 = 청구액)|WAIVED(승인자 면제). scarId 연결 시 협력사 일치.
+model SupplierChargeback {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  supplierCode String @map("supplier_code") @db.VarChar(64)
+  scarId String? @map("scar_id") @db.Uuid
+  period String @db.VarChar(7)
+  claimedAmount Decimal @map("claimed_amount") @db.Decimal(18,2)
+  recoveredAmount Decimal @default(0) @map("recovered_amount") @db.Decimal(18,2)
+  status String @default("OPEN") @db.VarChar(8)
+  memo String? @db.VarChar(1000)
+  waiveReason String? @map("waive_reason") @db.VarChar(2000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  settledBy String? @map("settled_by") @db.VarChar(100)
+  settledAt DateTime? @map("settled_at") @db.Timestamptz(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([companyCode, supplierCode, period])
+  @@index([companyCode, status])
+  @@map("supplier_chargebacks")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-046. APQP 프로젝트(제품별). currentPhase 1~5(계획·제품 설계·공정 설계·제품·공정 검증·피드백), status ACTIVE|COMPLETED|CANCELLED.
+// deliverables: 표준 산출물 [{ key, phase, kind: SYSTEM|DOCUMENT, required, refType: DOCUMENT|URL|null, refId, refUri }] (SYSTEM 종류는 서버가 ACTIVE PFMEA·관리계획·APPROVED FAI 존재로 판정).
+// gates: { "1": { approvedBy, approvedAt }, ... }. 마지막(5) 게이트 승인 시 COMPLETED.
+model ApqpProject {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  projectNo String @map("project_no") @db.VarChar(64)
+  title String @db.VarChar(300)
+  productId String @map("product_id") @db.Uuid
+  status String @default("ACTIVE") @db.VarChar(12)
+  currentPhase Int @default(1) @map("current_phase")
+  deliverables Json
+  gates Json @default("{}")
+  cancelReason String? @map("cancel_reason") @db.VarChar(2000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, projectNo])
+  @@index([companyCode, status, productId])
+  @@map("apqp_projects")
+  @@schema("qms")
+}
+
+// PPAP 제출 건. level 1~5. elements: AIAG 18요소 [{ no, requirement: SUBMIT|RETAIN|OPTIONAL, notApplicable, note, refType: SYSTEM|DOCUMENT|URL|null, refId, refUri }].
+// status DRAFT|SUBMITTED|APPROVED|REJECTED. 고객 제출·승인은 수동 기록(customerDocumentNo, 결정일·메모). 승인 후 변경은 새 건.
+model PpapSubmission {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  ppapNo String @map("ppap_no") @db.VarChar(64)
+  productId String @map("product_id") @db.Uuid
+  apqpProjectId String? @map("apqp_project_id") @db.Uuid
+  customerCode String @map("customer_code") @db.VarChar(64)
+  level Int
+  elements Json
+  status String @default("DRAFT") @db.VarChar(12)
+  submittedBy String? @map("submitted_by") @db.VarChar(100)
+  submittedAt DateTime? @map("submitted_at") @db.Timestamptz(3)
+  customerDocumentNo String? @map("customer_document_no") @db.VarChar(128)
+  decidedBy String? @map("decided_by") @db.VarChar(100)
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(3)
+  customerNote String? @map("customer_note") @db.VarChar(2000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, ppapNo])
+  @@index([companyCode, status, productId])
+  @@map("ppap_submissions")
+  @@schema("qms")
+}
+
+/// 협력사 마스터·ASL 상태(DEC-QMS-WEB-049). 상태 변경은 요청 → 다른 승인자 결정.
+model Supplier {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  code String @db.VarChar(64)
+  name String @db.VarChar(300)
+  contactEmail String? @map("contact_email") @db.VarChar(254)
+  status String @default("CANDIDATE") @db.VarChar(12)
+  pendingStatus String? @map("pending_status") @db.VarChar(12)
+  pendingReason String? @map("pending_reason") @db.VarChar(2000)
+  pendingBy String? @map("pending_by") @db.VarChar(100)
+  pendingAt DateTime? @map("pending_at") @db.Timestamptz(3)
+  history Json @default("[]")
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, code])
+  @@index([companyCode, status])
+  @@map("suppliers")
+  @@schema("qms")
+}
+
+/// 협력사 인증서(ISO 9001·IATF 16949 등) 만료 관리(DEC-QMS-WEB-049-2). 만료 상태는 날짜로 서버가 계산한다.
+model SupplierCertificate {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  supplierId String @map("supplier_id") @db.Uuid
+  standard String @db.VarChar(16)
+  certNo String @map("cert_no") @db.VarChar(100)
+  issuer String @db.VarChar(200)
+  issuedOn DateTime @map("issued_on") @db.Date
+  expiresOn DateTime @map("expires_on") @db.Date
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, supplierId, standard, certNo])
+  @@index([companyCode, expiresOn])
+  @@map("supplier_certificates")
+  @@schema("qms")
+}
+
+/// SCAR 증빙 첨부(DEC-QMS-WEB-049-4). 협력사 포털이 올리고 사내 역할만 내려받는다. 내용 해시(SHA-256)로 저장·무결성 확인, 지우지 않는다.
+model ScarAttachment {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  scarId String @map("scar_id") @db.Uuid
+  fileName String @map("file_name") @db.VarChar(255)
+  fileMime String @map("file_mime") @db.VarChar(100)
+  fileSize Int @map("file_size")
+  fileSha256 String @map("file_sha256") @db.VarChar(64)
+  storageKey String @map("storage_key") @db.VarChar(300)
+  note String? @db.VarChar(1000)
+  uploadedBy String @map("uploaded_by") @db.VarChar(100)
+  uploadedByName String? @map("uploaded_by_name") @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([scarId, fileSha256])
+  @@index([scarId, createdAt])
+  @@map("scar_attachments")
+  @@schema("qms")
+}
+
+/// 협력사 공지(DEC-QMS-WEB-049-5). supplierCode가 비면 전체 협력사 대상. 철회는 withdrawnAt만 채우고 행은 남긴다.
+model SupplierNotice {
+  id            String    @id @db.Uuid
+  companyCode   String    @map("company_code")
+  supplierCode  String?   @map("supplier_code")
+  title         String
+  body          String
+  expiresAt     DateTime? @map("expires_at") @db.Timestamptz(3)
+  withdrawnAt   DateTime? @map("withdrawn_at") @db.Timestamptz(3)
+  createdBy     String    @map("created_by")
+  createdByName String?   @map("created_by_name")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([companyCode, createdAt])
+  @@index([companyCode, supplierCode])
+  @@map("supplier_notices")
+  @@schema("qms")
+}
+
+/// 협력사 알림(DEC-QMS-WEB-049-6). 포털 수신함 항목이자 메일 대기열. dedupeKey로 같은 사건의 중복 방지, 메일은 협력사별로 묶어 포털 링크만 보낸다.
+model SupplierMessage {
+  id             String    @id @db.Uuid
+  companyCode    String    @map("company_code")
+  supplierCode   String    @map("supplier_code")
+  kind           String
+  title          String
+  link           String
+  dedupeKey      String    @map("dedupe_key")
+  readAt         DateTime? @map("read_at") @db.Timestamptz(3)
+  emailStatus    String    @default("PENDING") @map("email_status")
+  emailAttempts  Int       @default(0) @map("email_attempts")
+  emailNextAt    DateTime  @default(now()) @map("email_next_at") @db.Timestamptz(3)
+  emailLastError String?   @map("email_last_error")
+  emailSentAt    DateTime? @map("email_sent_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([companyCode, supplierCode, dedupeKey])
+  @@index([companyCode, supplierCode, createdAt])
+  @@index([emailStatus, emailNextAt])
+  @@map("supplier_messages")
+  @@schema("qms")
+}
+
+/// 협력사 감사(SQA, DEC-QMS-WEB-049-7). 점검표·지적은 감사 행의 JSON(추가·수정은 version 확인), 지적→SCAR 전환은 지적에 scarId로 남긴다.
+model SupplierAudit {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  auditNo String @map("audit_no") @db.VarChar(64)
+  supplierCode String @map("supplier_code") @db.VarChar(64)
+  title String @db.VarChar(300)
+  scope String @db.VarChar(2000)
+  plannedDate DateTime @map("planned_date") @db.Date
+  status String @default("PLANNED") @db.VarChar(16)
+  checklist Json
+  findings Json @default("[]")
+  leadAuditorId String @map("lead_auditor_id") @db.VarChar(100)
+  startedAt DateTime? @map("started_at") @db.Timestamptz(3)
+  startedBy String? @map("started_by") @db.VarChar(100)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  completedBy String? @map("completed_by") @db.VarChar(100)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(3)
+  closedBy String? @map("closed_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, auditNo])
+  @@index([companyCode, supplierCode, plannedDate])
+  @@index([companyCode, status, plannedDate])
+  @@map("supplier_audits")
+  @@schema("qms")
+}
+
+/// 협력사 PPAP 제출(DEC-QMS-WEB-049-8). 협력사(포털)가 올리고 사내 승인자가 결정한다. 반려는 DRAFT로 돌아가고 검토 이력은 reviews에 남는다.
+model SupplierPpap {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  supplierCode String @map("supplier_code") @db.VarChar(64)
+  partNo String @map("part_no") @db.VarChar(64)
+  partRevision String @map("part_revision") @db.VarChar(32)
+  level Int
+  reason String @db.VarChar(2000)
+  status String @default("DRAFT") @db.VarChar(12)
+  // [{ no, requirement, notApplicable, note }]
+  elements Json
+  // 추가만. [{ result, comment, reviewedAt, reviewedBy }]
+  reviews Json @default("[]")
+  submittedAt DateTime? @map("submitted_at") @db.Timestamptz(3)
+  submittedBy String? @map("submitted_by") @db.VarChar(100)
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(3)
+  decidedBy String? @map("decided_by") @db.VarChar(100)
+  version Int @default(1)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdByName String? @map("created_by_name") @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([companyCode, supplierCode, createdAt])
+  @@index([companyCode, status, createdAt])
+  @@map("supplier_ppaps")
+  @@schema("qms")
+}
+
+model SupplierPpapFile {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  ppapId String @map("ppap_id") @db.Uuid
+  elementNo Int @map("element_no")
+  fileName String @map("file_name") @db.VarChar(255)
+  fileMime String @map("file_mime") @db.VarChar(100)
+  fileSize Int @map("file_size")
+  fileSha256 String @map("file_sha256") @db.VarChar(64)
+  storageKey String @map("storage_key") @db.VarChar(300)
+  note String? @db.VarChar(1000)
+  uploadedBy String @map("uploaded_by") @db.VarChar(100)
+  uploadedByName String? @map("uploaded_by_name") @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([ppapId, elementNo, fileSha256])
+  @@index([ppapId, elementNo])
+  @@map("supplier_ppap_files")
+  @@schema("qms")
+}
+
+/// 고객 마스터·SLA(DEC-QMS-WEB-050-1). 불만의 문자열 customerCode는 그대로 두고 마스터는 참조용이다. sla는 심각도별 {respondDays,containDays,reportDays}.
+model Customer {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  code String @db.VarChar(64)
+  name String @db.VarChar(300)
+  contactEmail String? @map("contact_email") @db.VarChar(254)
+  portalEnabled Boolean @default(false) @map("portal_enabled")
+  active Boolean @default(true)
+  sla Json
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, code])
+  @@map("customers")
+  @@schema("qms")
+}
+
+/// 고객 불만 증빙 첨부(DEC-QMS-WEB-050-2). 고객(포털)이 올리고 내려받기는 사내 역할만 한다. 같은 내용은 불만당 1건.
+model ComplaintAttachment {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  complaintId String @map("complaint_id") @db.Uuid
+  fileName String @map("file_name") @db.VarChar(255)
+  fileMime String @map("file_mime") @db.VarChar(100)
+  fileSize Int @map("file_size")
+  fileSha256 String @map("file_sha256") @db.VarChar(64)
+  storageKey String @map("storage_key") @db.VarChar(300)
+  note String? @db.VarChar(1000)
+  uploadedBy String @map("uploaded_by") @db.VarChar(100)
+  uploadedByName String? @map("uploaded_by_name") @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([complaintId, fileSha256])
+  @@index([complaintId, createdAt])
+  @@map("complaint_attachments")
+  @@schema("qms")
+}
+
+/// 고객 추가 정보 요청·회신(DEC-QMS-WEB-050-4). 사내가 묻고 고객이 포털에서 한 번 답한다(OPEN → ANSWERED).
+model ComplaintInquiry {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  complaintId String @map("complaint_id") @db.Uuid
+  question String @db.VarChar(2000)
+  status String @default("OPEN") @db.VarChar(10)
+  answer String? @db.VarChar(4000)
+  askedBy String @map("asked_by") @db.VarChar(100)
+  askedByName String? @map("asked_by_name") @db.VarChar(200)
+  askedAt DateTime @default(now()) @map("asked_at") @db.Timestamptz(3)
+  answeredBy String? @map("answered_by") @db.VarChar(100)
+  answeredByName String? @map("answered_by_name") @db.VarChar(200)
+  answeredAt DateTime? @map("answered_at") @db.Timestamptz(3)
+  @@index([complaintId, askedAt])
+  @@map("complaint_inquiries")
   @@schema("qms")
 }

@@ -14,6 +14,33 @@ import { NotificationRelay } from "./notification/notification.relay";
 import { NotificationService } from "./notification/notification.service";
 import { QualityPlanController } from "./qualityplan/qualityplan.controller";
 import { QualityPlanService } from "./qualityplan/qualityplan.service";
+import { ReliabilityController } from "./reliability/reliability.controller";
+import { ReliabilityService } from "./reliability/reliability.service";
+import { TrainingController } from "./training/training.controller";
+import { TrainingService } from "./training/training.service";
+import { ChangeController } from "./change/change.controller";
+import { ChangeService } from "./change/change.service";
+import { CopqController } from "./copq/copq.controller";
+import { CopqService } from "./copq/copq.service";
+import { CustomerController } from "./customer/customer.controller";
+import { CustomerService } from "./customer/customer.service";
+import { CustomerPortalController } from "./customer/customer-portal.controller";
+import { CustomerPortalService } from "./customer/customer-portal.service";
+import { InquiryService } from "./customer/inquiry.service";
+import { SupplierController } from "./supplier/supplier.controller";
+import { ScarEvidenceService } from "./complaint/scar-evidence.service";
+import { PortalController } from "./portal/portal.controller";
+import { PortalService } from "./portal/portal.service";
+import { CertificateService } from "./supplier/certificate.service";
+import { SupplierMessageRelay } from "./supplier/message.relay";
+import { SupplierMessageService } from "./supplier/message.service";
+import { NoticeService } from "./supplier/notice.service";
+import { SupplierService } from "./supplier/supplier.service";
+import { SupplierAuditService } from "./supplier/sqa.service";
+import { SupplierPpapService } from "./supplier/ppap-submission.service";
+import { ApqpController } from "./apqp/apqp.controller";
+import { ApqpService } from "./apqp/apqp.service";
+import { PpapService } from "./apqp/ppap.service";
 import { ComplaintController } from "./complaint/complaint.controller";
 import { ComplaintService } from "./complaint/complaint.service";
 import { DefectController } from "./defect/defect.controller";
@@ -28,8 +55,6 @@ import { QmsEventsController } from "./integration/qms-events.controller";
 import { PrismaModule } from "./prisma/prisma";
 import { PlmProductClient } from "./plm/plm-product.client";
 import { ReferenceController } from "./plm/reference.controller";
-import { ReliabilityController } from "./reliability/reliability.controller";
-import { ReliabilityService } from "./reliability/reliability.service";
 import { QualityController } from "./quality/quality.controller";
 import { QualityCodeController } from "./quality/quality-code.controller";
 import { QualityService } from "./quality/quality.service";
@@ -39,11 +64,9 @@ import { MetrologyService } from "./metrology/metrology.service";
 import { SamplingController } from "./sampling/sampling.controller";
 import { SamplingService } from "./sampling/sampling.service";
 import { SpcService } from "./spc/spc.service";
-import { TrainingController } from "./training/training.controller";
-import { TrainingService } from "./training/training.service";
 
 @Module({
-  imports: [PrismaModule], controllers: [HealthController, QualityController, QualityCodeController, QmsEventsController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, QualityPlanController, AssistantController, NotificationController, ReferenceController, ReliabilityController, TrainingController],
-  providers: [ArchiveRelay, OutboxRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, NotificationService, NotificationRelay, PlmProductClient, ReliabilityService, TrainingService, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
+  imports: [PrismaModule], controllers: [HealthController, QualityController, QualityCodeController, QmsEventsController, GenealogyController, DocumentController, DefectController, SpcController, SamplingController, MetrologyController, ComplaintController, AuditController, QualityPlanController, AssistantController, NotificationController, ReferenceController, ReliabilityController, TrainingController, ChangeController, CopqController, ApqpController, SupplierController, CustomerController, CustomerPortalController, PortalController],
+  providers: [ArchiveRelay, OutboxRelay, PlatformService, QualityService, GenealogyService, DocumentService, DocumentStorage, DefectService, SpcService, SamplingService, MetrologyService, ComplaintService, AuditService, QualityPlanService, AssistantService, NotificationService, NotificationRelay, ReliabilityService, TrainingService, ChangeService, CopqService, ApqpService, PpapService, SupplierService, CustomerService, CustomerPortalService, InquiryService, CertificateService, NoticeService, SupplierAuditService, SupplierPpapService, SupplierMessageService, SupplierMessageRelay, PortalService, ScarEvidenceService, PlmProductClient, { provide: APP_GUARD, useClass: QmsAuthGuard }, { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor }, { provide: APP_FILTER, useClass: ProblemDetailsFilter }],
 })
 export class AppModule {}

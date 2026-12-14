@@ -5,8 +5,10 @@ import { v7 as uuidv7 } from "uuid";
 import { Prisma, Severity } from "../../node_modules/.prisma-qms/client";
 import type { ActorContext } from "../auth/qms-auth";
 import { parseVersion, PlatformService } from "../common/platform";
+import { CopqService } from "../copq/copq.service";
 import { DefectService } from "../defect/defect.service";
 import { PrismaService } from "../prisma/prisma";
+import { SupplierMessageService } from "../supplier/message.service";
 import type { ComplaintQueryDto, CreateComplaintDto, CreateScarDto, GroupComplaintsDto, ScarResponseDto, ScarReviewDto, ScarQueryDto, ScorecardQueryDto } from "./complaint.dto";
 import { assertNextStage, currentOverdue, type EightDStage, scorecardRange, type StageMap, stageTimeline, supplierScore } from "./complaint.policy";
 
@@ -19,11 +21,11 @@ const timelineOf = (row: { receivedAt: Date; stages: Prisma.JsonValue; status: s
   const timeline = stageTimeline(row.receivedAt, row.stages as StageMap, new Date());
   return row.parentComplaintId || row.status === "CLOSED" ? timeline.map((s) => (s.completed ? s : { ...s, overdue: false })) : timeline;
 };
-type ScarResponse ={ containment: string; rootCause: string; correctiveAction: string; preventiveAction?: string; respondedAt: string; enteredBy: string };
+type ScarResponse ={ containment: string; rootCause: string; correctiveAction: string; preventiveAction?: string; respondedAt: string; enteredBy: string; channel?: "PORTAL" };
 
 @Injectable()
 export class ComplaintService {
-  constructor(private readonly prisma: PrismaService, private readonly platform: PlatformService, private readonly defects: DefectService, private readonly plm: PlmProductClient) {}
+  constructor(private readonly prisma: PrismaService, private readonly platform: PlatformService, private readonly defects: DefectService, private readonly plm: PlmProductClient, private readonly copq: CopqService, private readonly supplierMessages: SupplierMessageService) {}
 
   // ── 고객 불만 ──
   async listComplaints(actor: ActorContext, query: ComplaintQueryDto) {
@@ -148,12 +150,13 @@ export class ComplaintService {
       const row = await tx.scar.create({ data: { id: uuidv7(), companyCode: actor.companyCode, scarNo: dto.scarNo, supplierCode: dto.supplierCode, title: dto.title, description: dto.description, nonconformanceId: dto.nonconformanceId, complaintId: dto.complaintId, dueAt, issuedBy: actor.actorId } })
         .catch((error: unknown) => { throw isUniqueViolation(error) ? new ConflictException(`SCAR ${dto.scarNo} already exists`) : error; });
       await this.platform.audit(actor, "ISSUE", "Scar", row.id, dto.scarNo, tx, { after: row });
+      await this.supplierMessages.enqueue(tx, [{ companyCode: actor.companyCode, supplierCode: row.supplierCode, kind: "SCAR_ISSUED", title: `SCAR ${row.scarNo} 발행: ${row.title}`, link: `/scars/${row.id}`, dedupeKey: `scar:${row.id}:issued` }]);
       return row;
     });
   }
 
-  // 협력사 응답은 사내 엔지니어가 대리 입력한다. ponytail: 협력사 포털 없음, 협력사 계정이 생기면 응답 권한을 협력사 역할로 옮긴다.
-  async respondScar(actor: ActorContext, id: string, rawVersion: string | undefined, dto: ScarResponseDto) {
+  // 협력사 응답은 사내 엔지니어가 대리 입력하거나, 협력사가 포털에서 직접 입력한다(channel=PORTAL, DEC-QMS-WEB-049-4).
+  async respondScar(actor: ActorContext, id: string, rawVersion: string | undefined, dto: ScarResponseDto, channel?: "PORTAL") {
     const expected = parseVersion(rawVersion);
     return this.prisma.$transaction(async (tx) => {
       const row = await tx.scar.findFirst({ where: { id, companyCode: actor.companyCode } });
@@ -162,7 +165,7 @@ export class ComplaintService {
       // 반려한 검토자가 재응답을 입력하면 검토와 응답이 한 사람에게 섞인다(직무분리).
       if ((row.reviews as { reviewedBy: string }[]).some((r) => r.reviewedBy === actor.actorId)) throw new ForbiddenException("A reviewer of this SCAR cannot enter its response");
       const now = new Date();
-      const response: ScarResponse = { containment: dto.containment, rootCause: dto.rootCause, correctiveAction: dto.correctiveAction, ...(dto.preventiveAction ? { preventiveAction: dto.preventiveAction } : {}), respondedAt: now.toISOString(), enteredBy: actor.actorId };
+      const response: ScarResponse = { containment: dto.containment, rootCause: dto.rootCause, correctiveAction: dto.correctiveAction, ...(dto.preventiveAction ? { preventiveAction: dto.preventiveAction } : {}), respondedAt: now.toISOString(), enteredBy: actor.actorId, ...(channel ? { channel } : {}) };
       const result = await tx.scar.updateMany({ where: { id, companyCode: actor.companyCode, version: expected }, data: { status: "RESPONDED", responses: json([...(row.responses as ScarResponse[]), response]), firstRespondedAt: row.firstRespondedAt ?? now, version: { increment: 1 } } });
       if (result.count !== 1) throw new ConflictException("Version conflict");
       await this.platform.audit(actor, "RESPOND", "Scar", id, undefined, tx, { after: response });
@@ -189,6 +192,7 @@ export class ComplaintService {
       const result = await tx.scar.updateMany({ where: { id, companyCode: actor.companyCode, version: expected }, data: { status: accepted ? "CLOSED" : "ISSUED", reviews: json([...(row.reviews as unknown[]), review]), ...(accepted ? { closedAt: now, closedBy: actor.actorId } : {}), version: { increment: 1 } } });
       if (result.count !== 1) throw new ConflictException("Version conflict");
       await this.platform.audit(actor, accepted ? "CLOSE" : "REJECT", "Scar", id, dto.comment, tx, { after: review });
+      await this.supplierMessages.enqueue(tx, [{ companyCode: actor.companyCode, supplierCode: row.supplierCode, kind: accepted ? "SCAR_CLOSED" : "SCAR_REJECTED", title: accepted ? `SCAR ${row.scarNo} 종결` : `SCAR ${row.scarNo} 응답 반려: 재응답 필요`, link: `/scars/${id}`, dedupeKey: `scar:${id}:${accepted ? "closed" : `rejected:${(row.reviews as unknown[]).length + 1}`}` }]);
       return this.getScarTx(tx, actor, id);
     });
   }
@@ -200,18 +204,20 @@ export class ComplaintService {
 
   // ── 협력사 평가표 ──
   // PPM = 수입검사 Lot에 연결된 NCR 영향 수량 / 수입 수량 × 10⁶. SCAR는 기간 안에 발행된 것만 센다.
-  async scorecard(actor: ActorContext, query: ScorecardQueryDto) {
+  // only: 협력사 코드 하나로 좁힌다(포털 본인 평가표). 이때 COPQ·구상 금액은 조회도 노출도 하지 않는다(DEC-QMS-WEB-049-5).
+  async scorecard(actor: ActorContext, query: ScorecardQueryDto, only?: string) {
     const { start, end } = scorecardRange(query.from, query.to);
-    const lotWhere = { companyCode: actor.companyCode, inspectionType: "INCOMING" as const, supplierCode: { not: null }, createdAt: { gte: start, lt: end } };
-    const [lots, rejected, ncr, scars] = await Promise.all([
+    const lotWhere = { companyCode: actor.companyCode, inspectionType: "INCOMING" as const, supplierCode: only ?? { not: null }, createdAt: { gte: start, lt: end } };
+    const [lots, rejected, ncr, scars, costs] = await Promise.all([
       this.prisma.inspectionLot.groupBy({ by: ["supplierCode"], where: lotWhere, _count: { _all: true }, _sum: { quantity: true } }),
       this.prisma.inspectionLot.groupBy({ by: ["supplierCode"], where: { ...lotWhere, decision: "FAIL" }, _count: { _all: true } }),
       this.prisma.$queryRaw<{ supplier_code: string; qty: Prisma.Decimal | null }[]>`SELECT l.supplier_code, SUM(n.quantity) AS qty FROM qms.nonconformances n JOIN qms.inspection_lots l ON l.id = n.inspection_lot_id
-        WHERE n.company_code = ${actor.companyCode} AND l.company_code = ${actor.companyCode} AND l.inspection_type = 'INCOMING' AND l.supplier_code IS NOT NULL AND l.created_at >= ${start} AND l.created_at < ${end} GROUP BY l.supplier_code`,
-      this.prisma.scar.findMany({ where: { companyCode: actor.companyCode, createdAt: { gte: start, lt: end } }, select: { supplierCode: true, dueAt: true, firstRespondedAt: true, status: true }, take: 20_000 }),
+        WHERE n.company_code = ${actor.companyCode} AND l.company_code = ${actor.companyCode} AND l.inspection_type = 'INCOMING' AND l.supplier_code IS NOT NULL AND (${only ?? null}::text IS NULL OR l.supplier_code = ${only ?? null}) AND l.created_at >= ${start} AND l.created_at < ${end} GROUP BY l.supplier_code`,
+      this.prisma.scar.findMany({ where: { companyCode: actor.companyCode, createdAt: { gte: start, lt: end }, ...(only ? { supplierCode: only } : {}) }, select: { supplierCode: true, dueAt: true, firstRespondedAt: true, status: true }, take: 20_000 }),
+      only ? Promise.resolve(new Map<string, never>()) : this.copq.supplierCosts(actor.companyCode, start, end),
     ]);
     const now = Date.now();
-    const suppliers = new Set<string>([...lots.map((l) => l.supplierCode!), ...scars.map((s) => s.supplierCode)]);
+    const suppliers = new Set<string>([...(only ? [only] : []), ...lots.map((l) => l.supplierCode!), ...scars.map((s) => s.supplierCode), ...costs.keys()]);
     const rows = [...suppliers].map((code) => {
       const lot = lots.find((l) => l.supplierCode === code);
       const mine = scars.filter((s) => s.supplierCode === code);
@@ -224,6 +230,8 @@ export class ComplaintService {
           lotsInspected: lot?._count._all ?? 0, lotsRejected: rejected.find((r) => r.supplierCode === code)?._count._all ?? 0,
           scarsIssued: mine.length, scarsDue: due.length, scarsOnTime: mine.filter((s) => s.firstRespondedAt && s.firstRespondedAt.getTime() <= s.dueAt.getTime()).length, scarsClosed: mine.filter((s) => s.status === "CLOSED").length,
         }),
+        // DEC-QMS-WEB-045: 협력사 귀책 실패 비용(COPQ)·구상 청구/회수(면제 제외). 등급 산식에는 넣지 않는다.
+        ...(only ? {} : (costs.get(code) ?? { copqAmount: 0, chargebackClaimed: 0, chargebackRecovered: 0 })),
       };
     });
     rows.sort((a, b) => (b.ppm ?? -1) - (a.ppm ?? -1) || a.supplierCode.localeCompare(b.supplierCode));

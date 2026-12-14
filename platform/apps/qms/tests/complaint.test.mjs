@@ -82,9 +82,11 @@ test("P6 routes and roles are wired", async () => {
   const root = new URL("../", import.meta.url);
   const controller = await readFile(new URL("src/complaint/complaint.controller.ts", root), "utf8");
   const app = await readFile(new URL("src/app.module.ts", root), "utf8");
-  assert.equal([...controller.matchAll(/@(Get|Post)\("([^"]+)"\)/g)].length, 11);
+  assert.equal([...controller.matchAll(/@(Get|Post)\("([^"]+)"\)/g)].length, 13); // 11 + SCAR 증빙 목록·내려받기(DEC-QMS-WEB-049-4)
   assert.match(controller, /@Post\("scars\/:id\/review"\) @RequireQmsRole\("qms:reviewer"\)/);
   assert.match(controller, /@Post\("scars\/:id\/response"\) @RequireQmsRole\("qms:engineer"\)/);
+  assert.match(controller, /@Get\("scar-attachments\/:id\/file"\) @RequireQmsRole\(\.\.\.EVIDENCE_READERS\)/);
+  assert.match(controller, /EVIDENCE_READERS = \["qms:engineer", "qms:inspector", "qms:reviewer", "qms:approver"\]/); // viewer 제외
   assert.match(app, /ComplaintController/);
   assert.match(app, /ComplaintService/);
 });

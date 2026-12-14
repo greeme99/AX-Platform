@@ -68,6 +68,26 @@ await step("Idempotency 재전송은 같은 결과, 다른 본문은 409", async
   assert.equal((await call("qms.engineer", "POST", "capas", { ...body, title: "다른 본문" }, { key })).status, 409);
 });
 
+await step("CAPA 조치 완료는 경로의 CAPA 소속 조치만(다른 CAPA 조치 404, DEC-040)", async () => {
+  const ready = async (title) => {
+    let c = ok(await call("qms.engineer", "POST", "capas", { title, sourceReference: { sourceSystem: "QMS", referenceType: "NCR", referenceId: failLot.nonconformanceId }, dueDate: "2026-12-31" }), "capa");
+    c = ok(await call("qms.engineer", "PATCH", `capas/${c.id}`, { rootCause: "원인", effectivenessCriteria: "재발 0건", observationDays: 30 }, { version: c.version }), "patch");
+    const action = ok(await call("qms.engineer", "POST", `capas/${c.id}/actions`, { actionType: "CORRECTIVE", description: "조치", ownerId: "sub-qms.engineer", dueDate: "2026-12-31" }, { version: c.version }), "action");
+    c = ok(await call("qms.engineer", "GET", `capas/${c.id}`), "get");
+    c = ok(await call("qms.engineer", "POST", `capas/${c.id}/submit`, { comment: "제출" }, { version: c.version }), "submit");
+    c = ok(await call("qms.approver", "POST", `capas/${c.id}/approve`, { comment: "승인" }, { version: c.version }), "approve");
+    c = ok(await call("qms.engineer", "POST", `capas/${c.id}/start`, { comment: "착수" }, { version: c.version }), "start");
+    return { c, actionId: action.id ?? c.actions[0].id };
+  };
+  const A = await ready(`CAPA-A ${run}`), B = await ready(`CAPA-B ${run}`);
+  const done = { evidenceUri: "https://files.example.com/capa.pdf", completedAt: new Date().toISOString() };
+  assert.equal((await call("qms.engineer", "POST", `capas/${A.c.id}/actions/${B.actionId}/complete`, done)).status, 404);
+  const b = ok(await call("qms.engineer", "GET", `capas/${B.c.id}`), "B unchanged");
+  assert.equal(b.actions[0].status === "COMPLETED", false);
+  ok(await call("qms.engineer", "POST", `capas/${A.c.id}/actions/${A.actionId}/complete`, done), "own action");
+  assert.equal(ok(await call("qms.engineer", "GET", `capas/${A.c.id}`), "A").status, "EFFECTIVENESS_REVIEW");
+});
+
 // ---- 추적 연결 ----
 const SN = { sourceSystem: "WMS", referenceType: "SERIAL", referenceId: `SN-${run}` };
 const PCB = { sourceSystem: "MES", referenceType: "LOT", referenceId: `PCB-${run}` };

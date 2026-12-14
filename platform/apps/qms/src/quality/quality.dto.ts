@@ -40,6 +40,7 @@ export class CreateLotDto {
   @IsOptional() @IsString() lotNo?: string; @IsOptional() @IsString() serialNo?: string; @IsOptional() @IsNumberString() quantity?: string;
   @IsOptional() @Matches(WORK_CENTER) workCenter?: string;
   @IsOptional() @Matches(WORK_CENTER) supplierCode?: string;
+  @IsOptional() @IsBoolean() supplierStatusAcknowledged?: boolean;
   @IsObject() @ValidateNested() @Type(() => ExternalReferenceDto) sourceReference!: ExternalReferenceDto; @IsOptional() @IsArray() additionalReferences?: ExternalReferenceDto[];
 }
 export class MeasurementDto {

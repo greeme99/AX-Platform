@@ -194,6 +194,9 @@ export class QualityPlanService {
     });
   }
   rejectFai(actor: ActorContext, id: string, v: string | undefined, dto: FaiRejectDto) {
-    return this.mutate("fai", actor, id, v, "SUBMITTED", async (tx, row) => ({ data: { status: "REJECTED", decidedBy: actor.actorId, rejectReason: dto.reason, ...(await this.link(tx, actor, row, dto)) }, action: "REJECT", reason: dto.reason, change: { before: { status: "SUBMITTED" }, after: { status: "REJECTED" } } }));
+    return this.mutate("fai", actor, id, v, "SUBMITTED", async (tx, row) => {
+      if (row.createdBy === actor.actorId) throw new ForbiddenException("Self rejection is forbidden"); // 판정은 작성자가 아닌 사람이(DEC-QMS-WEB-040)
+      return { data: { status: "REJECTED", decidedBy: actor.actorId, rejectReason: dto.reason, ...(await this.link(tx, actor, row, dto)) }, action: "REJECT", reason: dto.reason, change: { before: { status: "SUBMITTED" }, after: { status: "REJECTED" } } };
+    });
   }
 }

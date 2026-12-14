@@ -1,44 +1,45 @@
-// P12 제품 신뢰성 보증(ORT·환경·수명 시험)의 판정, 주기 계산, 고장모드 Pareto 순수 정책을 고정한다.
+// P12 제품 신뢰성 보증의 판정·주기·집계 규칙을 순수 함수로 고정한다(DEC-QMS-WEB-038).
 import { UnprocessableEntityException } from "@nestjs/common";
 
-export function evaluateReliabilityRun(sampleSize: number, sampleTested: number, failedCount: number, failureMode?: string) {
-  if (sampleTested < sampleSize) {
-    throw new UnprocessableEntityException(`At least ${sampleSize} samples must be tested (tested ${sampleTested})`);
-  }
-  if (failedCount < 0 || failedCount > sampleTested) {
-    throw new UnprocessableEntityException("failedCount must be between 0 and sampleTested");
-  }
-  if (failedCount > 0 && !failureMode?.trim()) {
-    throw new UnprocessableEntityException("failureMode is required when failedCount > 0");
-  }
-  return (failedCount === 0 ? "PASS" : "FAIL") as "PASS" | "FAIL";
+export const TEST_TYPES = ["ORT", "ENVIRONMENTAL", "LIFE"] as const;
+export const PLAN_STATUSES = ["DRAFT", "PENDING_APPROVAL", "ACTIVE", "SUPERSEDED", "REJECTED"] as const;
+export type DueState = "OK" | "DUE_SOON" | "OVERDUE";
+export const DUE_SOON_DAYS = 7;
+const DAY_MS = 86_400_000;
+
+export interface PlanItem { itemNo: string; testType: string; name: string; condition: string; intervalDays: number; sampleSize: number; allowedFailures: number }
+export interface Failure { defectCode: string; count: number }
+
+// 항목 번호 중복은 422(결과가 항목 번호로 식별되므로).
+export function assertUniqueItems(items: { itemNo: string }[]) {
+  const dup = items.filter((v, i) => items.findIndex((x) => x.itemNo === v.itemNo) !== i).map((i) => i.itemNo);
+  if (dup.length) throw new UnprocessableEntityException(`Duplicate itemNo: ${[...new Set(dup)].join(", ")}`);
 }
 
-export function computeNextDueAt(testedAt: Date, intervalDays: number) {
-  if (!Number.isInteger(intervalDays) || intervalDays < 1) {
-    throw new UnprocessableEntityException("intervalDays must be a positive integer");
-  }
-  return new Date(testedAt.getTime() + intervalDays * 86_400_000);
+// 고장 코드 중복·합계 > 시료 수는 422. 합계를 돌려준다.
+export function totalFailures(failures: Failure[], sampleSize: number): number {
+  const codes = failures.map((f) => f.defectCode);
+  if (new Set(codes).size !== codes.length) throw new UnprocessableEntityException("Failure defectCode must not repeat");
+  const total = failures.reduce((sum, f) => sum + f.count, 0);
+  if (total > sampleSize) throw new UnprocessableEntityException("Total failures cannot exceed sampleSize");
+  return total;
 }
 
-export function buildFailureModePareto(runs: Array<{ failedCount: number; failureMode?: string | null }>) {
-  const counts = new Map<string, number>();
-  let total = 0;
-  for (const r of runs) {
-    if (r.failedCount <= 0) continue;
-    const key = r.failureMode?.trim() || "UNSPECIFIED";
-    counts.set(key, (counts.get(key) ?? 0) + r.failedCount);
-    total += r.failedCount;
-  }
-  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  let cumulative = 0;
-  return sorted.map(([failureMode, failedCount]) => {
-    cumulative += failedCount;
-    return {
-      failureMode,
-      failedCount,
-      sharePct: total > 0 ? Math.round((failedCount / total) * 1000) / 10 : 0,
-      cumulativePct: total > 0 ? Math.round((cumulative / total) * 1000) / 10 : 0,
-    };
-  });
+// 허용 고장 수와 같으면 합격, 초과(허용+1)부터 불합격.
+export const judgeReliability = (total: number, allowedFailures: number): "PASS" | "FAIL" => (total > allowedFailures ? "FAIL" : "PASS");
+
+// 다음 예정일 = 마지막 시험일(없으면 계획 승인일) + 주기(일).
+export const nextDueAt = (lastTestedAt: Date | null | undefined, approvedAt: Date, intervalDays: number) => new Date((lastTestedAt ?? approvedAt).getTime() + intervalDays * DAY_MS);
+
+// 예정일이 지났으면 OVERDUE, 7일 이내면 DUE_SOON.
+export function dueState(due: Date, now: Date): DueState {
+  const left = due.getTime() - now.getTime();
+  return left < 0 ? "OVERDUE" : left <= DUE_SOON_DAYS * DAY_MS ? "DUE_SOON" : "OK";
+}
+
+// 고장 코드별 건수 내림차순(동률은 코드 오름차순).
+export function pareto(rows: { failures: Failure[] }[]): { defectCode: string; count: number }[] {
+  const sum = new Map<string, number>();
+  for (const r of rows) for (const f of r.failures) sum.set(f.defectCode, (sum.get(f.defectCode) ?? 0) + f.count);
+  return [...sum].map(([defectCode, count]) => ({ defectCode, count })).sort((a, b) => b.count - a.count || a.defectCode.localeCompare(b.defectCode));
 }

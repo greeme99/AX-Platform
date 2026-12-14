@@ -13,11 +13,13 @@ import { assertSpcConfig } from "../spc/spc.policy";
 import { SpcService } from "../spc/spc.service";
 import type { AnalysisDto, CompleteActionDto, CompleteLotDto, ContainmentDto, CreateActionDto, CreateCapaDto, CreateLotDto, CreateNcrDto, CreateSpecificationDto, DispositionDto, EffectivenessDto, UpdateCapaDto, UpdateSpecificationDto } from "./quality.dto";
 import { PlmProductClient } from "../plm/plm-product.client";
+import { TrainingService } from "../training/training.service";
 import { assertCapaReady, assertDifferentActor, assertLimits, assertTransition, countNonconforming, decideInspection, type Characteristic, type MeasurementValue } from "./quality.policy";
+import { BLOCKING_STATUSES } from "../supplier/supplier.policy";
 
 @Injectable()
 export class QualityService {
-  constructor(private readonly prisma: PrismaService, private readonly platform: PlatformService, private readonly defects: DefectService, private readonly spc: SpcService, private readonly sampling: SamplingService, private readonly metrology: MetrologyService, private readonly plm: PlmProductClient) {}
+  constructor(private readonly prisma: PrismaService, private readonly platform: PlatformService, private readonly defects: DefectService, private readonly spc: SpcService, private readonly sampling: SamplingService, private readonly metrology: MetrologyService, private readonly plm: PlmProductClient, private readonly training: TrainingService) {}
   private json(value: object) { return value as Prisma.InputJsonValue; }
   private async spec(id: string, companyCode: string) { return this.prisma.inspectionSpecification.findFirst({ where: { id, companyCode } }).then((v) => v ?? Promise.reject(problem(404, "Inspection specification not found"))); }
   private async lot(id: string, companyCode: string) { return this.prisma.inspectionLot.findFirst({ where: { id, companyCode }, include: { measurements: true, specification: { select: { code: true } } } }).then((v) => v ?? Promise.reject(problem(404, "Inspection lot not found"))); }
@@ -63,6 +65,10 @@ export class QualityService {
   async createLot(actor: ActorContext, dto: CreateLotDto) {
     // 협력사 코드는 수입검사에만 의미가 있다(평가표가 INCOMING만 집계).
     if (dto.supplierCode && dto.inspectionType !== "INCOMING") throw problem(422, "supplierCode applies only to an INCOMING inspection lot");
+    if (dto.supplierCode) {
+      const supplier = await this.prisma.supplier.findFirst({ where: { companyCode: actor.companyCode, code: dto.supplierCode }, select: { status: true } });
+      if (supplier && BLOCKING_STATUSES.includes(supplier.status) && dto.supplierStatusAcknowledged !== true) throw problem(422, `Supplier is ${supplier.status}; set supplierStatusAcknowledged to create the lot`);
+    }
     await this.plm.assertProduct(actor.companyCode, dto.productId, dto.productRevisionId);
     const specification = await this.prisma.inspectionSpecification.findFirst({ where: { companyCode: actor.companyCode, status: "ACTIVE", inspectionType: dto.inspectionType as InspectionType, OR: [{ productId: dto.productId }, { productId: null }] }, orderBy: { effectiveFrom: "desc" } });
     if (!specification) throw problem(422, "Active inspection specification not found");
@@ -74,6 +80,7 @@ export class QualityService {
     return this.prisma.$transaction(async (tx) => { const updated = await tx.inspectionLot.update({ where: { id }, data: { status: "IN_PROGRESS", version: { increment: 1 } } }); await this.platform.audit(actor, "START", "InspectionLot", id, undefined, tx); return updated; });
   }
   async measure(actor: ActorContext, id: string, version: string | undefined, dto: { characteristicCode: string; numericValue?: string; textValue?: string; booleanValue?: boolean; measuredAt: string; correctsMeasurementId?: string; correctionReason?: string; equipmentId?: string }) {
+    await this.training.assertInspectionAllowed(actor); // P13: 검사 차단 교육 미이수 검사원은 403(과정 없으면 no-op)
     const row = await this.lot(id, actor.companyCode); this.checkVersion(row.version, version); assertTransition(row.status, "IN_PROGRESS");
     const values = [dto.numericValue, dto.textValue, dto.booleanValue].filter((v) => v !== undefined); if (values.length !== 1) throw problem(422, "Exactly one measurement value is required");
     if (Boolean(dto.correctsMeasurementId) !== Boolean(dto.correctionReason)) throw problem(422, "Correction measurement and reason must be provided together");

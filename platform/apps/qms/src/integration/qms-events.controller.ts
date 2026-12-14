@@ -55,9 +55,7 @@ export class QmsEventsController {
   }
 
   private async handleCrmClaim(secret: string | undefined, event: CloudEventEnvelope) {
-    if (secret !== undefined) {
-      this.verifySecret(secret);
-    }
+    this.verifySecret(secret); // 헤더가 없어도 검증한다(누락 시 우회 금지)
     if (!event?.id || !event?.type || !event?.data) {
       throw problem(400, "Invalid CloudEvent", "id, type, data are required");
     }
