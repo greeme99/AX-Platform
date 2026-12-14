@@ -1,8 +1,9 @@
 // P13 교육체계 Operation을 서비스에 연결한다. 과정 작성·이수 기록 qms:engineer, 열람은 READERS + inspector, 이수자 현황(matrix)은 READERS.
-import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Query, Req } from "@nestjs/common";
+import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/qms-auth";
 import { actorContext, RequireQmsRole } from "../auth/qms-auth";
-import { CreateTrainingCourseDto, CreateTrainingRecordDto, CreateTrainingSessionDto, EnrollTraineesDto, RecordAttendanceDto, TrainingMatrixQueryDto, UpdateTrainingCourseDto } from "./training.dto";
+import { CreateTrainingCourseDto, CreateTrainingRecordDto, CreateTrainingSessionDto, EnrollTraineesDto, PutTrainingExamDto, RecordAttendanceDto, SubmitExamDto, TrainingMatrixQueryDto, UpdateTrainingCourseDto } from "./training.dto";
+import { TrainingExamService } from "./training-exam.service";
 import { TrainingSessionService } from "./training-session.service";
 import { TrainingService } from "./training.service";
 
@@ -11,7 +12,7 @@ const READERS = ["qms:engineer", "qms:reviewer", "qms:approver", "qms:effectiven
 
 @Controller()
 export class TrainingController {
-  constructor(private readonly svc: TrainingService, private readonly sessions: TrainingSessionService) {}
+  constructor(private readonly svc: TrainingService, private readonly sessions: TrainingSessionService, private readonly exams: TrainingExamService) {}
 
   @Get("training-courses") @RequireQmsRole(...READERS, "qms:inspector") list(@Req() r: AuthenticatedRequest) { return this.svc.list(actorContext(r)); }
   @Post("training-courses") @RequireQmsRole("qms:engineer") create(@Req() r: AuthenticatedRequest, @Body() d: CreateTrainingCourseDto) { return this.svc.create(actorContext(r), d); }
@@ -28,5 +29,10 @@ export class TrainingController {
   @Post("training-sessions/:id/enrollments") @RequireQmsRole("qms:engineer") enroll(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Body() d: EnrollTraineesDto) { return this.sessions.enroll(actorContext(r), id, d); }
   @Post("training-sessions/:id/attendance") @RequireQmsRole("qms:engineer") attendance(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Body() d: RecordAttendanceDto) { return this.sessions.attendance(actorContext(r), id, d); }
   @Post("training-sessions/:id/cancel") @RequireQmsRole("qms:engineer") cancelSession(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.sessions.cancel(actorContext(r), id); }
+  // 시험(DEC-QMS-WEB-051-2): 정의 작성 qms:engineer, 정답 포함 조회는 engineer/reviewer/approver, 응시 화면·제출은 READERS + inspector(본인).
+  @Put("training-courses/:id/exam") @RequireQmsRole("qms:engineer") examPut(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Body() d: PutTrainingExamDto) { return this.exams.put(actorContext(r), id, d); }
+  @Get("training-courses/:id/exam") @RequireQmsRole("qms:engineer", "qms:reviewer", "qms:approver") examGet(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.exams.get(actorContext(r), id); }
+  @Get("training-courses/:id/exam/take") @RequireQmsRole(...READERS, "qms:inspector") examTake(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.exams.take(actorContext(r), id); }
+  @Post("training-courses/:id/exam/attempts") @RequireQmsRole(...READERS, "qms:inspector") examSubmit(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Body() d: SubmitExamDto) { return this.exams.submit(actorContext(r), id, d); }
   @Get("training/matrix") @RequireQmsRole(...READERS) matrix(@Req() r: AuthenticatedRequest, @Query() q: TrainingMatrixQueryDto) { return this.svc.matrix(actorContext(r), q); }
 }

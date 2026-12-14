@@ -1,7 +1,7 @@
 // 교육체계 API의 신뢰 경계 입력을 검증한다(P13, DEC-QMS-WEB-039). expiresAt·documentRevision·recordedBy는 입력받지 않고 서버가 정한다.
 import { Transform, Type } from "class-transformer";
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from "class-validator";
-import { RESULTS, SESSION_BATCH_MAX, TARGET_ROLES } from "./training.policy";
+import { EXAM_CHOICES_MAX, EXAM_QUESTIONS_MAX, RESULTS, SESSION_BATCH_MAX, TARGET_ROLES } from "./training.policy";
 
 const NO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
@@ -49,4 +49,19 @@ export class AttendanceEntryDto {
 }
 export class RecordAttendanceDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(SESSION_BATCH_MAX) @ValidateNested({ each: true }) @Type(() => AttendanceEntryDto) entries!: AttendanceEntryDto[];
+}
+
+// DEC-QMS-WEB-051-2. 시험 정의(전체 교체)와 응시.
+export class ExamQuestionDto {
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(500) text!: string;
+  @IsArray() @ArrayMinSize(2) @ArrayMaxSize(EXAM_CHOICES_MAX) @Transform(({ value }) => (Array.isArray(value) ? value.map((v) => (typeof v === "string" ? v.trim() : v)) : value)) @IsString({ each: true }) @IsNotEmpty({ each: true }) @MaxLength(200, { each: true }) choices!: string[];
+  @IsInt() @Min(0) @Max(EXAM_CHOICES_MAX - 1) answer!: number;
+}
+export class PutTrainingExamDto {
+  @IsInt() @Min(1) @Max(100) passScore!: number;
+  @IsInt() @Min(1) @Max(10) maxAttempts!: number;
+  @IsArray() @ArrayMinSize(2) @ArrayMaxSize(EXAM_QUESTIONS_MAX) @ValidateNested({ each: true }) @Type(() => ExamQuestionDto) questions!: ExamQuestionDto[];
+}
+export class SubmitExamDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(EXAM_QUESTIONS_MAX) @IsInt({ each: true }) answers!: number[];
 }

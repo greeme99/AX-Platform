@@ -1,5 +1,5 @@
 // P13 교육체계의 유효 이수 판정·만료일·직무분리·검사 차단 규칙을 순수 함수로 고정한다(DEC-QMS-WEB-039).
-import { ConflictException, ForbiddenException, UnprocessableEntityException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, UnprocessableEntityException } from "@nestjs/common";
 import { problem } from "../common/platform";
 
 export const TARGET_ROLES = ["qms:engineer", "qms:reviewer", "qms:approver", "qms:inspector", "qms:effectiveness-reviewer", "qms:viewer"] as const;
@@ -70,4 +70,30 @@ export function assertEnrollable(status: string, capacity: number, taken: number
 export function assertAttendanceOpen(status: string, startsAt: Date, now: Date) {
   if (status !== "PLANNED") throw new ConflictException("Session is not open for attendance");
   if (startsAt.getTime() > now.getTime()) throw new ConflictException("Session has not started yet");
+}
+
+// 시험(DEC-QMS-WEB-051-2). 문항 2~50개·보기 2~6개·단일 정답(보기 번호), 합격선 1~100(%)·재응시 1~10회.
+export interface ExamQuestion { text: string; choices: string[]; answer: number }
+export const EXAM_QUESTIONS_MAX = 50, EXAM_CHOICES_MAX = 6;
+export function assertExamQuestions(questions: ExamQuestion[]) {
+  questions.forEach((q, i) => { if (q.answer < 0 || q.answer >= q.choices.length) throw new UnprocessableEntityException(`Question ${i + 1}: answer must be a valid choice index`); if (new Set(q.choices.map((c) => c.trim())).size !== q.choices.length) throw new UnprocessableEntityException(`Question ${i + 1}: choices must be distinct`); });
+}
+// 응답은 문항 수와 같은 길이의 보기 번호 배열이어야 한다(비어 있거나 범위 밖이면 400, 시도 횟수에 넣지 않는다).
+export function assertAnswersShape(answers: number[], questions: ExamQuestion[]) {
+  if (answers.length !== questions.length) throw new BadRequestException("answers must have one entry per question");
+  answers.forEach((a, i) => { if (!Number.isInteger(a) || a < 0 || a >= questions[i].choices.length) throw new BadRequestException(`answers[${i}] is not a valid choice index`); });
+}
+// 정수 점수 = 반올림(정답 수 / 문항 수 × 100). 합격은 점수 ≥ 합격선.
+export function scoreExam(answers: number[], questions: ExamQuestion[]): { correct: number; total: number; score: number } {
+  const correct = questions.reduce((n, q, i) => n + (answers[i] === q.answer ? 1 : 0), 0);
+  return { correct, total: questions.length, score: Math.round((correct / questions.length) * 100) };
+}
+export const examResult = (score: number, passScore: number): "PASS" | "FAIL" => (score >= passScore ? "PASS" : "FAIL");
+// 응시 자격: 마지막 출석 처리(ATTENDED)가 있고, 그 뒤로 PASS가 없어야 한다. 응시 횟수는 마지막 출석 이후 시도만 센다.
+export function examEligibility(attendedAt: Date | null, latestPassAt: Date | null, attemptsSince: number, maxAttempts: number): { eligible: boolean; reason: string | null; attemptsLeft: number } {
+  const attemptsLeft = Math.max(0, maxAttempts - attemptsSince);
+  if (!attendedAt) return { eligible: false, reason: "ATTENDANCE_REQUIRED", attemptsLeft };
+  if (latestPassAt && latestPassAt.getTime() >= attendedAt.getTime()) return { eligible: false, reason: "ALREADY_PASSED", attemptsLeft };
+  if (attemptsLeft === 0) return { eligible: false, reason: "NO_ATTEMPTS_LEFT", attemptsLeft };
+  return { eligible: true, reason: null, attemptsLeft };
 }

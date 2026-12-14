@@ -107,10 +107,12 @@ export class TrainingSessionService {
         if (!row) throw new UnprocessableEntityException(`Trainee ${e.traineeId} is not enrolled in this session`);
         if (row.attendance !== "ENROLLED") throw new ConflictException(`Attendance for ${e.traineeId} is already recorded`);
       }
+      // 시험이 있는 과정은 출석만 기록하고 이수 판정은 시험(응시)이 한다.
+      const hasExam = (await tx.trainingExam.count({ where: { courseId: course.id } })) > 0;
       let attended = 0, absent = 0;
       for (const e of dto.entries) {
         const row = byTrainee.get(e.traineeId)!;
-        const record = e.attended ? await this.training.recordInTx(tx, actor, course, e.traineeId, "PASS", new Date()) : null;
+        const record = e.attended && !hasExam ? await this.training.recordInTx(tx, actor, course, e.traineeId, "PASS", new Date()) : null;
         const done = await tx.trainingEnrollment.updateMany({ where: { id: row.id, attendance: "ENROLLED" }, data: { attendance: e.attended ? "ATTENDED" : "ABSENT", recordId: record?.id ?? null, decidedAt: new Date() } });
         if (done.count !== 1) throw new ConflictException(`Attendance for ${e.traineeId} is already recorded`);
         if (e.attended) attended++; else absent++;
