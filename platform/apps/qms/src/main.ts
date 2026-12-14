@@ -8,6 +8,7 @@ import { requestContextMiddleware } from "./common/request-context.middleware";
 import { NotificationRelay } from "./notification/notification.relay";
 import { SupplierMessageRelay } from "./supplier/message.relay";
 import { OutboxRelay } from "./common/outbox-relay.service";
+import { SlaAlertService } from "./customer/sla-alert.service";
 import { loadAppConfig } from "./config/app-config";
 
 async function bootstrap() {
@@ -20,5 +21,6 @@ async function bootstrap() {
   // Prisma 연결(listen 중 onModuleInit)이 끝난 뒤에 알림 폴링을 시작한다.
   const notify = app.get(NotificationRelay); setInterval(() => void notify.tick(), notify.pollMs).unref();
   const supplierMail = app.get(SupplierMessageRelay); setInterval(() => void supplierMail.tick(), supplierMail.pollMs).unref();
+  const slaAlerts = app.get(SlaAlertService); setInterval(() => void slaAlerts.tick(), slaAlerts.pollMs).unref();
 }
 void bootstrap();

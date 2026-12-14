@@ -1400,3 +1400,28 @@ model ComplaintInquiry {
   @@map("complaint_inquiries")
   @@schema("qms")
 }
+
+/// 고객 불만 SLA 알림(DEC-QMS-WEB-050-6). 사내 수신함 항목이자 고객 메일 대기열. dedupeKey = 불만:마일스톤:상태.
+model ComplaintSlaAlert {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  complaintId String @map("complaint_id") @db.Uuid
+  complaintNo String @map("complaint_no") @db.VarChar(64)
+  customerCode String @map("customer_code") @db.VarChar(64)
+  milestone String @db.VarChar(10)
+  state String @db.VarChar(10)
+  dueAt DateTime @map("due_at") @db.Timestamptz(3)
+  dedupeKey String @map("dedupe_key") @db.VarChar(120)
+  readAt DateTime? @map("read_at") @db.Timestamptz(3)
+  emailStatus String @default("PENDING") @map("email_status") @db.VarChar(10)
+  emailAttempts Int @default(0) @map("email_attempts")
+  emailNextAt DateTime @default(now()) @map("email_next_at") @db.Timestamptz(3)
+  emailLastError String? @map("email_last_error") @db.VarChar(300)
+  emailSentAt DateTime? @map("email_sent_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([companyCode, dedupeKey])
+  @@index([companyCode, createdAt])
+  @@index([emailStatus, emailNextAt])
+  @@map("complaint_sla_alerts")
+  @@schema("qms")
+}
