@@ -1,8 +1,8 @@
 // P13 교육체계 유효 이수 판정·만료일·직무분리·재교육 대상·검사 차단 규칙을 검증한다(DEC-QMS-WEB-039).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ForbiddenException } from "@nestjs/common";
-import { assertInspectionAllowed, assertNotSelfRecord, blockingCourseNos, expiryOf, needsRetraining, trainingState } from "../dist/training/training.policy.js";
+import { ConflictException, ForbiddenException, UnprocessableEntityException } from "@nestjs/common";
+import { assertAttendanceOpen, assertEnrollable, assertSessionStart, assertInspectionAllowed, assertNotSelfRecord, blockingCourseNos, expiryOf, needsRetraining, trainingState } from "../dist/training/training.policy.js";
 
 const DAY = 86_400_000;
 const NOW = new Date("2026-12-07T00:00:00Z");
@@ -57,4 +57,22 @@ test("assertInspectionAllowed: 403 naming course numbers; non-inspector and no c
   assert.doesNotThrow(() => assertInspectionAllowed(["qms:engineer"], [course("1")], states({ 1: "MISSING" })));
   assert.doesNotThrow(() => assertInspectionAllowed(["qms:inspector"], [], states({})));
   assert.doesNotThrow(() => assertInspectionAllowed(["qms:inspector"], [course("1")], states({ 1: "QUALIFIED" })));
+});
+
+// DEC-QMS-WEB-051-1 교육 회차 규칙
+test("assertSessionStart allows past 30 days to future 400 days only", () => {
+  assertSessionStart(after(-30), NOW); assertSessionStart(after(400), NOW); assertSessionStart(NOW, NOW);
+  assert.throws(() => assertSessionStart(after(-31), NOW), UnprocessableEntityException);
+  assert.throws(() => assertSessionStart(after(401), NOW), UnprocessableEntityException);
+  assert.throws(() => assertSessionStart(new Date("x"), NOW), UnprocessableEntityException);
+});
+test("assertEnrollable needs a planned session with enough seats", () => {
+  assertEnrollable("PLANNED", 5, 3, 2); assertEnrollable("PLANNED", 5, 5, 0);
+  assert.throws(() => assertEnrollable("PLANNED", 5, 3, 3), ConflictException);
+  assert.throws(() => assertEnrollable("CANCELLED", 5, 0, 1), ConflictException);
+});
+test("assertAttendanceOpen needs a planned session that has started", () => {
+  assertAttendanceOpen("PLANNED", after(-1), NOW); assertAttendanceOpen("PLANNED", NOW, NOW);
+  assert.throws(() => assertAttendanceOpen("PLANNED", after(1), NOW), ConflictException);
+  assert.throws(() => assertAttendanceOpen("CANCELLED", after(-1), NOW), ConflictException);
 });

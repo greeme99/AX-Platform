@@ -112,3 +112,6 @@ DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connec
 
 ## customer-sla-e2e (DEC-QMS-WEB-050-6)
 고객 불만 SLA 알림(스캔·멱등·메일 대기열). API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/customer-sla-e2e.mjs`
+
+## training-session-e2e (DEC-QMS-WEB-051-1)
+교육 회차·배정·출석·취소(정원 동시성). 전제: sub-qms.inspector·approver·reviewer가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/training-session-e2e.mjs`
