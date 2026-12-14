@@ -37,3 +37,13 @@ test("disclosure needs a summary, a different approver and no earlier disclosure
   assert.throws(() => assertDisclosable(sum, new Date(), "u2"), /already disclosed/);
   assert.equal(assertDisclosable(sum, null, "u2"), sum);
 });
+
+import { decideConfirmation } from "../dist/customer/customer.policy.js";
+test("closure confirmation reopens on reject or satisfaction <= 2 and then needs a comment", () => {
+  assert.deepEqual(decideConfirmation("ACCEPT", 3, undefined), { reopen: false });
+  assert.deepEqual(decideConfirmation("ACCEPT", 5, "ok"), { reopen: false });
+  assert.deepEqual(decideConfirmation("ACCEPT", 2, "bad"), { reopen: true });
+  assert.deepEqual(decideConfirmation("REJECT", 4, "again"), { reopen: true });
+  assert.throws(() => decideConfirmation("REJECT", 4, " "), /comment is required/);
+  assert.throws(() => decideConfirmation("ACCEPT", 1, undefined), /comment is required/);
+});

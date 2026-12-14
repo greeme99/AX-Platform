@@ -10,7 +10,7 @@ const BASE = "http://localhost:3004";
 test("message carries only kind, record id, status and link, never description or person ids", () => {
   const data = { nonconformanceId: ID, inspectionLotId: ID, description: "SECRET-DESC", ownerId: "user-42", raisedBy: "kim", companyCode: "1000", disposition: "SECRET-DISP" };
   for (const type of DEFAULT_EVENTS) {
-    const msg = buildMessage(type, { ...data, specificationId: ID, capaId: ID, decision: "FAIL" }, BASE);
+    const msg = buildMessage(type, { ...data, specificationId: ID, capaId: ID, complaintId: ID, decision: "FAIL" }, BASE);
     assert.ok(msg, type);
     assert.ok(msg.text.includes(ID) && msg.text.includes(BASE) && msg.text.startsWith("[AX-QMS]"), msg.text);
     for (const leak of ["SECRET-DESC", "SECRET-DISP", "user-42", "kim", "1000"]) assert.ok(!msg.text.includes(leak), `${type} leaks ${leak}`);
