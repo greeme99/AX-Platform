@@ -66,3 +66,7 @@ export class PutTrainingExamDto {
 export class SubmitExamDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(EXAM_QUESTIONS_MAX) @IsInt({ each: true }) answers!: number[];
 }
+
+export class TrainingAlertQueryDto {
+  @IsOptional() @IsIn(["true", "false"]) all?: string;
+}

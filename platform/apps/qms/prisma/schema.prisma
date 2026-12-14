@@ -1049,6 +1049,25 @@ model TrainingExamAttempt {
   @@schema("qms")
 }
 
+// DEC-QMS-WEB-051-4. 교육 만료·미이수 알림(사내 수신함, 대상 = 이수자 본인). kind: EXPIRING|EXPIRED|RETRAINING_OVERDUE.
+// dedupeKey(과정·이수자·종류·기준 시각/과제)로 스캔을 몇 번 돌려도 같은 상태는 한 번만 알린다. 새 이수로 만료일이 바뀌면 새 알림이 생긴다.
+model TrainingAlert {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  courseId String @map("course_id") @db.Uuid
+  courseNo String @map("course_no") @db.VarChar(64)
+  traineeId String @map("trainee_id") @db.VarChar(100)
+  kind String @db.VarChar(20)
+  dueAt DateTime @map("due_at") @db.Timestamptz(3)
+  dedupeKey String @map("dedupe_key") @db.VarChar(220)
+  readAt DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([companyCode, dedupeKey])
+  @@index([companyCode, traineeId, createdAt])
+  @@map("training_alerts")
+  @@schema("qms")
+}
+
 // DEC-QMS-WEB-044. 4M 변경(Man·Machine·Material·Method). status: DRAFT|PENDING_APPROVAL|APPROVED|IN_IMPLEMENTATION|CLOSED|REJECTED|CANCELLED.
 // impacts: 생성 시 서버가 목록화한 영향 항목 [{ key, itemType, itemId, itemNo, revision, baseVersion?, verdict, note, newItemId, newRevision }].
 // plmChange*: PLM ECR/ECO 조회 스냅샷(연결 시점). 협력사 발생은 supplierCode에 대리 등록.

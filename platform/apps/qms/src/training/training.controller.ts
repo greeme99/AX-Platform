@@ -2,7 +2,8 @@
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/qms-auth";
 import { actorContext, RequireQmsRole } from "../auth/qms-auth";
-import { CreateTrainingCourseDto, CreateTrainingRecordDto, CreateTrainingSessionDto, EnrollTraineesDto, PutTrainingExamDto, RecordAttendanceDto, SubmitExamDto, TrainingMatrixQueryDto, UpdateTrainingCourseDto } from "./training.dto";
+import { CreateTrainingCourseDto, CreateTrainingRecordDto, CreateTrainingSessionDto, EnrollTraineesDto, PutTrainingExamDto, RecordAttendanceDto, SubmitExamDto, TrainingAlertQueryDto, TrainingMatrixQueryDto, UpdateTrainingCourseDto } from "./training.dto";
+import { TrainingAlertService } from "./training-alert.service";
 import { TrainingExamService } from "./training-exam.service";
 import { TrainingSessionService } from "./training-session.service";
 import { TrainingService } from "./training.service";
@@ -12,7 +13,7 @@ const READERS = ["qms:engineer", "qms:reviewer", "qms:approver", "qms:effectiven
 
 @Controller()
 export class TrainingController {
-  constructor(private readonly svc: TrainingService, private readonly sessions: TrainingSessionService, private readonly exams: TrainingExamService) {}
+  constructor(private readonly svc: TrainingService, private readonly sessions: TrainingSessionService, private readonly exams: TrainingExamService, private readonly alerts: TrainingAlertService) {}
 
   @Get("training-courses") @RequireQmsRole(...READERS, "qms:inspector") list(@Req() r: AuthenticatedRequest) { return this.svc.list(actorContext(r)); }
   @Post("training-courses") @RequireQmsRole("qms:engineer") create(@Req() r: AuthenticatedRequest, @Body() d: CreateTrainingCourseDto) { return this.svc.create(actorContext(r), d); }
@@ -34,5 +35,9 @@ export class TrainingController {
   @Get("training-courses/:id/exam") @RequireQmsRole("qms:engineer", "qms:reviewer", "qms:approver") examGet(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.exams.get(actorContext(r), id); }
   @Get("training-courses/:id/exam/take") @RequireQmsRole(...READERS, "qms:inspector") examTake(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.exams.take(actorContext(r), id); }
   @Post("training-courses/:id/exam/attempts") @RequireQmsRole(...READERS, "qms:inspector") examSubmit(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Body() d: SubmitExamDto) { return this.exams.submit(actorContext(r), id, d); }
+  // 만료·미이수 알림(DEC-QMS-WEB-051-4): 내 알림 열람·읽음은 열람 역할+inspector, 전체(all=true)는 관리 역할, 수동 스캔 qms:engineer.
+  @Get("training-alerts") @RequireQmsRole(...READERS, "qms:inspector") alertList(@Req() r: AuthenticatedRequest, @Query() q: TrainingAlertQueryDto) { return this.alerts.list(actorContext(r), q.all === "true"); }
+  @Post("training-alerts/scan") @RequireQmsRole("qms:engineer") alertScan(@Req() r: AuthenticatedRequest) { return this.alerts.scanCompany(actorContext(r)); }
+  @Post("training-alerts/:id/read") @RequireQmsRole(...READERS, "qms:inspector") alertRead(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.alerts.markRead(actorContext(r), id); }
   @Get("training/matrix") @RequireQmsRole(...READERS) matrix(@Req() r: AuthenticatedRequest, @Query() q: TrainingMatrixQueryDto) { return this.svc.matrix(actorContext(r), q); }
 }

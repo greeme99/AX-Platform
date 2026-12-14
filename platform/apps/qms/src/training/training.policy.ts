@@ -109,3 +109,15 @@ export function stateSummary(states: TrainingState[]): Record<TrainingState, num
 export function nextAssignment<T extends { startsAt: Date }>(sessions: T[]): T | null {
   return sessions.length ? sessions.reduce((a, b) => (b.startsAt.getTime() < a.startsAt.getTime() ? b : a)) : null;
 }
+
+// 만료·미이수 알림(DEC-QMS-WEB-051-4). 만료 30일 전부터 EXPIRING, 지나면 EXPIRED, 재교육 과제가 30일 넘게 열려 있으면 RETRAINING_OVERDUE.
+export const RETRAINING_DUE_DAYS = 30;
+export type TrainingAlertKind = "EXPIRING" | "EXPIRED" | "RETRAINING_OVERDUE";
+export function expiryAlertKind(expiresAt: Date | null | undefined, now: Date): "EXPIRING" | "EXPIRED" | null {
+  if (!expiresAt) return null;
+  const left = expiresAt.getTime() - now.getTime();
+  if (left < 0) return "EXPIRED";
+  return left <= EXPIRING_DAYS * DAY_MS ? "EXPIRING" : null;
+}
+export const retrainingDueAt = (createdAt: Date) => new Date(createdAt.getTime() + RETRAINING_DUE_DAYS * DAY_MS);
+export const retrainingOverdue = (createdAt: Date, now: Date) => retrainingDueAt(createdAt).getTime() < now.getTime();

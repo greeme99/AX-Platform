@@ -9,6 +9,7 @@ import { NotificationRelay } from "./notification/notification.relay";
 import { SupplierMessageRelay } from "./supplier/message.relay";
 import { OutboxRelay } from "./common/outbox-relay.service";
 import { SlaAlertService } from "./customer/sla-alert.service";
+import { TrainingAlertService } from "./training/training-alert.service";
 import { loadAppConfig } from "./config/app-config";
 
 async function bootstrap() {
@@ -22,5 +23,6 @@ async function bootstrap() {
   const notify = app.get(NotificationRelay); setInterval(() => void notify.tick(), notify.pollMs).unref();
   const supplierMail = app.get(SupplierMessageRelay); setInterval(() => void supplierMail.tick(), supplierMail.pollMs).unref();
   const slaAlerts = app.get(SlaAlertService); setInterval(() => void slaAlerts.tick(), slaAlerts.pollMs).unref();
+  const trainingAlerts = app.get(TrainingAlertService); setInterval(() => void trainingAlerts.tick(), 60_000).unref();
 }
 void bootstrap();
