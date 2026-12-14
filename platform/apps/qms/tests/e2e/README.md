@@ -124,3 +124,6 @@ DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connec
 
 ## training-alert-e2e (DEC-QMS-WEB-051-4)
 교육 만료·미이수 알림(임박·만료·중복 방지·수신함 권한). 전제: sub-qms.inspector·approver·reviewer가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/training-alert-e2e.mjs`
+
+## internal-audit-plan-e2e (DEC-QMS-WEB-052-1)
+내부감사 계획·일정(자기 부서 감사 금지·감사원 교체·취소). 전제: sub-qms.reviewer·approver가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/internal-audit-plan-e2e.mjs`
