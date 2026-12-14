@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BadRequestException, ConflictException, ForbiddenException, UnprocessableEntityException } from "@nestjs/common";
-import { nextAssignment, stateSummary, assertAnswersShape, assertExamQuestions, examEligibility, examResult, scoreExam, assertAttendanceOpen, assertEnrollable, assertSessionStart, assertInspectionAllowed, assertNotSelfRecord, blockingCourseNos, expiryOf, needsRetraining, trainingState } from "../dist/training/training.policy.js";
+import { expiryAlertKind, retrainingDueAt, retrainingOverdue, nextAssignment, stateSummary, assertAnswersShape, assertExamQuestions, examEligibility, examResult, scoreExam, assertAttendanceOpen, assertEnrollable, assertSessionStart, assertInspectionAllowed, assertNotSelfRecord, blockingCourseNos, expiryOf, needsRetraining, trainingState } from "../dist/training/training.policy.js";
 
 const DAY = 86_400_000;
 const NOW = new Date("2026-12-07T00:00:00Z");
@@ -112,4 +112,19 @@ test("nextAssignment picks the earliest start", () => {
   assert.equal(nextAssignment([]), null);
   const a = { id: "a", startsAt: new Date(2026, 0, 5) }, b = { id: "b", startsAt: new Date(2026, 0, 2) };
   assert.equal(nextAssignment([a, b]).id, "b");
+});
+
+test("expiryAlertKind: none, expiring within 30 days, expired", () => {
+  const now = new Date(2026, 5, 1), day = (n) => new Date(now.getTime() + n * 86_400_000);
+  assert.equal(expiryAlertKind(null, now), null);
+  assert.equal(expiryAlertKind(day(31), now), null);
+  assert.equal(expiryAlertKind(day(30), now), "EXPIRING");
+  assert.equal(expiryAlertKind(day(0), now), "EXPIRING");
+  assert.equal(expiryAlertKind(day(-1), now), "EXPIRED");
+});
+test("retrainingOverdue after 30 days open", () => {
+  const created = new Date(2026, 0, 1), day = (n) => new Date(created.getTime() + n * 86_400_000);
+  assert.equal(retrainingDueAt(created).getTime(), day(30).getTime());
+  assert.equal(retrainingOverdue(created, day(30)), false);
+  assert.equal(retrainingOverdue(created, new Date(day(30).getTime() + 1)), true);
 });
