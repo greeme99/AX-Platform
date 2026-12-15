@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ConflictException, UnprocessableEntityException } from "@nestjs/common";
-import { ASSET_NO, assertDoneOn, assertFirstDue, assertOccurredAt, breakdownNoFor, downtimeMinutes, assertInstalledOn, assertStatusChange, nextDueAfter, orderNoFor } from "../dist/maintenance/maintenance.policy.js";
+import { ASSET_NO, assertDoneOn, assertFirstDue, assertOccurredAt, breakdownNoFor, computeKpi, kpiPeriod, downtimeMinutes, assertInstalledOn, assertStatusChange, nextDueAfter, orderNoFor } from "../dist/maintenance/maintenance.policy.js";
 
 const NOW = new Date("2026-12-15T00:00:00Z");
 
@@ -41,4 +41,17 @@ test("assertOccurredAt bounds time; downtimeMinutes and breakdownNoFor compute",
   assert.equal(downtimeMinutes(new Date("2026-12-14T10:00:00Z"), new Date("2026-12-14T11:30:20Z")), 90);
   assert.equal(downtimeMinutes(new Date("2026-12-14T11:00:00Z"), new Date("2026-12-14T10:00:00Z")), 0);
   assert.equal(breakdownNoFor("PRESS-01", 2), "PRESS-01-BD02");
+});
+test("computeKpi derives availability, MTBF and MTTR; kpiPeriod bounds the range", () => {
+  assert.deepEqual(computeKpi(1000, 2, 100), { periodMinutes: 1000, failures: 2, downtimeMinutes: 100, availabilityPct: 90, mtbfMinutes: 450, mttrMinutes: 50 });
+  assert.deepEqual(computeKpi(1000, 0, 0), { periodMinutes: 1000, failures: 0, downtimeMinutes: 0, availabilityPct: 100, mtbfMinutes: null, mttrMinutes: null });
+  assert.equal(computeKpi(100, 1, 500).availabilityPct, 0);
+  assert.equal(computeKpi(0, 0, 0).availabilityPct, null);
+  const p = kpiPeriod("2026-12-01", "2026-12-10", NOW);
+  assert.equal(p.start.toISOString().slice(0, 10), "2026-12-01"); assert.equal(p.end.toISOString().slice(0, 10), "2026-12-11");
+  assert.equal(kpiPeriod("2026-12-01", "2027-01-30", NOW).end.getTime(), NOW.getTime());
+  assert.equal(kpiPeriod(undefined, undefined, NOW).end.getTime(), NOW.getTime());
+  assert.throws(() => kpiPeriod("2026-12-10", "2026-12-01", NOW), UnprocessableEntityException);
+  assert.throws(() => kpiPeriod("2025-01-01", "2026-12-10", NOW), UnprocessableEntityException);
+  assert.throws(() => kpiPeriod("2026-02-30", undefined, NOW), UnprocessableEntityException);
 });

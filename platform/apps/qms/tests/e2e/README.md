@@ -133,3 +133,6 @@ DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connec
 
 ## maintenance-breakdown-e2e (DEC-QMS-WEB-053-3)
 설비 보전 고장 보전(접수·설비 정지 연동·수리·검증·다운타임·NCR/CAPA 참조·취소). 전제 없음(설비·NCR·CAPA를 스스로 만든다). API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/maintenance-breakdown-e2e.mjs`
+
+## maintenance-kpi-e2e (DEC-QMS-WEB-053-4)
+설비 보전 KPI(MTBF·MTTR·가동률, 기간 검증·권한). 전제 없음(설비·고장을 스스로 만든다). API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/maintenance-kpi-e2e.mjs`
