@@ -2,7 +2,7 @@
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Post, Put, Query, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/qms-auth";
 import { actorContext, RequireQmsRole } from "../auth/qms-auth";
-import { AnswerAuditItemDto, AuditFindingDto, CreateInternalAuditPlanDto, InternalAuditPlanQueryDto, ReplaceAuditorsDto } from "./internal-audit.dto";
+import { AnswerAuditItemDto, AuditCapaDto, AuditFindingDto, CreateInternalAuditPlanDto, InternalAuditPlanQueryDto, ReplaceAuditorsDto } from "./internal-audit.dto";
 import { InternalAuditPlanService } from "./internal-audit.service";
 
 const uuid = new ParseUUIDPipe();
@@ -22,4 +22,5 @@ export class InternalAuditPlanController {
   @Post("audit-plans/:id/checklist/:code") @RequireQmsRole(...CONDUCT) answer(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Param("code") code: string, @Headers("if-match-version") v: string, @Body() d: AnswerAuditItemDto) { return this.audits.answer(actorContext(r), id, code, v, d); }
   @Post("audit-plans/:id/findings") @RequireQmsRole(...CONDUCT) finding(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string, @Body() d: AuditFindingDto) { return this.audits.addFinding(actorContext(r), id, v, d); }
   @Post("audit-plans/:id/complete") @RequireQmsRole(...CONDUCT) complete(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string) { return this.audits.complete(actorContext(r), id, v); }
+  @Post("audit-plans/:id/findings/:no/capa") @RequireQmsRole(...CONDUCT) capa(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Param("no") no: string, @Headers("if-match-version") v: string, @Body() d: AuditCapaDto) { return this.audits.toCapa(actorContext(r), id, no, v, d); }
 }

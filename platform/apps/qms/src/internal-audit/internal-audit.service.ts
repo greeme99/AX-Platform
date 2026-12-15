@@ -1,4 +1,4 @@
-// 내부감사(DEC-QMS-WEB-052). 1단계: 계획·일정(연도별 목록·감사원 배정·독립성·취소). 2단계: 점검표·수행(시작·판정·지적·완료). CAPA·보고서는 후속 단계.
+// 내부감사(DEC-QMS-WEB-052). 1단계: 계획·일정(연도별 목록·감사원 배정·독립성·취소). 2단계: 점검표·수행(시작·판정·지적·완료). 3단계: 지적→기존 CAPA 생성. 보고서·검토는 후속 단계.
 // 모든 변경은 version 확인 + 감사로그. 감사원은 같은 회사의 알려진 사용자여야 하고 대상 부서 소속이면 안 된다.
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from "@nestjs/common";
 import { v7 as uuidv7 } from "uuid";
@@ -6,7 +6,7 @@ import { Prisma } from "../../node_modules/.prisma-qms/client";
 import type { ActorContext } from "../auth/qms-auth";
 import { parseVersion, PlatformService } from "../common/platform";
 import { PrismaService } from "../prisma/prisma";
-import type { AnswerAuditItemDto, AuditFindingDto, CreateInternalAuditPlanDto, InternalAuditPlanQueryDto, ReplaceAuditorsDto } from "./internal-audit.dto";
+import type { AnswerAuditItemDto, AuditCapaDto, AuditFindingDto, CreateInternalAuditPlanDto, InternalAuditPlanQueryDto, ReplaceAuditorsDto } from "./internal-audit.dto";
 import { assertAuditors, assertPlannedDate, auditChecklist, auditIncomplete, isAuditor, MAX_AUDIT_FINDINGS, type AuditFinding, type AuditItem, type Auditor } from "./internal-audit.policy";
 
 type Tx = Prisma.TransactionClient;
@@ -124,6 +124,24 @@ export class InternalAuditPlanService {
       const problem = auditIncomplete(row.checklist as AuditItem[], row.findings as AuditFinding[]);
       if (problem) throw new UnprocessableEntityException(problem);
       return { data: { status: "COMPLETED", completedAt: new Date(), completedBy: actor.actorId }, action: "COMPLETE", change: { before: { status: "IN_PROGRESS" }, after: { status: "COMPLETED" } } };
+    });
+  }
+
+  // MAJOR·MINOR 지적을 기존 CAPA로 전환한다(DRAFT 생성, 이후 흐름은 CAPA 모듈). 같은 지적은 한 번만(capaId), 감사 행 version으로 동시 전환을 막는다.
+  toCapa(actor: ActorContext, id: string, findingNo: string, v: string | undefined, dto: AuditCapaDto) {
+    const due = new Date(dto.dueDate);
+    if (Number.isNaN(due.getTime()) || due.getTime() <= Date.now()) throw new UnprocessableEntityException("dueDate must be in the future");
+    if (due.getTime() > Date.now() + 366 * 86_400_000) throw new UnprocessableEntityException("dueDate cannot be more than a year away");
+    return this.mutate(actor, id, v, ["IN_PROGRESS", "COMPLETED"], async (tx, row) => {
+      this.assertAuditor(row, actor);
+      const findings = row.findings as AuditFinding[];
+      const f = findings.find((x) => x.no === findingNo);
+      if (!f) throw new NotFoundException("Finding not found");
+      if (f.grade === "OBSERVATION") throw new UnprocessableEntityException("Only a MAJOR or MINOR finding becomes a CAPA");
+      if (f.capaId) throw new ConflictException(`Finding already converted to CAPA ${f.capaId}`);
+      const capa = await tx.capa.create({ data: { id: uuidv7(), companyCode: actor.companyCode, title: `내부감사 지적 ${f.no} (${f.grade})`.slice(0, 300), sourceReference: json({ sourceSystem: "QMS", referenceType: "INTERNAL_AUDIT_FINDING", referenceId: f.no }), dueDate: due, createdBy: actor.actorId } });
+      await this.platform.audit(actor, "CREATE", "Capa", capa.id, f.no, tx, { after: { sourceAudit: row.auditNo, finding: f.no } });
+      return { data: { findings: json(findings.map((x) => (x.no === f.no ? { ...x, capaId: capa.id } : x))) }, action: "FINDING_TO_CAPA", reason: `${f.no} → ${capa.id}`, change: { after: { capaId: capa.id } } };
     });
   }
 }
