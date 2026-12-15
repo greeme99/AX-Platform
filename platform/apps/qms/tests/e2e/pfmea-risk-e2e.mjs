@@ -43,7 +43,7 @@ await step("RPN·심각도 우선: 행별 판정·정렬·요약(관리계획 �
   assert.equal(by.R05.rpn, 10); assert.equal(by.R05.reason, "SEVERITY", "severity 10 is required even with RPN 10");
   assert.equal(by.R02.reason, "RPN"); assert.equal(by.R04.rpn, 100); assert.equal(by.R04.reason, "RPN", "RPN == threshold counts");
   assert.equal(by.R03.actionRequired, false); assert.equal(by.R03.reason, null);
-  assert.deepEqual(r.summary, { total: 5, actionRequired: 4, withoutRecommendedAction: 2, withoutControlPlan: 4 });
+  assert.deepEqual(r.summary, { total: 5, actionRequired: 4, withoutRecommendedAction: 2, withoutControlPlan: 4, withoutAnyAction: 4 });
 });
 
 await step("임계값 파라미터·입력 검증·권한·미등록", async () => {
@@ -74,7 +74,7 @@ await step("관리계획 연결 집계: ACTIVE 관리계획의 pfmeaRowId만 센
   assert.equal(r.status, "ACTIVE");
   assert.equal(r.rows.find((x) => x.rowId === "R01").controlPlanItems, 1);
   assert.equal(r.rows.find((x) => x.rowId === "R02").controlPlanItems, 0);
-  assert.deepEqual(r.summary, { total: 5, actionRequired: 4, withoutRecommendedAction: 2, withoutControlPlan: 3 });
+  assert.deepEqual(r.summary, { total: 5, actionRequired: 4, withoutRecommendedAction: 2, withoutControlPlan: 3, withoutAnyAction: 4 });
 });
 
 console.log(`pfmea risk e2e: ${passed}/3 passed`);

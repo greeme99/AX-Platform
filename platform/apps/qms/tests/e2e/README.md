@@ -139,3 +139,6 @@ DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connec
 
 ## pfmea-risk-e2e (DEC-QMS-WEB-054-1)
 PFMEA 위험 조회(RPN·심각도 우선·임계값·관리계획 연결 집계). Mock PLM 연계 API(4071)에서 실행: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/pfmea-risk-e2e.mjs`
+
+## pfmea-action-e2e (DEC-QMS-WEB-054-2)
+PFMEA 조치 추적(등록 검증·완료 재평가·동시 완료·취소·위험 조회 반영). Mock PLM 연계 API(4071)에서 실행: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/pfmea-action-e2e.mjs`
