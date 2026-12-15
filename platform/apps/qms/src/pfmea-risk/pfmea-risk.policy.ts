@@ -1,3 +1,4 @@
+import { UnprocessableEntityException } from "@nestjs/common";
 // PFMEA 위험 판정(DEC-QMS-WEB-054). 기존 AP(H/M/L)와 별개로 RPN 임계값 + 심각도 우선 규칙을 둔다.
 export const SEVERITY_CRITICAL = 9;
 export const RPN_DEFAULT_THRESHOLD = 100;
@@ -11,3 +12,15 @@ export function riskReason(severity: number, rpn: number, threshold: number): Ri
   return rpn >= threshold ? "RPN" : null;
 }
 // ponytail: 임계값은 요청 파라미터(기본 100), 업그레이드 경로: 회사별 설정 테이블.
+
+export const ACTION_STATUSES = ["OPEN", "DONE", "CANCELLED"] as const;
+const DAY = 86_400_000;
+// 기한: 실제 날짜, 오늘 이후 3년 이내.
+export function assertActionDue(value: string, now: Date): Date {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value) throw new UnprocessableEntityException("dueDate is not a valid date");
+  const today = new Date(now.toISOString().slice(0, 10));
+  if (d.getTime() < today.getTime()) throw new UnprocessableEntityException("dueDate cannot be in the past");
+  if (d.getTime() > today.getTime() + 3 * 366 * DAY) throw new UnprocessableEntityException("dueDate must be within three years");
+  return d;
+}
