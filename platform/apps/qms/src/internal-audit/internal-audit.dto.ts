@@ -1,7 +1,7 @@
 // 내부감사 API 입력 검증(DEC-QMS-WEB-052).
 import { Transform, Type } from "class-transformer";
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
-import { AUDIT_GRADES, AUDIT_NO, AUDIT_RESULTS, AUDIT_STATUSES, AUDITORS_MAX } from "./internal-audit.policy";
+import { AUDIT_CONCLUSIONS, AUDIT_GRADES, AUDIT_NO, AUDIT_RESULTS, AUDIT_STATUSES, AUDITORS_MAX } from "./internal-audit.policy";
 
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
@@ -38,4 +38,8 @@ export class AuditFindingDto {
 }
 export class AuditCapaDto {
   @IsDateString() dueDate!: string;
+}
+export class AuditReportDto {
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(4000) summary!: string;
+  @IsIn(AUDIT_CONCLUSIONS) conclusion!: string;
 }

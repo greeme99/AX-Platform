@@ -1,4 +1,4 @@
-// 내부감사(DEC-QMS-WEB-052). 1단계: 계획·일정(연도별 목록·감사원 배정·독립성·취소). 2단계: 점검표·수행(시작·판정·지적·완료). 3단계: 지적→기존 CAPA 생성. 보고서·검토는 후속 단계.
+// 내부감사(DEC-QMS-WEB-052). 1단계: 계획·일정(연도별 목록·감사원 배정·독립성·취소). 2단계: 점검표·수행(시작·판정·지적·완료). 3단계: 지적→기존 CAPA 생성. 4단계: 보고서 작성·검토 종결.
 // 모든 변경은 version 확인 + 감사로그. 감사원은 같은 회사의 알려진 사용자여야 하고 대상 부서 소속이면 안 된다.
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from "@nestjs/common";
 import { v7 as uuidv7 } from "uuid";
@@ -6,8 +6,8 @@ import { Prisma } from "../../node_modules/.prisma-qms/client";
 import type { ActorContext } from "../auth/qms-auth";
 import { parseVersion, PlatformService } from "../common/platform";
 import { PrismaService } from "../prisma/prisma";
-import type { AnswerAuditItemDto, AuditCapaDto, AuditFindingDto, CreateInternalAuditPlanDto, InternalAuditPlanQueryDto, ReplaceAuditorsDto } from "./internal-audit.dto";
-import { assertAuditors, assertPlannedDate, auditChecklist, auditIncomplete, isAuditor, MAX_AUDIT_FINDINGS, type AuditFinding, type AuditItem, type Auditor } from "./internal-audit.policy";
+import type { AnswerAuditItemDto, AuditCapaDto, AuditFindingDto, AuditReportDto, CreateInternalAuditPlanDto, InternalAuditPlanQueryDto, ReplaceAuditorsDto } from "./internal-audit.dto";
+import { assertAuditors, assertPlannedDate, auditChecklist, auditIncomplete, auditNotClosable, isAuditor, MAX_AUDIT_FINDINGS, type AuditFinding, type AuditItem, type AuditReport, type Auditor } from "./internal-audit.policy";
 
 type Tx = Prisma.TransactionClient;
 type Audit = Prisma.InternalAuditPlanGetPayload<object>;
@@ -142,6 +142,32 @@ export class InternalAuditPlanService {
       const capa = await tx.capa.create({ data: { id: uuidv7(), companyCode: actor.companyCode, title: `내부감사 지적 ${f.no} (${f.grade})`.slice(0, 300), sourceReference: json({ sourceSystem: "QMS", referenceType: "INTERNAL_AUDIT_FINDING", referenceId: f.no }), dueDate: due, createdBy: actor.actorId } });
       await this.platform.audit(actor, "CREATE", "Capa", capa.id, f.no, tx, { after: { sourceAudit: row.auditNo, finding: f.no } });
       return { data: { findings: json(findings.map((x) => (x.no === f.no ? { ...x, capaId: capa.id } : x))) }, action: "FINDING_TO_CAPA", reason: `${f.no} → ${capa.id}`, change: { after: { capaId: capa.id } } };
+    });
+  }
+
+  // 보고서 작성·수정(팀장, COMPLETED만). 종결 전까지 덮어쓸 수 있고 version으로 직렬화한다.
+  writeReport(actor: ActorContext, id: string, v: string | undefined, dto: AuditReportDto) {
+    return this.mutate(actor, id, v, ["COMPLETED"], async (_tx, row) => {
+      this.assertAuditor(row, actor, true);
+      const report: AuditReport = { summary: dto.summary, conclusion: dto.conclusion, writtenBy: actor.actorId, writtenAt: new Date().toISOString() };
+      return { data: { report: json(report) }, action: "WRITE_REPORT", reason: dto.conclusion, change: { before: { conclusion: (row.report as AuditReport | null)?.conclusion ?? null }, after: { conclusion: dto.conclusion } } };
+    });
+  }
+
+  // 종결(검토): 수행에 참여하지 않은 승인자가, 보고서가 있고 모든 MAJOR·MINOR 지적의 CAPA가 종결된 뒤에 한다.
+  close(actor: ActorContext, id: string, v?: string) {
+    return this.mutate(actor, id, v, ["COMPLETED"], async (tx, row) => {
+      const findings = row.findings as AuditFinding[];
+      const report = row.report as AuditReport | null;
+      const involved = new Set<string>([row.leadAuditorId, row.createdBy, ...(row.auditors as unknown as Auditor[]).map((a) => a.actorId), ...(row.startedBy ? [row.startedBy] : []), ...(row.completedBy ? [row.completedBy] : []), ...(report ? [report.writtenBy] : []), ...(row.checklist as AuditItem[]).flatMap((i) => i.answerers ?? (i.answeredBy ? [i.answeredBy] : [])), ...findings.map((f) => f.raisedBy)]);
+      if (involved.has(actor.actorId)) throw new ForbiddenException("Whoever took part in this audit cannot close it");
+      if (!report) throw new UnprocessableEntityException("A report is required before closing");
+      const ids = findings.flatMap((f) => (f.capaId ? [f.capaId] : []));
+      const capas = ids.length ? await tx.capa.findMany({ where: { id: { in: ids }, companyCode: actor.companyCode }, select: { id: true, status: true, createdBy: true } }) : [];
+      if (capas.some((c) => c.createdBy === actor.actorId)) throw new ForbiddenException("Whoever raised a CAPA from this audit cannot close it");
+      const problem = auditNotClosable(findings, new Map(capas.map((c) => [c.id, c.status])));
+      if (problem) throw new UnprocessableEntityException(problem);
+      return { data: { status: "CLOSED", closedAt: new Date(), closedBy: actor.actorId }, action: "CLOSE", change: { before: { status: "COMPLETED" }, after: { status: "CLOSED" } } };
     });
   }
 }

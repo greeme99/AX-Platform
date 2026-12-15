@@ -63,3 +63,13 @@ export function auditIncomplete(list: AuditItem[], findings: AuditFinding[]): st
   const missing = list.filter((i) => i.result === "NONCONFORM" && !covered.has(i.code));
   return missing.length ? `Nonconforming items need a MAJOR or MINOR finding: ${missing.map((i) => i.code).join(", ")}` : null;
 }
+
+// ---- 4단계: 보고서·검토(종결).
+export const AUDIT_CONCLUSIONS = ["EFFECTIVE", "NEEDS_IMPROVEMENT", "INEFFECTIVE"] as const;
+export type AuditReport = { summary: string; conclusion: string; writtenBy: string; writtenAt: string };
+
+// 종결 조건: MAJOR·MINOR 지적은 모두 CAPA로 전환됐고 그 CAPA가 종결됐다. 문제가 없으면 null.
+export function auditNotClosable(findings: AuditFinding[], capaStatus: Map<string, string>): string | null {
+  const open = findings.filter(hard).filter((f) => !f.capaId || capaStatus.get(f.capaId) !== "CLOSED");
+  return open.length ? `Findings without a closed CAPA: ${open.map((f) => f.no).join(", ")}` : null;
+}
