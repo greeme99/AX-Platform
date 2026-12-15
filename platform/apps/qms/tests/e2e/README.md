@@ -128,14 +128,5 @@ DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connec
 ## internal-audit-plan-e2e (DEC-QMS-WEB-052-1)
 내부감사 계획·일정(자기 부서 감사 금지·감사원 교체·취소). 전제: sub-qms.reviewer·approver가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/internal-audit-plan-e2e.mjs`
 
-## internal-audit-conduct-e2e (DEC-QMS-WEB-052-2)
-내부감사 점검표·수행(시작·판정·지적·완료, 감사원·팀장 권한, 동시 완료). 전제: sub-qms.reviewer·approver·engineer가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/internal-audit-conduct-e2e.mjs`
-
-## internal-audit-capa-e2e (DEC-QMS-WEB-052-3)
-내부감사 지적→CAPA 전환(조건·중복 방지·동시 전환). 전제: sub-qms.reviewer·approver·engineer가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/internal-audit-capa-e2e.mjs`
-
-## internal-audit-close-e2e (DEC-QMS-WEB-052-4)
-내부감사 보고서·검토 종결(보고서 권한·CAPA 종결 조건·참여자 종결 금지·동시 종결). CAPA를 종결까지 진행하므로 qms.effectiveness-reviewer 토큰 필요. 전제: sub-qms.reviewer·approver·engineer가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/internal-audit-close-e2e.mjs`
-
-## maintenance-asset-e2e (DEC-QMS-WEB-053-1)
-설비 보전 설비 마스터·이력(등록·조회·수정·상태 전이·동시 변경). 전제 없음(계측기 참조용 equipment를 스스로 만든다). API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/maintenance-asset-e2e.mjs`
+## maintenance-plan-e2e (DEC-QMS-WEB-053-2)
+설비 보전 예방보전 계획·작업지시(발행 동시성·시작·완료·취소·폐기 연쇄). 전제 없음(설비를 스스로 만든다). API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/maintenance-plan-e2e.mjs`

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ConflictException, UnprocessableEntityException } from "@nestjs/common";
-import { ASSET_NO, assertInstalledOn, assertStatusChange } from "../dist/maintenance/maintenance.policy.js";
+import { ASSET_NO, assertDoneOn, assertFirstDue, assertInstalledOn, assertStatusChange, nextDueAfter, orderNoFor } from "../dist/maintenance/maintenance.policy.js";
 
 const NOW = new Date("2026-12-15T00:00:00Z");
 
@@ -21,4 +21,15 @@ test("assertInstalledOn needs a real past date", () => {
   assert.throws(() => assertInstalledOn("2026-02-30", NOW), UnprocessableEntityException);
   assert.throws(() => assertInstalledOn("2024-5-1", NOW), UnprocessableEntityException);
   assert.throws(() => assertInstalledOn("2027-01-01", NOW), UnprocessableEntityException);
+});
+test("assertFirstDue/assertDoneOn bound dates; nextDueAfter and orderNoFor compute", () => {
+  assert.equal(assertFirstDue("2026-12-20", NOW).toISOString().slice(0, 10), "2026-12-20");
+  assert.throws(() => assertFirstDue("2026-10-01", NOW), UnprocessableEntityException);
+  assert.throws(() => assertFirstDue("2031-01-01", NOW), UnprocessableEntityException);
+  assert.throws(() => assertFirstDue("2026-02-30", NOW), UnprocessableEntityException);
+  assert.equal(assertDoneOn("2026-12-10", NOW).toISOString().slice(0, 10), "2026-12-10");
+  assert.throws(() => assertDoneOn("2026-12-16", NOW), UnprocessableEntityException);
+  assert.throws(() => assertDoneOn("2025-01-01", NOW), UnprocessableEntityException);
+  assert.equal(nextDueAfter(new Date("2026-12-10"), 30).toISOString().slice(0, 10), "2027-01-09");
+  assert.equal(orderNoFor("PRESS-01", 3), "PRESS-01-PM03");
 });
