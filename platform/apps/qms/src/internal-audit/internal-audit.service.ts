@@ -1,13 +1,13 @@
-// 내부감사(DEC-QMS-WEB-052). 1단계: 계획·일정(연도별 목록·감사원 배정·독립성·취소). 점검표·수행·CAPA·보고서는 후속 단계.
+// 내부감사(DEC-QMS-WEB-052). 1단계: 계획·일정(연도별 목록·감사원 배정·독립성·취소). 2단계: 점검표·수행(시작·판정·지적·완료). CAPA·보고서는 후속 단계.
 // 모든 변경은 version 확인 + 감사로그. 감사원은 같은 회사의 알려진 사용자여야 하고 대상 부서 소속이면 안 된다.
-import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from "@nestjs/common";
 import { v7 as uuidv7 } from "uuid";
 import { Prisma } from "../../node_modules/.prisma-qms/client";
 import type { ActorContext } from "../auth/qms-auth";
 import { parseVersion, PlatformService } from "../common/platform";
 import { PrismaService } from "../prisma/prisma";
-import type { CreateInternalAuditPlanDto, InternalAuditPlanQueryDto, ReplaceAuditorsDto } from "./internal-audit.dto";
-import { assertAuditors, assertPlannedDate, type Auditor } from "./internal-audit.policy";
+import type { AnswerAuditItemDto, AuditFindingDto, CreateInternalAuditPlanDto, InternalAuditPlanQueryDto, ReplaceAuditorsDto } from "./internal-audit.dto";
+import { assertAuditors, assertPlannedDate, auditChecklist, auditIncomplete, isAuditor, MAX_AUDIT_FINDINGS, type AuditFinding, type AuditItem, type Auditor } from "./internal-audit.policy";
 
 type Tx = Prisma.TransactionClient;
 type Audit = Prisma.InternalAuditPlanGetPayload<object>;
@@ -72,5 +72,58 @@ export class InternalAuditPlanService {
 
   cancel(actor: ActorContext, id: string, v?: string) {
     return this.mutate(actor, id, v, ["PLANNED"], async () => ({ data: { status: "CANCELLED" }, action: "CANCEL", change: { before: { status: "PLANNED" }, after: { status: "CANCELLED" } } }));
+  }
+
+  private assertAuditor(row: Audit, actor: ActorContext, leadOnly = false) {
+    if (!isAuditor(row.auditors as unknown as Auditor[], actor.actorId)) throw new ForbiddenException("Only an assigned auditor can conduct this audit");
+    if (leadOnly && row.leadAuditorId !== actor.actorId) throw new ForbiddenException("Only the lead auditor can do this");
+  }
+
+  // 시작(팀장). 이때 점검표를 채운다.
+  start(actor: ActorContext, id: string, v?: string) {
+    return this.mutate(actor, id, v, ["PLANNED"], async (_tx, row) => {
+      this.assertAuditor(row, actor, true);
+      return { data: { status: "IN_PROGRESS", checklist: json(auditChecklist()), startedAt: new Date(), startedBy: actor.actorId }, action: "START", change: { before: { status: "PLANNED" }, after: { status: "IN_PROGRESS" } } };
+    });
+  }
+
+  answer(actor: ActorContext, id: string, code: string, v: string | undefined, dto: AnswerAuditItemDto) {
+    if ((dto.result === "NONCONFORM" || dto.result === "OBSERVATION") && !dto.note) throw new UnprocessableEntityException(`${dto.result} needs a note`);
+    return this.mutate(actor, id, v, ["IN_PROGRESS"], async (_tx, row) => {
+      this.assertAuditor(row, actor);
+      const list = row.checklist as AuditItem[];
+      const item = list.find((i) => i.code === code);
+      if (!item) throw new NotFoundException(`Checklist item ${code} not found`);
+      // MAJOR·MINOR 지적이 걸린 문항은 부적합 판정을 유지해야 한다.
+      if (dto.result !== "NONCONFORM" && (row.findings as AuditFinding[]).some((f) => f.checklistCode === code && f.grade !== "OBSERVATION")) throw new UnprocessableEntityException(`Checklist item ${code} has a MAJOR or MINOR finding and must stay NONCONFORM`);
+      const next: AuditItem = { ...item, result: dto.result, note: dto.note || undefined, answeredBy: actor.actorId, answeredAt: new Date().toISOString(), answerers: [...new Set([...(item.answerers ?? []), actor.actorId])] };
+      return { data: { checklist: json(list.map((i) => (i.code === code ? next : i))) }, action: "ANSWER", reason: code, change: { before: { result: item.result ?? null }, after: { result: next.result } } };
+    });
+  }
+
+  addFinding(actor: ActorContext, id: string, v: string | undefined, dto: AuditFindingDto) {
+    return this.mutate(actor, id, v, ["IN_PROGRESS"], async (_tx, row) => {
+      this.assertAuditor(row, actor);
+      const findings = row.findings as AuditFinding[];
+      if (findings.length >= MAX_AUDIT_FINDINGS) throw new UnprocessableEntityException(`An audit holds at most ${MAX_AUDIT_FINDINGS} findings`);
+      const item = dto.checklistCode ? (row.checklist as AuditItem[]).find((i) => i.code === dto.checklistCode) : undefined;
+      if (dto.checklistCode && !item) throw new UnprocessableEntityException(`Checklist item ${dto.checklistCode} not found`);
+      if (item && !item.result) throw new UnprocessableEntityException(`Checklist item ${item.code} must be answered before raising a finding`);
+      if (item && dto.grade !== "OBSERVATION" && item.result !== "NONCONFORM") throw new UnprocessableEntityException(`A ${dto.grade} finding needs checklist item ${item.code} judged NONCONFORM`);
+      const clause = dto.clause ?? item?.clause;
+      if (!clause) throw new UnprocessableEntityException("clause is required when no checklist item is given");
+      const finding: AuditFinding = { no: `${row.auditNo}-F${String(findings.length + 1).padStart(2, "0")}`, ...(dto.checklistCode ? { checklistCode: dto.checklistCode } : {}), clause, grade: dto.grade, description: dto.description, raisedBy: actor.actorId, raisedAt: new Date().toISOString() };
+      return { data: { findings: json([...findings, finding]) }, action: "ADD_FINDING", reason: finding.no, change: { after: { grade: finding.grade, clause } } };
+    });
+  }
+
+  // 완료(팀장). 전 문항 판정 + 부적합 문항마다 지적.
+  complete(actor: ActorContext, id: string, v?: string) {
+    return this.mutate(actor, id, v, ["IN_PROGRESS"], async (_tx, row) => {
+      this.assertAuditor(row, actor, true);
+      const problem = auditIncomplete(row.checklist as AuditItem[], row.findings as AuditFinding[]);
+      if (problem) throw new UnprocessableEntityException(problem);
+      return { data: { status: "COMPLETED", completedAt: new Date(), completedBy: actor.actorId }, action: "COMPLETE", change: { before: { status: "IN_PROGRESS" }, after: { status: "COMPLETED" } } };
+    });
   }
 }
