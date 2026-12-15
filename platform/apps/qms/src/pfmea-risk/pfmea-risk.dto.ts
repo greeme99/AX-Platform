@@ -1,8 +1,8 @@
 // PFMEA 위험 API 입력 검증(DEC-QMS-WEB-054).
 import { Type } from "class-transformer";
 import { Transform } from "class-transformer";
-import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUrl, Matches, Max, MaxLength, Min } from "class-validator";
-import { ACTION_STATUSES, RPN_MAX_THRESHOLD } from "./pfmea-risk.policy";
+import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUrl, IsUUID, Matches, Max, MaxLength, Min } from "class-validator";
+import { ACTION_STATUSES, FEEDBACK_MAX_DAYS, RPN_MAX_THRESHOLD } from "./pfmea-risk.policy";
 
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
@@ -29,4 +29,18 @@ export class CompletePfmeaActionDto {
 }
 export class CancelPfmeaActionDto {
   @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) reason!: string;
+}
+
+export class CreateRowLinkDto {
+  @Matches(/^R\d{2,3}$/) rowId!: string;
+  @IsOptional() @Matches(/^[A-Z0-9][A-Z0-9_-]{0,63}$/) defectCode?: string;
+  @IsOptional() @IsUUID() ncrId?: string;
+  @IsOptional() @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(1000) note?: string;
+}
+export class LinkQueryDto {
+  @IsOptional() @Matches(/^R\d{2,3}$/) rowId?: string;
+}
+export class FeedbackQueryDto {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(FEEDBACK_MAX_DAYS) days?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1000) minCount?: number;
 }

@@ -1267,6 +1267,25 @@ model PfmeaAction {
   @@schema("qms")
 }
 
+// DEC-QMS-WEB-054-3. PFMEA 행과 불량 코드·NCR의 참조 연결(참조만, 자동 변경 없음). append-only.
+// linkKey=<rowId>|<defectCode>|<ncrId>로 같은 연결의 중복을 막는다(NULL은 유니크에서 서로 다르므로).
+model PfmeaRowLink {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  pfmeaId String @map("pfmea_id") @db.Uuid
+  rowId String @map("row_id") @db.VarChar(8)
+  defectCode String? @map("defect_code") @db.VarChar(64)
+  ncrId String? @map("ncr_id") @db.Uuid
+  note String? @db.VarChar(1000)
+  linkKey String @map("link_key") @db.VarChar(160)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([pfmeaId, linkKey])
+  @@index([companyCode, pfmeaId, rowId])
+  @@map("pfmea_row_links")
+  @@schema("qms")
+}
+
 // DEC-QMS-WEB-044. 4M 변경(Man·Machine·Material·Method). status: DRAFT|PENDING_APPROVAL|APPROVED|IN_IMPLEMENTATION|CLOSED|REJECTED|CANCELLED.
 // impacts: 생성 시 서버가 목록화한 영향 항목 [{ key, itemType, itemId, itemNo, revision, baseVersion?, verdict, note, newItemId, newRevision }].
 // plmChange*: PLM ECR/ECO 조회 스냅샷(연결 시점). 협력사 발생은 supplierCode에 대리 등록.

@@ -24,3 +24,12 @@ export function assertActionDue(value: string, now: Date): Date {
   if (d.getTime() > today.getTime() + 3 * 366 * DAY) throw new UnprocessableEntityException("dueDate must be within three years");
   return d;
 }
+
+// ---- 3단계: 불량·NCR 피드백.
+export const FEEDBACK_DEFAULT_DAYS = 90;
+export const FEEDBACK_MAX_DAYS = 366;
+export const REVIEW_DEFAULT_MIN_COUNT = 3;
+export const linkKeyOf = (rowId: string, defectCode?: string, ncrId?: string) => `${rowId}|${defectCode ?? ""}|${ncrId ?? ""}`;
+// 연결된 불량 코드·NCR이 기간 안에 minCount건 이상이면 발생도(O) 재검토를 제안한다.
+export const reviewSuggested = (observedNcrCount: number, minCount: number) => observedNcrCount >= minCount;
+// ponytail: 제안만 하고 O 점수는 바꾸지 않는다, 업그레이드 경로: 건수 구간별 권장 O 표.
