@@ -1119,6 +1119,8 @@ model MaintenanceAsset {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
   events MaintenanceAssetEvent[]
+  plans MaintenancePlan[]
+  orders MaintenanceOrder[]
   @@unique([companyCode, assetNo])
   @@index([companyCode, status, line])
   @@map("maintenance_assets")
@@ -1138,6 +1140,61 @@ model MaintenanceAssetEvent {
   asset MaintenanceAsset @relation(fields: [assetId], references: [id])
   @@index([assetId, createdAt])
   @@map("maintenance_asset_events")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-053-2. 예방보전(PM) 계획. 주기(일) 기반, 다음 예정일은 완료일 + 주기. status: ACTIVE|INACTIVE.
+// orderSeq는 작업지시 번호(<설비번호>-PMnn) 채번용이며 계획 행 version 확인과 함께 증가한다.
+model MaintenancePlan {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  assetId String @map("asset_id") @db.Uuid
+  title String @db.VarChar(200)
+  instructions String? @db.VarChar(2000)
+  intervalDays Int @map("interval_days")
+  nextDueOn DateTime @map("next_due_on") @db.Date
+  lastDoneOn DateTime? @map("last_done_on") @db.Date
+  status String @default("ACTIVE") @db.VarChar(16)
+  orderSeq Int @default(0) @map("order_seq")
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  asset MaintenanceAsset @relation(fields: [assetId], references: [id])
+  orders MaintenanceOrder[]
+  @@index([companyCode, status, nextDueOn])
+  @@index([assetId])
+  @@map("maintenance_plans")
+  @@schema("qms")
+}
+
+// 작업지시. status: OPEN|IN_PROGRESS|DONE|CANCELLED. result는 완료 시 OK|NG.
+model MaintenanceOrder {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  orderNo String @map("order_no") @db.VarChar(64)
+  planId String @map("plan_id") @db.Uuid
+  assetId String @map("asset_id") @db.Uuid
+  dueOn DateTime @map("due_on") @db.Date
+  status String @default("OPEN") @db.VarChar(16)
+  startedAt DateTime? @map("started_at") @db.Timestamptz(3)
+  startedBy String? @map("started_by") @db.VarChar(100)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  completedBy String? @map("completed_by") @db.VarChar(100)
+  doneOn DateTime? @map("done_on") @db.Date
+  result String? @db.VarChar(8)
+  note String? @db.VarChar(2000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  plan MaintenancePlan @relation(fields: [planId], references: [id])
+  asset MaintenanceAsset @relation(fields: [assetId], references: [id])
+  @@unique([companyCode, orderNo])
+  @@index([companyCode, status, dueOn])
+  @@index([planId])
+  @@index([assetId])
+  @@map("maintenance_orders")
   @@schema("qms")
 }
 

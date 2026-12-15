@@ -21,3 +21,32 @@ export function assertInstalledOn(value: string, now: Date): Date {
   if (d.getTime() > now.getTime()) throw new UnprocessableEntityException("installedOn cannot be in the future");
   return d;
 }
+
+// ---- 2단계: 예방보전(PM) 계획·작업지시.
+export const PLAN_STATUSES = ["ACTIVE", "INACTIVE"] as const;
+export const ORDER_STATUSES = ["OPEN", "IN_PROGRESS", "DONE", "CANCELLED"] as const;
+export const ORDER_RESULTS = ["OK", "NG"] as const;
+export const INTERVAL_MAX_DAYS = 3650;
+const DAY = 86_400_000;
+
+function validDate(value: string, name: string): Date {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value) throw new UnprocessableEntityException(`${name} is not a valid date`);
+  return d;
+}
+// 첫 예정일: 실제 날짜, 과거 30일 ~ 미래 3년.
+export function assertFirstDue(value: string, now: Date): Date {
+  const d = validDate(value, "firstDueOn");
+  if (d.getTime() < now.getTime() - 30 * DAY || d.getTime() > now.getTime() + 3 * 366 * DAY) throw new UnprocessableEntityException("firstDueOn must be within the past 30 days and the next three years");
+  return d;
+}
+// 실시일: 실제 날짜, 미래 불가, 366일 이내.
+export function assertDoneOn(value: string, now: Date): Date {
+  const d = validDate(value, "doneOn");
+  if (d.getTime() > now.getTime()) throw new UnprocessableEntityException("doneOn cannot be in the future");
+  if (d.getTime() < now.getTime() - 366 * DAY) throw new UnprocessableEntityException("doneOn cannot be more than a year ago");
+  return d;
+}
+// 다음 예정일 = 실시일 + 주기.
+export const nextDueAfter = (doneOn: Date, intervalDays: number) => new Date(doneOn.getTime() + intervalDays * DAY);
+export const orderNoFor = (assetNo: string, seq: number) => `${assetNo}-PM${String(seq).padStart(2, "0")}`;

@@ -1,7 +1,7 @@
 // 설비 보전 API 입력 검증(DEC-QMS-WEB-053).
-import { Transform } from "class-transformer";
-import { IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength } from "class-validator";
-import { ASSET_NO, ASSET_STATUSES } from "./maintenance.policy";
+import { Transform, Type } from "class-transformer";
+import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from "class-validator";
+import { ASSET_NO, ASSET_STATUSES, INTERVAL_MAX_DAYS, ORDER_RESULTS, ORDER_STATUSES, PLAN_STATUSES } from "./maintenance.policy";
 
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
@@ -28,4 +28,29 @@ export class AssetStatusDto {
 export class AssetQueryDto {
   @IsOptional() @IsIn(ASSET_STATUSES) status?: (typeof ASSET_STATUSES)[number];
   @IsOptional() @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(64) line?: string;
+}
+
+export class CreatePlanDto {
+  @IsUUID() assetId!: string;
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(200) title!: string;
+  @IsOptional() @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) instructions?: string;
+  @Type(() => Number) @IsInt() @Min(1) @Max(INTERVAL_MAX_DAYS) intervalDays!: number;
+  @IsString() firstDueOn!: string; // YYYY-MM-DD, 정책에서 검증
+}
+export class PlanQueryDto {
+  @IsOptional() @IsUUID() assetId?: string;
+  @IsOptional() @IsIn(PLAN_STATUSES) status?: (typeof PLAN_STATUSES)[number];
+}
+export class OrderQueryDto {
+  @IsOptional() @IsUUID() assetId?: string;
+  @IsOptional() @IsIn(ORDER_STATUSES) status?: (typeof ORDER_STATUSES)[number];
+  @IsOptional() @IsIn(["true", "false"]) overdue?: string;
+}
+export class CompleteOrderDto {
+  @IsIn(ORDER_RESULTS) result!: (typeof ORDER_RESULTS)[number];
+  @IsOptional() @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) note?: string;
+  @IsOptional() @IsString() doneOn?: string; // 생략 시 오늘, 정책에서 검증
+}
+export class CancelOrderDto {
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) reason!: string;
 }
