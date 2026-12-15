@@ -136,3 +136,6 @@ DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connec
 
 ## internal-audit-close-e2e (DEC-QMS-WEB-052-4)
 내부감사 보고서·검토 종결(보고서 권한·CAPA 종결 조건·참여자 종결 금지·동시 종결). CAPA를 종결까지 진행하므로 qms.effectiveness-reviewer 토큰 필요. 전제: sub-qms.reviewer·approver·engineer가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/internal-audit-close-e2e.mjs`
+
+## maintenance-asset-e2e (DEC-QMS-WEB-053-1)
+설비 보전 설비 마스터·이력(등록·조회·수정·상태 전이·동시 변경). 전제 없음(계측기 참조용 equipment를 스스로 만든다). API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/maintenance-asset-e2e.mjs`
