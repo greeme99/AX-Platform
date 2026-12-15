@@ -76,3 +76,9 @@ export class RepairedDto {
 export class VerifyBreakdownDto {
   @IsOptional() @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) note?: string;
 }
+
+export class KpiQueryDto {
+  @IsOptional() @IsUUID() assetId?: string;
+  @IsOptional() @IsString() from?: string; // YYYY-MM-DD, 정책에서 검증
+  @IsOptional() @IsString() to?: string;
+}

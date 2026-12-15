@@ -2,7 +2,7 @@
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Query, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/qms-auth";
 import { actorContext, RequireQmsRole } from "../auth/qms-auth";
-import { AssetQueryDto, AssetStatusDto, BreakdownQueryDto, RepairedDto, ReportBreakdownDto, VerifyBreakdownDto, CancelOrderDto, CompleteOrderDto, CreateAssetDto, CreatePlanDto, OrderQueryDto, PlanQueryDto, UpdateAssetDto } from "./maintenance.dto";
+import { AssetQueryDto, AssetStatusDto, BreakdownQueryDto, KpiQueryDto, RepairedDto, ReportBreakdownDto, VerifyBreakdownDto, CancelOrderDto, CompleteOrderDto, CreateAssetDto, CreatePlanDto, OrderQueryDto, PlanQueryDto, UpdateAssetDto } from "./maintenance.dto";
 import { MaintenanceService } from "./maintenance.service";
 
 const uuid = new ParseUUIDPipe();
@@ -35,4 +35,6 @@ export class MaintenanceController {
   @Post("maintenance-breakdowns/:id/repaired") @RequireQmsRole("qms:engineer") repaired(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string, @Body() d: RepairedDto) { return this.maintenance.repaired(actorContext(r), id, v, d); }
   @Post("maintenance-breakdowns/:id/verify") @RequireQmsRole("qms:reviewer", "qms:approver") verifyBd(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string, @Body() d: VerifyBreakdownDto) { return this.maintenance.verifyBreakdown(actorContext(r), id, v, d); }
   @Post("maintenance-breakdowns/:id/cancel") @RequireQmsRole("qms:engineer") cancelBd(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string, @Body() d: CancelOrderDto) { return this.maintenance.cancelBreakdown(actorContext(r), id, v, d); }
+
+  @Get("maintenance-kpi") @RequireQmsRole(...READERS) kpi(@Req() r: AuthenticatedRequest, @Query() q: KpiQueryDto) { return this.maintenance.kpi(actorContext(r), q); }
 }

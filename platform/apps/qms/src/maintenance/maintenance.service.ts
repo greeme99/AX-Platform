@@ -6,8 +6,8 @@ import { Prisma } from "../../node_modules/.prisma-qms/client";
 import type { ActorContext } from "../auth/qms-auth";
 import { parseVersion, PlatformService } from "../common/platform";
 import { PrismaService } from "../prisma/prisma";
-import type { AssetQueryDto, AssetStatusDto, BreakdownQueryDto, CancelOrderDto, CompleteOrderDto, CreateAssetDto, CreatePlanDto, OrderQueryDto, PlanQueryDto, RepairedDto, ReportBreakdownDto, UpdateAssetDto, VerifyBreakdownDto } from "./maintenance.dto";
-import { assertOccurredAt, breakdownNoFor, downtimeMinutes, assertDoneOn, assertFirstDue, assertInstalledOn, assertStatusChange, nextDueAfter, orderNoFor } from "./maintenance.policy";
+import type { AssetQueryDto, AssetStatusDto, BreakdownQueryDto, CancelOrderDto, KpiQueryDto, CompleteOrderDto, CreateAssetDto, CreatePlanDto, OrderQueryDto, PlanQueryDto, RepairedDto, ReportBreakdownDto, UpdateAssetDto, VerifyBreakdownDto } from "./maintenance.dto";
+import { computeKpi, kpiPeriod, assertOccurredAt, breakdownNoFor, downtimeMinutes, assertDoneOn, assertFirstDue, assertInstalledOn, assertStatusChange, nextDueAfter, orderNoFor } from "./maintenance.policy";
 
 type Tx = Prisma.TransactionClient;
 type Asset = Prisma.MaintenanceAssetGetPayload<object>;
@@ -272,5 +272,22 @@ export class MaintenanceService {
       if (row.stopsAsset) await this.resumeAsset(tx, actor, row.assetId, `${row.breakdownNo} cancelled`);
       return { data: { status: "CANCELLED", cancelReason: dto.reason }, action: "CANCEL", reason: dto.reason, change: { before: { status: row.status }, after: { status: "CANCELLED" } } };
     });
+  }
+
+  // ---- 4단계: KPI. 폐기 전 설비도 기간과 겹치면 포함한다(설비 등록 시각 이후만 가동시간으로 센다).
+  async kpi(actor: ActorContext, q: KpiQueryDto) {
+    const { start, end } = kpiPeriod(q.from, q.to, new Date());
+    const assets = await this.prisma.maintenanceAsset.findMany({ where: { companyCode: actor.companyCode, ...(q.assetId ? { id: q.assetId } : {}), createdAt: { lt: end } }, select: { id: true, assetNo: true, name: true, status: true, createdAt: true }, orderBy: { assetNo: "asc" }, take: 200 });
+    if (q.assetId && !assets.length && !(await this.prisma.maintenanceAsset.findFirst({ where: { id: q.assetId, companyCode: actor.companyCode }, select: { id: true } }))) throw new NotFoundException("Asset not found");
+    const groups = await this.prisma.maintenanceBreakdown.groupBy({ by: ["assetId", "stopsAsset"], where: { companyCode: actor.companyCode, status: "VERIFIED", occurredAt: { gte: start, lt: end }, assetId: { in: assets.map((a) => a.id) } }, _count: { _all: true }, _sum: { downtimeMinutes: true } });
+    const rows = assets.map((a) => {
+      const from = Math.max(start.getTime(), a.createdAt.getTime());
+      const periodMinutes = Math.max(0, Math.round((end.getTime() - from) / 60_000));
+      const stop = groups.find((g) => g.assetId === a.id && g.stopsAsset);
+      const minor = groups.find((g) => g.assetId === a.id && !g.stopsAsset);
+      return { assetId: a.id, assetNo: a.assetNo, name: a.name, status: a.status, ...computeKpi(periodMinutes, stop?._count._all ?? 0, stop?._sum.downtimeMinutes ?? 0), nonStopBreakdowns: minor?._count._all ?? 0 };
+    });
+    const total = computeKpi(rows.reduce((n, r) => n + r.periodMinutes, 0), rows.reduce((n, r) => n + r.failures, 0), rows.reduce((n, r) => n + r.downtimeMinutes, 0));
+    return { from: start.toISOString(), to: end.toISOString(), total, assets: rows };
   }
 }

@@ -63,3 +63,28 @@ export function assertOccurredAt(value: string, now: Date): Date {
 }
 export const downtimeMinutes = (from: Date, to: Date) => Math.max(0, Math.round((to.getTime() - from.getTime()) / 60_000));
 export const breakdownNoFor = (assetNo: string, seq: number) => `${assetNo}-BD${String(seq).padStart(2, "0")}`;
+
+// ---- 4단계: KPI(MTBF·MTTR·가동률).
+export const KPI_DEFAULT_DAYS = 90;
+export const KPI_MAX_DAYS = 366;
+// 기간: from~to(양끝 포함, YYYY-MM-DD). 생략 시 to=오늘, from=to-89일. to가 미래면 지금으로 자른다.
+export function kpiPeriod(from: string | undefined, to: string | undefined, now: Date): { start: Date; end: Date } {
+  const toDay = to ? validDate(to, "to") : new Date(now.toISOString().slice(0, 10));
+  const end = new Date(Math.min(toDay.getTime() + DAY, now.getTime()));
+  const start = from ? validDate(from, "from") : new Date(toDay.getTime() - (KPI_DEFAULT_DAYS - 1) * DAY);
+  if (start.getTime() >= end.getTime()) throw new UnprocessableEntityException("from must be before to");
+  if (end.getTime() - start.getTime() > KPI_MAX_DAYS * DAY) throw new UnprocessableEntityException(`The period cannot exceed ${KPI_MAX_DAYS} days`);
+  return { start, end };
+}
+// failures = 설비를 세운 검증 완료 고장 수. 가동시간 = 기간 - 다운타임.
+// ponytail: 고장은 발생 시각이 기간에 드는 것만 센다(걸친 다운타임은 발생 쪽에 귀속), 업그레이드 경로: 기간 경계 안분.
+export function computeKpi(periodMinutes: number, failures: number, downtimeMinutes: number) {
+  const downtime = Math.min(Math.max(downtimeMinutes, 0), periodMinutes);
+  const uptime = periodMinutes - downtime;
+  return {
+    periodMinutes, failures, downtimeMinutes: downtime,
+    availabilityPct: periodMinutes > 0 ? Math.round((uptime / periodMinutes) * 10_000) / 100 : null,
+    mtbfMinutes: failures > 0 ? Math.round(uptime / failures) : null,
+    mttrMinutes: failures > 0 ? Math.round(downtime / failures) : null,
+  };
+}
