@@ -136,3 +136,6 @@ DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connec
 
 ## maintenance-kpi-e2e (DEC-QMS-WEB-053-4)
 설비 보전 KPI(MTBF·MTTR·가동률, 기간 검증·권한). 전제 없음(설비·고장을 스스로 만든다). API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/maintenance-kpi-e2e.mjs`
+
+## pfmea-risk-e2e (DEC-QMS-WEB-054-1)
+PFMEA 위험 조회(RPN·심각도 우선·임계값·관리계획 연결 집계). Mock PLM 연계 API(4071)에서 실행: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/pfmea-risk-e2e.mjs`
