@@ -1102,6 +1102,45 @@ model InternalAuditPlan {
   @@schema("qms")
 }
 
+// DEC-QMS-WEB-053. 설비 보전. 기존 Equipment(계측기 교정)와 별개 마스터. status: RUNNING|STOPPED|RETIRED(폐기는 되돌릴 수 없음).
+// gaugeEquipmentId는 계측기 Equipment 참조(선택, 존재 확인만). 이력은 append-only.
+model MaintenanceAsset {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  assetNo String @map("asset_no") @db.VarChar(64)
+  name String @db.VarChar(200)
+  line String? @db.VarChar(64)
+  location String? @db.VarChar(128)
+  gaugeEquipmentId String? @map("gauge_equipment_id") @db.Uuid
+  installedOn DateTime? @map("installed_on") @db.Date
+  status String @default("RUNNING") @db.VarChar(16)
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  events MaintenanceAssetEvent[]
+  @@unique([companyCode, assetNo])
+  @@index([companyCode, status, line])
+  @@map("maintenance_assets")
+  @@schema("qms")
+}
+
+model MaintenanceAssetEvent {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  assetId String @map("asset_id") @db.Uuid
+  kind String @db.VarChar(24)
+  fromStatus String? @map("from_status") @db.VarChar(16)
+  toStatus String? @map("to_status") @db.VarChar(16)
+  note String? @db.VarChar(2000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  asset MaintenanceAsset @relation(fields: [assetId], references: [id])
+  @@index([assetId, createdAt])
+  @@map("maintenance_asset_events")
+  @@schema("qms")
+}
+
 // DEC-QMS-WEB-044. 4M 변경(Man·Machine·Material·Method). status: DRAFT|PENDING_APPROVAL|APPROVED|IN_IMPLEMENTATION|CLOSED|REJECTED|CANCELLED.
 // impacts: 생성 시 서버가 목록화한 영향 항목 [{ key, itemType, itemId, itemNo, revision, baseVersion?, verdict, note, newItemId, newRevision }].
 // plmChange*: PLM ECR/ECO 조회 스냅샷(연결 시점). 협력사 발생은 supplierCode에 대리 등록.
