@@ -127,3 +127,6 @@ DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connec
 
 ## internal-audit-plan-e2e (DEC-QMS-WEB-052-1)
 내부감사 계획·일정(자기 부서 감사 금지·감사원 교체·취소). 전제: sub-qms.reviewer·approver가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/internal-audit-plan-e2e.mjs`
+
+## internal-audit-conduct-e2e (DEC-QMS-WEB-052-2)
+내부감사 점검표·수행(시작·판정·지적·완료, 감사원·팀장 권한, 동시 완료). 전제: sub-qms.reviewer·approver·engineer가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/internal-audit-conduct-e2e.mjs`

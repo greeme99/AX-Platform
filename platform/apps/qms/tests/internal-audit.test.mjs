@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { UnprocessableEntityException } from "@nestjs/common";
-import { assertAuditors, assertPlannedDate, AUDIT_NO, normDept } from "../dist/internal-audit/internal-audit.policy.js";
+import { assertAuditors, assertPlannedDate, AUDIT_NO, auditChecklist, auditIncomplete, isAuditor, normDept } from "../dist/internal-audit/internal-audit.policy.js";
 
 const NOW = new Date("2026-12-15T00:00:00Z");
 const a = (actorId, department) => ({ actorId, department });
@@ -27,4 +27,22 @@ test("assertAuditors: size, uniqueness, lead membership, own-department ban", ()
   assert.throws(() => assertAuditors("MFG", "zz", [a("u1", "QA")]), UnprocessableEntityException);
   assert.throws(() => assertAuditors("MFG", "u1", [a("u1", " mfg ")]), UnprocessableEntityException);
   assert.throws(() => assertAuditors("mfg", "u1", [a("u1", "QA"), a("u2", "MFG")]), /u2/);
+});
+
+test("auditChecklist has 10 unique unanswered items", () => {
+  const list = auditChecklist();
+  assert.equal(list.length, 10); assert.equal(new Set(list.map((i) => i.code)).size, 10);
+  assert.ok(list.every((i) => /^Q\d{2}$/.test(i.code) && i.clause && i.question && !i.result));
+});
+test("isAuditor matches assigned auditors only", () => {
+  assert.ok(isAuditor([a("u1", "QA")], "u1")); assert.ok(!isAuditor([a("u1", "QA")], "u2"));
+});
+test("auditIncomplete: unanswered items, then nonconformance without a hard finding", () => {
+  const list = auditChecklist().map((i) => ({ ...i, result: "CONFORM" }));
+  assert.equal(auditIncomplete(list, []), null);
+  assert.match(auditIncomplete([{ ...list[0], result: undefined }, ...list.slice(1)], []), /Q01/);
+  const nc = [{ ...list[0], result: "NONCONFORM" }, ...list.slice(1)];
+  assert.match(auditIncomplete(nc, []), /Q01/);
+  assert.match(auditIncomplete(nc, [{ no: "F1", checklistCode: "Q01", grade: "OBSERVATION" }]), /Q01/);
+  assert.equal(auditIncomplete(nc, [{ no: "F1", checklistCode: "Q01", grade: "MINOR" }]), null);
 });
