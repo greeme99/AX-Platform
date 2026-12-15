@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ConflictException, UnprocessableEntityException } from "@nestjs/common";
-import { ASSET_NO, assertDoneOn, assertFirstDue, assertInstalledOn, assertStatusChange, nextDueAfter, orderNoFor } from "../dist/maintenance/maintenance.policy.js";
+import { ASSET_NO, assertDoneOn, assertFirstDue, assertOccurredAt, breakdownNoFor, downtimeMinutes, assertInstalledOn, assertStatusChange, nextDueAfter, orderNoFor } from "../dist/maintenance/maintenance.policy.js";
 
 const NOW = new Date("2026-12-15T00:00:00Z");
 
@@ -32,4 +32,13 @@ test("assertFirstDue/assertDoneOn bound dates; nextDueAfter and orderNoFor compu
   assert.throws(() => assertDoneOn("2025-01-01", NOW), UnprocessableEntityException);
   assert.equal(nextDueAfter(new Date("2026-12-10"), 30).toISOString().slice(0, 10), "2027-01-09");
   assert.equal(orderNoFor("PRESS-01", 3), "PRESS-01-PM03");
+});
+test("assertOccurredAt bounds time; downtimeMinutes and breakdownNoFor compute", () => {
+  assert.equal(assertOccurredAt("2026-12-14T10:00:00Z", NOW).toISOString(), "2026-12-14T10:00:00.000Z");
+  assert.throws(() => assertOccurredAt("2026-12-16T00:00:00Z", NOW), UnprocessableEntityException);
+  assert.throws(() => assertOccurredAt("2025-01-01T00:00:00Z", NOW), UnprocessableEntityException);
+  assert.throws(() => assertOccurredAt("nope", NOW), UnprocessableEntityException);
+  assert.equal(downtimeMinutes(new Date("2026-12-14T10:00:00Z"), new Date("2026-12-14T11:30:20Z")), 90);
+  assert.equal(downtimeMinutes(new Date("2026-12-14T11:00:00Z"), new Date("2026-12-14T10:00:00Z")), 0);
+  assert.equal(breakdownNoFor("PRESS-01", 2), "PRESS-01-BD02");
 });
