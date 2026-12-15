@@ -1,7 +1,7 @@
 // 설비 보전 API 입력 검증(DEC-QMS-WEB-053).
 import { Transform, Type } from "class-transformer";
-import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from "class-validator";
-import { ASSET_NO, ASSET_STATUSES, INTERVAL_MAX_DAYS, ORDER_RESULTS, ORDER_STATUSES, PLAN_STATUSES } from "./maintenance.policy";
+import { IsBoolean, IsIn, IsInt, IsISO8601, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from "class-validator";
+import { ASSET_NO, ASSET_STATUSES, BREAKDOWN_STATUSES, INTERVAL_MAX_DAYS, ORDER_RESULTS, ORDER_STATUSES, PLAN_STATUSES } from "./maintenance.policy";
 
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
@@ -53,4 +53,26 @@ export class CompleteOrderDto {
 }
 export class CancelOrderDto {
   @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) reason!: string;
+}
+
+export class ReportBreakdownDto {
+  @IsUUID() assetId!: string;
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) symptom!: string;
+  @IsOptional() @IsISO8601() occurredAt?: string; // 생략 시 지금
+  @IsBoolean() stopsAsset!: boolean;
+  @IsOptional() @IsUUID() ncrId?: string;
+  @IsOptional() @IsUUID() capaId?: string;
+}
+export class BreakdownQueryDto {
+  @IsOptional() @IsUUID() assetId?: string;
+  @IsOptional() @IsIn(BREAKDOWN_STATUSES) status?: (typeof BREAKDOWN_STATUSES)[number];
+}
+export class RepairedDto {
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) cause!: string;
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) action!: string;
+  @IsOptional() @IsUUID() ncrId?: string;
+  @IsOptional() @IsUUID() capaId?: string;
+}
+export class VerifyBreakdownDto {
+  @IsOptional() @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(2000) note?: string;
 }

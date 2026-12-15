@@ -1121,6 +1121,7 @@ model MaintenanceAsset {
   events MaintenanceAssetEvent[]
   plans MaintenancePlan[]
   orders MaintenanceOrder[]
+  breakdowns MaintenanceBreakdown[]
   @@unique([companyCode, assetNo])
   @@index([companyCode, status, line])
   @@map("maintenance_assets")
@@ -1195,6 +1196,43 @@ model MaintenanceOrder {
   @@index([planId])
   @@index([assetId])
   @@map("maintenance_orders")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-053-3. 고장(사후) 보전. status: REPORTED|IN_REPAIR|REPAIRED|VERIFIED|CANCELLED.
+// stopsAsset이면 접수 시 설비를 STOPPED로, 검증·취소 시 RUNNING으로 되돌리며 다운타임(분)을 기록한다.
+// ncrId·capaId는 참조 ID만 보관한다(FK 없음, 자동 생성 없음).
+model MaintenanceBreakdown {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  breakdownNo String @map("breakdown_no") @db.VarChar(64)
+  assetId String @map("asset_id") @db.Uuid
+  symptom String @db.VarChar(2000)
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(3)
+  stopsAsset Boolean @default(false) @map("stops_asset")
+  status String @default("REPORTED") @db.VarChar(16)
+  ncrId String? @map("ncr_id") @db.Uuid
+  capaId String? @map("capa_id") @db.Uuid
+  repairStartedAt DateTime? @map("repair_started_at") @db.Timestamptz(3)
+  repairStartedBy String? @map("repair_started_by") @db.VarChar(100)
+  repairedAt DateTime? @map("repaired_at") @db.Timestamptz(3)
+  repairedBy String? @map("repaired_by") @db.VarChar(100)
+  cause String? @db.VarChar(2000)
+  action String? @db.VarChar(2000)
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(3)
+  verifiedBy String? @map("verified_by") @db.VarChar(100)
+  verifyNote String? @map("verify_note") @db.VarChar(2000)
+  cancelReason String? @map("cancel_reason") @db.VarChar(2000)
+  downtimeMinutes Int? @map("downtime_minutes")
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  asset MaintenanceAsset @relation(fields: [assetId], references: [id])
+  @@unique([companyCode, breakdownNo])
+  @@index([companyCode, status, occurredAt])
+  @@index([assetId, occurredAt])
+  @@map("maintenance_breakdowns")
   @@schema("qms")
 }
 

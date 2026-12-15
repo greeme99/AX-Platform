@@ -2,7 +2,7 @@
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Query, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/qms-auth";
 import { actorContext, RequireQmsRole } from "../auth/qms-auth";
-import { AssetQueryDto, AssetStatusDto, CancelOrderDto, CompleteOrderDto, CreateAssetDto, CreatePlanDto, OrderQueryDto, PlanQueryDto, UpdateAssetDto } from "./maintenance.dto";
+import { AssetQueryDto, AssetStatusDto, BreakdownQueryDto, RepairedDto, ReportBreakdownDto, VerifyBreakdownDto, CancelOrderDto, CompleteOrderDto, CreateAssetDto, CreatePlanDto, OrderQueryDto, PlanQueryDto, UpdateAssetDto } from "./maintenance.dto";
 import { MaintenanceService } from "./maintenance.service";
 
 const uuid = new ParseUUIDPipe();
@@ -27,4 +27,12 @@ export class MaintenanceController {
   @Post("maintenance-orders/:id/start") @RequireQmsRole("qms:engineer") start(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string) { return this.maintenance.startOrder(actorContext(r), id, v); }
   @Post("maintenance-orders/:id/complete") @RequireQmsRole("qms:engineer") complete(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string, @Body() d: CompleteOrderDto) { return this.maintenance.completeOrder(actorContext(r), id, v, d); }
   @Post("maintenance-orders/:id/cancel") @RequireQmsRole("qms:engineer") cancel(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string, @Body() d: CancelOrderDto) { return this.maintenance.cancelOrder(actorContext(r), id, v, d); }
+
+  @Get("maintenance-breakdowns") @RequireQmsRole(...READERS) breakdowns(@Req() r: AuthenticatedRequest, @Query() q: BreakdownQueryDto) { return this.maintenance.listBreakdowns(actorContext(r), q); }
+  @Post("maintenance-breakdowns") @RequireQmsRole("qms:engineer") report(@Req() r: AuthenticatedRequest, @Body() d: ReportBreakdownDto) { return this.maintenance.reportBreakdown(actorContext(r), d); }
+  @Get("maintenance-breakdowns/:id") @RequireQmsRole(...READERS) breakdown(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.maintenance.getBreakdown(actorContext(r), id); }
+  @Post("maintenance-breakdowns/:id/start-repair") @RequireQmsRole("qms:engineer") startRepair(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string) { return this.maintenance.startRepair(actorContext(r), id, v); }
+  @Post("maintenance-breakdowns/:id/repaired") @RequireQmsRole("qms:engineer") repaired(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string, @Body() d: RepairedDto) { return this.maintenance.repaired(actorContext(r), id, v, d); }
+  @Post("maintenance-breakdowns/:id/verify") @RequireQmsRole("qms:reviewer", "qms:approver") verifyBd(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string, @Body() d: VerifyBreakdownDto) { return this.maintenance.verifyBreakdown(actorContext(r), id, v, d); }
+  @Post("maintenance-breakdowns/:id/cancel") @RequireQmsRole("qms:engineer") cancelBd(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string, @Body() d: CancelOrderDto) { return this.maintenance.cancelBreakdown(actorContext(r), id, v, d); }
 }

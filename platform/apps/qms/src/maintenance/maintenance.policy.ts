@@ -50,3 +50,16 @@ export function assertDoneOn(value: string, now: Date): Date {
 // 다음 예정일 = 실시일 + 주기.
 export const nextDueAfter = (doneOn: Date, intervalDays: number) => new Date(doneOn.getTime() + intervalDays * DAY);
 export const orderNoFor = (assetNo: string, seq: number) => `${assetNo}-PM${String(seq).padStart(2, "0")}`;
+
+// ---- 3단계: 고장(사후) 보전.
+export const BREAKDOWN_STATUSES = ["REPORTED", "IN_REPAIR", "REPAIRED", "VERIFIED", "CANCELLED"] as const;
+// 발생 시각: 실제 시각, 미래 불가, 366일 이내.
+export function assertOccurredAt(value: string, now: Date): Date {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) throw new UnprocessableEntityException("occurredAt is not a valid time");
+  if (d.getTime() > now.getTime()) throw new UnprocessableEntityException("occurredAt cannot be in the future");
+  if (d.getTime() < now.getTime() - 366 * DAY) throw new UnprocessableEntityException("occurredAt cannot be more than a year ago");
+  return d;
+}
+export const downtimeMinutes = (from: Date, to: Date) => Math.max(0, Math.round((to.getTime() - from.getTime()) / 60_000));
+export const breakdownNoFor = (assetNo: string, seq: number) => `${assetNo}-BD${String(seq).padStart(2, "0")}`;
