@@ -133,3 +133,6 @@ DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connec
 
 ## internal-audit-capa-e2e (DEC-QMS-WEB-052-3)
 내부감사 지적→CAPA 전환(조건·중복 방지·동시 전환). 전제: sub-qms.reviewer·approver·engineer가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/internal-audit-capa-e2e.mjs`
+
+## internal-audit-close-e2e (DEC-QMS-WEB-052-4)
+내부감사 보고서·검토 종결(보고서 권한·CAPA 종결 조건·참여자 종결 금지·동시 종결). CAPA를 종결까지 진행하므로 qms.effectiveness-reviewer 토큰 필요. 전제: sub-qms.reviewer·approver·engineer가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/internal-audit-close-e2e.mjs`

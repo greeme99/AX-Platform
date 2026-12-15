@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { UnprocessableEntityException } from "@nestjs/common";
-import { assertAuditors, assertPlannedDate, AUDIT_NO, auditChecklist, auditIncomplete, isAuditor, normDept } from "../dist/internal-audit/internal-audit.policy.js";
+import { assertAuditors, assertPlannedDate, AUDIT_NO, auditChecklist, auditIncomplete, auditNotClosable, isAuditor, normDept } from "../dist/internal-audit/internal-audit.policy.js";
 
 const NOW = new Date("2026-12-15T00:00:00Z");
 const a = (actorId, department) => ({ actorId, department });
@@ -45,4 +45,13 @@ test("auditIncomplete: unanswered items, then nonconformance without a hard find
   assert.match(auditIncomplete(nc, []), /Q01/);
   assert.match(auditIncomplete(nc, [{ no: "F1", checklistCode: "Q01", grade: "OBSERVATION" }]), /Q01/);
   assert.equal(auditIncomplete(nc, [{ no: "F1", checklistCode: "Q01", grade: "MINOR" }]), null);
+});
+
+test("auditNotClosable needs every MAJOR/MINOR finding converted to a CLOSED CAPA", () => {
+  const f = (no, grade, capaId) => ({ no, grade, ...(capaId ? { capaId } : {}) });
+  assert.equal(auditNotClosable([], new Map()), null);
+  assert.equal(auditNotClosable([f("F1", "OBSERVATION")], new Map()), null);
+  assert.match(auditNotClosable([f("F1", "MAJOR")], new Map()), /F1/);
+  assert.match(auditNotClosable([f("F1", "MINOR", "c1")], new Map([["c1", "IN_PROGRESS"]])), /F1/);
+  assert.equal(auditNotClosable([f("F1", "MAJOR", "c1"), f("F2", "OBSERVATION")], new Map([["c1", "CLOSED"]])), null);
 });
