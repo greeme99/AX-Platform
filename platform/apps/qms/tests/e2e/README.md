@@ -160,3 +160,6 @@ PFMEA 불량·NCR 피드백(연결 검증·중복·권한, NCR 단위 집계·�
 
 ## notification-history-e2e (DEC-QMS-WEB-056-4)
 알림 이력(일일 요약 필터·건수·기간, 발송 요약, 검증·권한·회사 격리). p10-e2e와 같은 환경(NOTIFY_DIGEST_HOUR=0 포함)에서 실행, 실행마다 새 회사 코드: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/notification-history-e2e.mjs`
+
+## kpi-dashboard-e2e (DEC-QMS-WEB-057-1)
+통합 KPI 대시보드(검사 FPY·필터·기간 검증·권한·회사 격리·CAPA 집계). 검사 단계는 회사 1000의 PLM 제품과 실행마다 고유한 작업장 코드를 쓴다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/kpi-dashboard-e2e.mjs`
