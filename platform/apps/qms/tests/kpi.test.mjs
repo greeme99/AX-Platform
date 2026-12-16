@@ -1,7 +1,7 @@
 // 통합 KPI 대시보드 기간 해석과 비율 계산을 검증한다(DEC-QMS-WEB-057-1).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { kpiRange, lotKpi, monthOf, KPI_MAX_DAYS } from "../dist/kpi/kpi.policy.js";
+import { diff, inRange, kpiRange, lotKpi, monthOf, trendBuckets, KPI_MAX_DAYS } from "../dist/kpi/kpi.policy.js";
 
 const NOW = new Date("2026-12-16T05:00:00.000Z");
 
@@ -33,4 +33,25 @@ test("lotKpi: FPY=합격/완료, 조건부 합격은 합격이 아님, 0건은 n
 test("monthOf: UTC 연-월", () => {
   assert.equal(monthOf(new Date("2026-12-31T23:59:59.999Z")), "2026-12");
   assert.equal(monthOf(new Date("2027-01-01T00:00:00.000Z")), "2027-01");
+});
+
+test("trendBuckets: 주는 월요일 시작·경계로 자름, 월은 달 경계, 빈틈·겹침 없음", () => {
+  const d = (s) => new Date(`${s}T00:00:00.000Z`);
+  // 2026-12-16은 수요일. 12-14(월)~12-20(일)이 한 주.
+  const week = trendBuckets(d("2026-12-01"), d("2026-12-17"), "WEEK");
+  assert.deepEqual(week.map((b) => b.label), ["2026-12-01", "2026-12-07", "2026-12-14"]);
+  assert.equal(week[0].end.toISOString().slice(0, 10), "2026-12-07"); // 12-01(화)~12-06(일)
+  assert.equal(week[2].end.toISOString().slice(0, 10), "2026-12-17"); // 끝은 기간 경계로 자름
+  const month = trendBuckets(d("2026-11-17"), d("2026-12-17"), "MONTH");
+  assert.deepEqual(month.map((b) => b.label), ["2026-11", "2026-12"]);
+  for (const list of [week, month]) for (let i = 1; i < list.length; i++) assert.equal(list[i].start.getTime(), list[i - 1].end.getTime(), "contiguous");
+  assert.equal(trendBuckets(d("2026-12-16"), d("2026-12-17"), "WEEK").length, 1);
+  assert.equal(trendBuckets(d("2025-12-16"), d("2026-12-17"), "WEEK").length >= 53, true);
+  assert.equal(trendBuckets(d("2025-12-16"), d("2026-12-17"), "MONTH").length, 13);
+});
+
+test("diff·inRange: null 전파, 소수 3자리, 끝은 제외", () => {
+  assert.equal(diff(0.667, 0.5), 0.167); assert.equal(diff(null, 0.5), null); assert.equal(diff(0.5, null), null);
+  const a = new Date("2026-12-01T00:00:00Z"); const b = new Date("2026-12-02T00:00:00Z");
+  assert.equal(inRange(a, a, b), true); assert.equal(inRange(b, a, b), false);
 });

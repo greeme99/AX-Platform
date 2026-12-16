@@ -163,3 +163,6 @@ PFMEA 불량·NCR 피드백(연결 검증·중복·권한, NCR 단위 집계·�
 
 ## kpi-dashboard-e2e (DEC-QMS-WEB-057-1)
 통합 KPI 대시보드(검사 FPY·필터·기간 검증·권한·회사 격리·CAPA 집계). 검사 단계는 회사 1000의 PLM 제품과 실행마다 고유한 작업장 코드를 쓴다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/kpi-dashboard-e2e.mjs`
+
+## kpi-trend-e2e (DEC-QMS-WEB-057-2)
+KPI 추이(주·월 구간 시계열, 직전 기간 대비 증감, 검증·권한·격리). 검사 단계는 회사 1000의 PLM 제품과 실행마다 고유한 작업장 코드를 쓴다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/kpi-trend-e2e.mjs`
