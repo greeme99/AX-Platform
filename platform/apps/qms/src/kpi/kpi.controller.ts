@@ -2,7 +2,7 @@
 import { Controller, Get, Query, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/qms-auth";
 import { actorContext, RequireQmsRole } from "../auth/qms-auth";
-import { KpiDashboardQueryDto } from "./kpi.dto";
+import { KpiDashboardQueryDto, KpiTrendQueryDto } from "./kpi.dto";
 import { KpiService } from "./kpi.service";
 
 const READERS = ["qms:engineer", "qms:reviewer", "qms:approver", "qms:effectiveness-reviewer", "qms:viewer"] as const;
@@ -10,5 +10,6 @@ const READERS = ["qms:engineer", "qms:reviewer", "qms:approver", "qms:effectiven
 @Controller("kpi")
 export class KpiController {
   constructor(private readonly kpi: KpiService) {}
+  @Get("trend") @RequireQmsRole(...READERS) trend(@Req() r: AuthenticatedRequest, @Query() q: KpiTrendQueryDto) { return this.kpi.trend(actorContext(r), q); }
   @Get("dashboard") @RequireQmsRole(...READERS) dashboard(@Req() r: AuthenticatedRequest, @Query() q: KpiDashboardQueryDto) { return this.kpi.dashboard(actorContext(r), q); }
 }
