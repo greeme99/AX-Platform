@@ -2,7 +2,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/qms-auth";
 import { actorContext, RequireQmsRole } from "../auth/qms-auth";
-import { DeliveryQueryDto, SetSubscriptionsDto } from "./notification.dto";
+import { DeliveryQueryDto, DeliverySummaryQueryDto, SetSubscriptionsDto } from "./notification.dto";
 import { NotificationService } from "./notification.service";
 
 const uuid = new ParseUUIDPipe();
@@ -14,6 +14,7 @@ export class NotificationController {
 
   @Get("status") @RequireQmsRole(...READERS) status() { return this.notifications.status(); }
   @Get("deliveries") @RequireQmsRole(...READERS) list(@Req() r: AuthenticatedRequest, @Query() q: DeliveryQueryDto) { return this.notifications.list(actorContext(r), q); }
+  @Get("deliveries/summary") @RequireQmsRole(...READERS) summary(@Req() r: AuthenticatedRequest, @Query() q: DeliverySummaryQueryDto) { return this.notifications.summary(actorContext(r), q); }
   @Get("subscriptions/me") @RequireQmsRole(...READERS) mySubscriptions(@Req() r: AuthenticatedRequest) { return this.notifications.mySubscriptions(actorContext(r)); }
   @Put("subscriptions/me") @RequireQmsRole(...READERS) setMySubscriptions(@Req() r: AuthenticatedRequest, @Body() d: SetSubscriptionsDto) { return this.notifications.setMySubscriptions(actorContext(r), d); }
   @Get("subscriptions/summary") @RequireQmsRole("qms:approver") subscriptionSummary(@Req() r: AuthenticatedRequest) { return this.notifications.subscriptionSummary(actorContext(r)); }
