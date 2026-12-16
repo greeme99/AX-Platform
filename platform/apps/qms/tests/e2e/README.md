@@ -157,3 +157,6 @@ PFMEA 불량·NCR 피드백(연결 검증·중복·권한, NCR 단위 집계·�
 
 ## notification-events-e2e (DEC-QMS-WEB-056-3)
 알림 신규 이벤트(설비 고장 접수·협력사 인증서 임박/만료, 옵트인·중복 0). p10-e2e와 같은 환경에서 실행, 실행마다 새 회사 코드: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/notification-events-e2e.mjs`
+
+## notification-history-e2e (DEC-QMS-WEB-056-4)
+알림 이력(일일 요약 필터·건수·기간, 발송 요약, 검증·권한·회사 격리). p10-e2e와 같은 환경(NOTIFY_DIGEST_HOUR=0 포함)에서 실행, 실행마다 새 회사 코드: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/notification-history-e2e.mjs`
