@@ -2,7 +2,7 @@
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Query, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/qms-auth";
 import { actorContext, RequireQmsRole } from "../auth/qms-auth";
-import { CreateReliabilityPlanDto, CreateReliabilityResultDto, FailureParetoQueryDto, RejectReliabilityPlanDto, ReliabilityDueQueryDto, ReliabilityPlanQueryDto, UpdateReliabilityPlanDto } from "./reliability.dto";
+import { CreateReliabilityPlanDto, CreateReliabilityResultDto, FailureParetoQueryDto, RejectReliabilityPlanDto, ReliabilityDueQueryDto, ReliabilityPlanQueryDto, UpdateReliabilityPlanDto, CreateFieldFailureDto, FieldFailureQueryDto } from "./reliability.dto";
 import { ReliabilityService } from "./reliability.service";
 
 const uuid = new ParseUUIDPipe();
@@ -23,5 +23,7 @@ export class ReliabilityController {
   @Post("reliability-plans/:id/reject") @RequireQmsRole("qms:approver") reject(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string, @Body() d: RejectReliabilityPlanDto) { return this.svc.reject(actorContext(r), id, v, d); }
   @Get("reliability-plans/:id/results") @RequireQmsRole(...READERS) results(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.svc.listResults(actorContext(r), id); }
   @Post("reliability-plans/:id/results") @RequireQmsRole("qms:engineer", "qms:inspector") addResult(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Body() d: CreateReliabilityResultDto) { return this.svc.addResult(actorContext(r), id, d); }
+  @Get("reliability/field-failures") @RequireQmsRole(...READERS) fieldFailures(@Req() r: AuthenticatedRequest, @Query() q: FieldFailureQueryDto) { return this.svc.listFieldFailures(actorContext(r), q); }
+  @Post("reliability/field-failures") @RequireQmsRole("qms:engineer") createFieldFailure(@Req() r: AuthenticatedRequest, @Body() d: CreateFieldFailureDto) { return this.svc.createFieldFailure(actorContext(r), d); }
   @Get("reliability/failure-pareto") @RequireQmsRole(...READERS) pareto(@Req() r: AuthenticatedRequest, @Query() q: FailureParetoQueryDto) { return this.svc.failurePareto(actorContext(r), q); }
 }

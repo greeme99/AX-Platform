@@ -8,8 +8,8 @@ import { DefectService } from "../defect/defect.service";
 import { PlmProductClient } from "../plm/plm-product.client";
 import { PrismaService } from "../prisma/prisma";
 import { assertDifferentActor } from "../quality/quality.policy";
-import type { CreateReliabilityPlanDto, CreateReliabilityResultDto, FailureParetoQueryDto, RejectReliabilityPlanDto, ReliabilityDueQueryDto, ReliabilityPlanQueryDto, UpdateReliabilityPlanDto } from "./reliability.dto";
-import { assertUniqueItems, dueState, judgeReliability, nextDueAt, pareto, type Failure, type PlanItem, totalFailures } from "./reliability.policy";
+import type { CreateReliabilityPlanDto, CreateReliabilityResultDto, FailureParetoQueryDto, RejectReliabilityPlanDto, ReliabilityDueQueryDto, ReliabilityPlanQueryDto, UpdateReliabilityPlanDto, CreateFieldFailureDto, FieldFailureQueryDto } from "./reliability.dto";
+import { assertUniqueItems, dueState, judgeReliability, nextDueAt, pareto, type Failure, type PlanItem, totalFailures, assertFailedAtNotFuture } from "./reliability.policy";
 
 type Tx = Prisma.TransactionClient;
 type Plan = Prisma.ReliabilityPlanGetPayload<object>;
@@ -154,5 +154,25 @@ export class ReliabilityService {
     const rows = await this.prisma.reliabilityTestResult.findMany({ where: { companyCode: actor.companyCode, productId: q.productId, testedAt: { gte: q.from ? new Date(q.from) : undefined, lte: q.to ? endOf(q.to) : undefined } }, select: { failures: true }, orderBy: { testedAt: "desc" }, take: 5000 });
     const items = pareto(rows.map((r) => ({ failures: r.failures as unknown as Failure[] })));
     return { productId: q.productId ?? null, from: q.from ?? null, to: q.to ?? null, resultCount: rows.length, totalFailures: items.reduce((s, i) => s + i.count, 0), items };
+  }
+
+  // DEC-QMS-WEB-055-1. 현장 고장 등록(추가 전용). 제품은 PLM 활성 제품, 불량 코드는 활성 DEFECT 카탈로그, NCR·불만은 같은 회사 건이어야 한다(422).
+  async createFieldFailure(actor: ActorContext, dto: CreateFieldFailureDto) {
+    const failedAt = new Date(dto.failedAt);
+    assertFailedAtNotFuture(failedAt, new Date());
+    await this.plm.assertProduct(actor.companyCode, dto.productId);
+    if (dto.defectCode) await this.defects.assertCodes(actor.companyCode, { defectCodes: [dto.defectCode] });
+    if (dto.ncrId && !(await this.prisma.nonconformance.findFirst({ where: { id: dto.ncrId, companyCode: actor.companyCode }, select: { id: true } }))) throw new UnprocessableEntityException("ncrId does not match any NCR of this company");
+    if (dto.complaintId && !(await this.prisma.complaint.findFirst({ where: { id: dto.complaintId, companyCode: actor.companyCode }, select: { id: true } }))) throw new UnprocessableEntityException("complaintId does not match any complaint of this company");
+    return this.prisma.$transaction(async (tx) => {
+      const row = await tx.fieldFailure.create({ data: { id: uuidv7(), companyCode: actor.companyCode, productId: dto.productId, serialNo: dto.serialNo, failedAt, operatingHours: dto.operatingHours, repairMinutes: dto.repairMinutes, defectCode: dto.defectCode, ncrId: dto.ncrId, complaintId: dto.complaintId, note: dto.note, createdBy: actor.actorId } });
+      await this.platform.audit(actor, "CREATE", "FieldFailure", row.id, `${dto.serialNo}`, tx, { after: { productId: dto.productId, operatingHours: dto.operatingHours, defectCode: dto.defectCode } });
+      return row;
+    });
+  }
+
+  // 고장 시각 내림차순 최대 200건. 기간 끝이 날짜만이면 그날 끝까지 포함한다.
+  async listFieldFailures(actor: ActorContext, q: FieldFailureQueryDto) {
+    return this.prisma.fieldFailure.findMany({ where: { companyCode: actor.companyCode, productId: q.productId, serialNo: q.serialNo, failedAt: { gte: q.from ? new Date(q.from) : undefined, lte: q.to ? endOf(q.to) : undefined } }, orderBy: [{ failedAt: "desc" }, { id: "desc" }], take: 200 });
   }
 }

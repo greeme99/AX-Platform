@@ -52,3 +52,23 @@ export class FailureParetoQueryDto {
   @IsOptional() @IsDateString() from?: string;
   @IsOptional() @IsDateString() to?: string;
 }
+
+// DEC-QMS-WEB-055-1. 현장 고장 기록 입력. 참조(NCR·불만·불량 코드)는 서비스가 존재·활성 여부를 검증한다.
+const SERIAL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+export class CreateFieldFailureDto {
+  @IsUUID() productId!: string;
+  @Matches(SERIAL) serialNo!: string;
+  @IsDateString() failedAt!: string;
+  @IsInt() @Min(0) @Max(10_000_000) operatingHours!: number;
+  @IsOptional() @IsInt() @Min(0) @Max(525_600) repairMinutes?: number;
+  @IsOptional() @Matches(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/) defectCode?: string;
+  @IsOptional() @IsUUID() ncrId?: string;
+  @IsOptional() @IsUUID() complaintId?: string;
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(1000) note?: string;
+}
+export class FieldFailureQueryDto {
+  @IsOptional() @IsUUID() productId?: string;
+  @IsOptional() @Matches(SERIAL) serialNo?: string;
+  @IsOptional() @IsDateString() from?: string;
+  @IsOptional() @IsDateString() to?: string;
+}

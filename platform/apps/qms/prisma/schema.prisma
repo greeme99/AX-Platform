@@ -1286,6 +1286,27 @@ model PfmeaRowLink {
   @@schema("qms")
 }
 
+// DEC-QMS-WEB-055-1. 현장 고장 기록(추가 전용, 수정·삭제 없음). 제품·시리얼별 고장 시점의 누적 가동시간·수리시간·불량 코드, NCR·불만은 참조 ID만(FK 없음).
+model FieldFailure {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  productId String @map("product_id") @db.Uuid
+  serialNo String @map("serial_no") @db.VarChar(64)
+  failedAt DateTime @map("failed_at") @db.Timestamptz(3)
+  operatingHours Int @map("operating_hours")
+  repairMinutes Int? @map("repair_minutes")
+  defectCode String? @map("defect_code") @db.VarChar(64)
+  ncrId String? @map("ncr_id") @db.Uuid
+  complaintId String? @map("complaint_id") @db.Uuid
+  note String? @db.VarChar(1000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, productId, failedAt])
+  @@index([companyCode, serialNo])
+  @@map("field_failures")
+  @@schema("qms")
+}
+
 // DEC-QMS-WEB-044. 4M 변경(Man·Machine·Material·Method). status: DRAFT|PENDING_APPROVAL|APPROVED|IN_IMPLEMENTATION|CLOSED|REJECTED|CANCELLED.
 // impacts: 생성 시 서버가 목록화한 영향 항목 [{ key, itemType, itemId, itemNo, revision, baseVersion?, verdict, note, newItemId, newRevision }].
 // plmChange*: PLM ECR/ECO 조회 스냅샷(연결 시점). 협력사 발생은 supplierCode에 대리 등록.

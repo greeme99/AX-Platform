@@ -43,3 +43,8 @@ export function pareto(rows: { failures: Failure[] }[]): { defectCode: string; c
   for (const r of rows) for (const f of r.failures) sum.set(f.defectCode, (sum.get(f.defectCode) ?? 0) + f.count);
   return [...sum].map(([defectCode, count]) => ({ defectCode, count })).sort((a, b) => b.count - a.count || a.defectCode.localeCompare(b.defectCode));
 }
+
+// 현장 고장 시각은 미래일 수 없다(시계 오차 5분 허용). 위반은 422(DEC-QMS-WEB-055-1).
+export function assertFailedAtNotFuture(failedAt: Date, now: Date) {
+  if (failedAt.getTime() > now.getTime() + 300_000) throw new UnprocessableEntityException("failedAt cannot be in the future");
+}
