@@ -154,3 +154,6 @@ PFMEA 불량·NCR 피드백(연결 검증·중복·권한, NCR 단위 집계·�
 
 ## notification-escalation-e2e (DEC-QMS-WEB-056-2)
 알림 에스컬레이션(기한 초과 CAPA 조치의 단계별 1회 통지·중복 0·구독 없는 회사 제외). p10-e2e와 같은 환경(Mock 수신기·짧은 폴링)에서 실행, 회사 3000만 에스컬레이션을 켠다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/notification-escalation-e2e.mjs`. 구독 E2E는 실행마다 새 회사 코드를 쓴다.
+
+## notification-events-e2e (DEC-QMS-WEB-056-3)
+알림 신규 이벤트(설비 고장 접수·협력사 인증서 임박/만료, 옵트인·중복 0). p10-e2e와 같은 환경에서 실행, 실행마다 새 회사 코드: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/notification-events-e2e.mjs`

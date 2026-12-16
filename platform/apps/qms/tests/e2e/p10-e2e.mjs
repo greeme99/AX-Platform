@@ -43,7 +43,7 @@ await step("권한: 상태·이력 조회는 열람 역할만(검사원 403·무
   assert.equal((await fetch(`${API}/notifications/status`)).status, 401);
   const s = ok(await call("qms.viewer", "GET", "notifications/status"), "status");
   assert.deepEqual(s.channels, [{ channel: "SLACK", enabled: true }, { channel: "TELEGRAM", enabled: true }]);
-  assert.equal(s.events.length, 6);
+  assert.equal(s.events.length, 9);
   assert.ok(Number.isInteger(s.digestHour));
   await expect(400, call("qms.viewer", "GET", "notifications/deliveries?status=NOPE"), "bad status");
   await expect(400, call("qms.viewer", "GET", "notifications/deliveries?channel=SMS"), "bad channel");
