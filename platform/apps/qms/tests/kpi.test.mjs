@@ -1,7 +1,7 @@
 // 통합 KPI 대시보드 기간 해석과 비율 계산을 검증한다(DEC-QMS-WEB-057-1).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { csvCell, dashboardCsv, diff, flatten, inRange, kpiRange, lotKpi, monthOf, toCsv, trendBuckets, trendCsv, KPI_MAX_DAYS } from "../dist/kpi/kpi.policy.js";
+import { csvCell, dashboardCsv, diff, flatten, inRange, kpiRange, lotKpi, monthOf, reportRange, scheduleDue, toCsv, trendBuckets, trendCsv, KPI_MAX_DAYS } from "../dist/kpi/kpi.policy.js";
 
 const NOW = new Date("2026-12-16T05:00:00.000Z");
 
@@ -72,4 +72,17 @@ test("trendCsv: 구간 행 + CURRENT·PREVIOUS, 열은 키 합집합", () => {
   const csv = trendCsv({ buckets: [{ label: "2026-12-01", n: 1 }], current: { n: 2 }, previous: { n: 3, extra: 9 } });
   const lines = csv.replace("\uFEFF", "").trim().split("\r\n");
   assert.equal(lines[0], "label,n,extra"); assert.equal(lines[1], "2026-12-01,1,"); assert.equal(lines[2], "CURRENT,2,"); assert.equal(lines[3], "PREVIOUS,3,9");
+});
+
+test("reportRange: 어제까지 최근 N일(UTC)", () => {
+  const now = new Date("2026-12-16T05:00:00.000Z");
+  assert.deepEqual(reportRange(1, now), { from: "2026-12-15", to: "2026-12-15" });
+  assert.deepEqual(reportRange(7, now), { from: "2026-12-09", to: "2026-12-15" });
+  assert.deepEqual(reportRange(30, new Date("2027-01-03T00:00:00.000Z")), { from: "2026-12-04", to: "2027-01-02" });
+});
+
+test("scheduleDue: DAILY 매일, WEEKLY 월요일만, NONE 없음", () => {
+  const mon = new Date(2026, 11, 14); const tue = new Date(2026, 11, 15); // 로컬 날짜: 2026-12-14는 월요일
+  assert.equal(scheduleDue("DAILY", tue), true); assert.equal(scheduleDue("WEEKLY", mon), true);
+  assert.equal(scheduleDue("WEEKLY", tue), false); assert.equal(scheduleDue("NONE", mon), false);
 });

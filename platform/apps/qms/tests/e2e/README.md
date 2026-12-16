@@ -169,3 +169,6 @@ KPI 추이(주·월 구간 시계열, 직전 기간 대비 증감, 검증·권�
 
 ## kpi-export-e2e (DEC-QMS-WEB-057-3)
 KPI CSV 내보내기(헤더·BOM·행·열 폭·검증·권한). 새 회사 코드라 데이터 없이 동작한다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/kpi-export-e2e.mjs`
+
+## kpi-report-e2e (DEC-QMS-WEB-057-4)
+저장 KPI 리포트(저장·검증·권한·수동 실행·CSV·보관·정기 발행·알림). 정기 발행·알림은 p10-e2e와 같은 환경(Mock 수신기·짧은 폴링, NOTIFY_DIGEST_HOUR=0)이 필요하다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/kpi-report-e2e.mjs`
