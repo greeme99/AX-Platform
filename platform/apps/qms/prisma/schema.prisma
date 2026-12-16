@@ -1324,6 +1324,45 @@ model NotificationSubscription {
   @@schema("qms")
 }
 
+// DEC-QMS-WEB-057-4. 저장 리포트 정의와 실행 이력(생성된 CSV 보관).
+model KpiReport {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  name String @db.VarChar(120)
+  report String @db.VarChar(16)
+  granularity String @db.VarChar(8)
+  windowDays Int @map("window_days")
+  productId String? @map("product_id") @db.Uuid
+  workCenter String? @map("work_center") @db.VarChar(64)
+  schedule String @db.VarChar(8)
+  status String @db.VarChar(16)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  runs KpiReportRun[]
+  @@index([companyCode, status])
+  @@map("kpi_reports")
+  @@schema("qms")
+}
+
+model KpiReportRun {
+  id String @id @db.Uuid
+  reportId String @map("report_id") @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  trigger String @db.VarChar(16)
+  scheduledFor String? @map("scheduled_for") @db.VarChar(10)
+  fromDate String @map("from_date") @db.VarChar(10)
+  toDate String @map("to_date") @db.VarChar(10)
+  csv String
+  bytes Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  report KpiReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  @@unique([reportId, scheduledFor])
+  @@index([reportId, createdAt])
+  @@map("kpi_report_runs")
+  @@schema("qms")
+}
+
 // DEC-QMS-WEB-044. 4M 변경(Man·Machine·Material·Method). status: DRAFT|PENDING_APPROVAL|APPROVED|IN_IMPLEMENTATION|CLOSED|REJECTED|CANCELLED.
 // impacts: 생성 시 서버가 목록화한 영향 항목 [{ key, itemType, itemId, itemNo, revision, baseVersion?, verdict, note, newItemId, newRevision }].
 // plmChange*: PLM ECR/ECO 조회 스냅샷(연결 시점). 협력사 발생은 supplierCode에 대리 등록.

@@ -71,3 +71,14 @@ export function trendCsv(t: { buckets: object[]; current: object; previous: obje
   const keys = [...new Set(rows.flatMap((r) => r.map(([k]) => k)))];
   return toCsv([keys, ...rows.map((r) => { const m = new Map(r); return keys.map((k) => m.get(k)); })]);
 }
+
+// DEC-QMS-WEB-057-4. 저장 리포트: 최근 windowDays일(어제까지, UTC)을 기간으로 하고 DAILY는 매일, WEEKLY는 월요일에 정기 생성한다.
+export const REPORT_SCHEDULES = ["NONE", "DAILY", "WEEKLY"] as const;
+export const REPORT_KEEP_RUNS = 30;
+export const REPORT_MAX_ACTIVE = 50;
+export function reportRange(windowDays: number, now: Date) {
+  const to = new Date(new Date(now.toISOString().slice(0, 10) + "T00:00:00.000Z").getTime() - DAY);
+  return { from: iso(new Date(to.getTime() - (windowDays - 1) * DAY)), to: iso(to) };
+}
+// 서버 로컬 날짜 기준(알림 일일 요약과 같음). WEEKLY는 월요일.
+export const scheduleDue = (schedule: string, local: Date) => schedule === "DAILY" || (schedule === "WEEKLY" && local.getDay() === 1);

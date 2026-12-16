@@ -41,14 +41,17 @@ const EVENTS: Record<string, { label: string; idField: string; path: string; sta
 export const ESCALATION_EVENT = "escalation.overdue";
 // 협력사 인증서 만료 알림(릴레이 스캔, 옵트인). 임박(30일 이내)·만료 단계별 1회.
 export const CERT_EXPIRY_EVENT = "supplier.certificate.expiry";
+// 정기 KPI 리포트 발행 알림(DEC-QMS-WEB-057-4, 옵트인).
+export const KPI_REPORT_EVENT = "kpi.report.published";
 export const CERT_SOON_DAYS = 30;
 // 구독 행이 없는 회사에도 기본 전송하는 이벤트는 기존 6종뿐이고, 신규 3종은 명시 구독이 있어야 받는다.
 export const OPT_IN_EVENTS = new Set([
   "com.ax.qms.maintenance-breakdown.reported.v1",
   "com.ax.qms.pfmea-action.created.v1",
   "com.ax.qms.internal-audit.closed.v1",
+  KPI_REPORT_EVENT,
 ]);
-export const SUBSCRIBABLE_EVENTS = [...Object.keys(EVENTS), "digest.daily", ESCALATION_EVENT, CERT_EXPIRY_EVENT];
+export const SUBSCRIBABLE_EVENTS = [...Object.keys(EVENTS), "digest.daily", ESCALATION_EVENT, CERT_EXPIRY_EVENT, KPI_REPORT_EVENT];
 export const MAX_SUBSCRIPTION_ITEMS = 50;
 // 구독 행이 없으면 기존 방식(모두 허용). 있으면 그 이벤트×채널에 활성 구독이 하나라도 있어야 보낸다.
 export const subscriptionAllows = (rows: { eventType: string; channel: string; enabled: boolean }[], eventType: string, channel: string) =>
@@ -122,3 +125,6 @@ export function buildCertExpiry(state: CertState, c: { id: string; supplierId: s
   const date = c.expiresOn.toISOString().slice(0, 10);
   return `[AX-QMS] 협력사 인증서 ${state === "EXPIRED" ? "만료" : "만료 임박"} | ${c.standard} 만료일 ${date} | 기록: ${c.id} | ${base}/suppliers/${c.supplierId}`;
 }
+export const kpiReportKey = (runId: string) => `kpireport:${runId}`;
+export const buildKpiReport = (name: string, from: string, to: string, reportId: string, runId: string, base: string) =>
+  `[AX-QMS] KPI 리포트 발행 | ${name} | 기간 ${from}~${to} | 실행: ${runId} | ${base}/kpi/reports/${reportId}`;
