@@ -1,5 +1,5 @@
 import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from "class-validator";
-import { GRANULARITIES } from "./kpi.policy";
+import { EXPORT_REPORTS, GRANULARITIES } from "./kpi.policy";
 
 export class KpiDashboardQueryDto {
   @IsOptional() @IsString() from?: string; // YYYY-MM-DD, 정책에서 검증
@@ -10,4 +10,9 @@ export class KpiDashboardQueryDto {
 
 export class KpiTrendQueryDto extends KpiDashboardQueryDto {
   @IsOptional() @IsIn(GRANULARITIES) granularity?: string; // 기본 WEEK
+}
+
+export class KpiExportQueryDto extends KpiTrendQueryDto {
+  @IsIn(EXPORT_REPORTS) report!: string; // DASHBOARD | TREND
+  @IsOptional() @IsIn(["csv"]) format?: string; // csv만(DEC-057-3)
 }

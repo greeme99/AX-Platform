@@ -48,3 +48,26 @@ export function trendBuckets(from: Date, end: Date, g: Granularity) {
 export const inRange = (d: Date, from: Date, end: Date) => d >= from && d < end;
 // 증감 = 현재 - 직전(어느 한쪽이 null이면 null). 비율은 소수 3자리.
 export const diff = (cur: number | null, prev: number | null) => (cur === null || prev === null ? null : Math.round((cur - prev) * 1000) / 1000);
+
+// DEC-QMS-WEB-057-3. CSV 내보내기: UTF-8 BOM(엑셀이 한글을 바로 읽음)·CRLF. 수식 주입 방지로 = + - @ 탭 CR로 시작하는 문자열 앞에 '를 붙인다(음수 숫자는 그대로).
+// ponytail: 진짜 .xlsx는 라이브러리(의존성 추가)가 필요해 CSV만 낸다, 업그레이드 경로: exceljs 등 승인 후 추가.
+export const EXPORT_REPORTS = ["DASHBOARD", "TREND"] as const;
+export function csvCell(v: unknown): string {
+  if (v === null || v === undefined) return "";
+  let t = String(v);
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+  return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+}
+export const toCsv = (rows: unknown[][]) => "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+// 중첩 객체를 "a.b.c" 키의 한 줄 값 목록으로 편다.
+export function flatten(o: unknown, prefix = ""): [string, unknown][] {
+  if (o === null || typeof o !== "object" || Array.isArray(o)) return [[prefix, o]];
+  return Object.entries(o as Record<string, unknown>).flatMap(([k, v]) => flatten(v, prefix ? `${prefix}.${k}` : k));
+}
+export const dashboardCsv = (d: object) => toCsv([["metric", "value"], ...flatten(d)]);
+// 추이: 구간 행 + 현재·직전 합계 행. 열은 첫 구간의 키.
+export function trendCsv(t: { buckets: object[]; current: object; previous: object }) {
+  const rows: [string, unknown][][] = [...t.buckets.map((b) => flatten(b)), [["label", "CURRENT"], ...flatten(t.current)], [["label", "PREVIOUS"], ...flatten(t.previous)]];
+  const keys = [...new Set(rows.flatMap((r) => r.map(([k]) => k)))];
+  return toCsv([keys, ...rows.map((r) => { const m = new Map(r); return keys.map((k) => m.get(k)); })]);
+}
