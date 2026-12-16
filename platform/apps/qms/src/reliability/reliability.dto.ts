@@ -79,3 +79,9 @@ export class FieldStatsQueryDto {
   @IsOptional() @IsDateString() from?: string;
   @IsOptional() @IsDateString() to?: string;
 }
+
+export class WeibullQueryDto {
+  @IsUUID() productId!: string;
+  @IsOptional() @IsDateString() from?: string;
+  @IsOptional() @IsDateString() to?: string;
+}

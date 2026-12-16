@@ -69,3 +69,29 @@ export function fieldStats(failures: { repairMinutes: number | null; defectCode:
     byDefectCode: [...byCode].map(([defectCode, count]) => ({ defectCode, count })).sort((a, b) => b.count - a.count || (a.defectCode === null ? 1 : b.defectCode === null ? -1 : a.defectCode.localeCompare(b.defectCode))), // 동률은 코드 오름차순, 코드 없음은 마지막
   };
 }
+
+// DEC-QMS-WEB-055-3. 와이블 적합(완전 자료, 중도절단 없음): 순위 중앙값(Bernard) 회귀. F_i=(i-0.3)/(n+0.4), x=ln t, y=ln(-ln(1-F))에서 y=βx-β·lnη.
+// 가동시간 0은 로그가 정의되지 않아 제외한다. 3건 미만이거나 모든 시간이 같으면 422. B10=η·(-ln 0.9)^(1/β). ponytail: 중도절단(미고장 유닛)·최우추정·신뢰구간 없음 — 필요 시 확장.
+export const WEIBULL_MIN_FAILURES = 3;
+export type WeibullPhase = "EARLY" | "RANDOM" | "WEAROUT";
+export function weibullFit(times: number[]) {
+  const t = times.filter((v) => v > 0).sort((a, b) => a - b);
+  if (t.length < WEIBULL_MIN_FAILURES) throw new UnprocessableEntityException(`Weibull needs at least ${WEIBULL_MIN_FAILURES} failures with operatingHours > 0 (got ${t.length})`);
+  const n = t.length;
+  const x = t.map((v) => Math.log(v));
+  const y = t.map((_, i) => Math.log(-Math.log(1 - (i + 1 - 0.3) / (n + 0.4))));
+  const mx = x.reduce((a, b) => a + b, 0) / n, my = y.reduce((a, b) => a + b, 0) / n;
+  const sxx = x.reduce((a, v) => a + (v - mx) ** 2, 0);
+  if (sxx === 0) throw new UnprocessableEntityException("Weibull needs at least two different operatingHours values");
+  const sxy = x.reduce((a, v, i) => a + (v - mx) * (y[i] - my), 0), syy = y.reduce((a, v) => a + (v - my) ** 2, 0);
+  const beta = sxy / sxx;
+  const eta = Math.exp(mx - my / beta);
+  const r2 = syy === 0 ? 1 : (sxy * sxy) / (sxx * syy);
+  const r = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d;
+  return {
+    sampleSize: n,
+    beta: r(beta, 4), etaHours: r(eta, 2), rSquared: r(r2, 4),
+    b10Hours: r(eta * (-Math.log(0.9)) ** (1 / beta), 2),
+    phase: (beta < 0.95 ? "EARLY" : beta > 1.05 ? "WEAROUT" : "RANDOM") as WeibullPhase,
+  };
+}

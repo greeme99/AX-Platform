@@ -8,8 +8,8 @@ import { DefectService } from "../defect/defect.service";
 import { PlmProductClient } from "../plm/plm-product.client";
 import { PrismaService } from "../prisma/prisma";
 import { assertDifferentActor } from "../quality/quality.policy";
-import type { CreateReliabilityPlanDto, CreateReliabilityResultDto, FailureParetoQueryDto, RejectReliabilityPlanDto, ReliabilityDueQueryDto, ReliabilityPlanQueryDto, UpdateReliabilityPlanDto, CreateFieldFailureDto, FieldFailureQueryDto, FieldStatsQueryDto } from "./reliability.dto";
-import { assertUniqueItems, dueState, judgeReliability, nextDueAt, pareto, type Failure, type PlanItem, totalFailures, assertFailedAtNotFuture, fieldStats, STATS_MAX_FAILURES } from "./reliability.policy";
+import type { CreateReliabilityPlanDto, CreateReliabilityResultDto, FailureParetoQueryDto, RejectReliabilityPlanDto, ReliabilityDueQueryDto, ReliabilityPlanQueryDto, UpdateReliabilityPlanDto, CreateFieldFailureDto, FieldFailureQueryDto, FieldStatsQueryDto, WeibullQueryDto } from "./reliability.dto";
+import { assertUniqueItems, dueState, judgeReliability, nextDueAt, pareto, type Failure, type PlanItem, totalFailures, assertFailedAtNotFuture, fieldStats, STATS_MAX_FAILURES, weibullFit } from "./reliability.policy";
 
 type Tx = Prisma.TransactionClient;
 type Plan = Prisma.ReliabilityPlanGetPayload<object>;
@@ -181,5 +181,12 @@ export class ReliabilityService {
     const rows = await this.prisma.fieldFailure.findMany({ where: { companyCode: actor.companyCode, productId: q.productId, failedAt: { gte: q.from ? new Date(q.from) : undefined, lte: q.to ? endOf(q.to) : undefined } }, select: { repairMinutes: true, defectCode: true }, take: STATS_MAX_FAILURES + 1 });
     if (rows.length > STATS_MAX_FAILURES) throw new UnprocessableEntityException(`More than ${STATS_MAX_FAILURES} failures in range; narrow from/to`);
     return { productId: q.productId, from: q.from ?? null, to: q.to ?? null, totalOperatingHours: q.totalOperatingHours, ...fieldStats(rows, q.totalOperatingHours) };
+  }
+
+  // DEC-QMS-WEB-055-3. 제품·기간 현장 고장의 고장 시점 누적 가동시간으로 와이블 형상(β)·척도(η)·B10 수명을 구한다(읽기 전용).
+  async weibull(actor: ActorContext, q: WeibullQueryDto) {
+    const rows = await this.prisma.fieldFailure.findMany({ where: { companyCode: actor.companyCode, productId: q.productId, failedAt: { gte: q.from ? new Date(q.from) : undefined, lte: q.to ? endOf(q.to) : undefined } }, select: { operatingHours: true }, take: STATS_MAX_FAILURES + 1 });
+    if (rows.length > STATS_MAX_FAILURES) throw new UnprocessableEntityException(`More than ${STATS_MAX_FAILURES} failures in range; narrow from/to`);
+    return { productId: q.productId, from: q.from ?? null, to: q.to ?? null, failureCount: rows.length, excludedZeroHours: rows.filter((r) => r.operatingHours <= 0).length, ...weibullFit(rows.map((r) => r.operatingHours)) };
   }
 }
