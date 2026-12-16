@@ -144,4 +144,7 @@ PFMEA 위험 조회(RPN·심각도 우선·임계값·관리계획 연결 집계
 PFMEA 조치 추적(등록 검증·완료 재평가·동시 완료·취소·위험 조회 반영). Mock PLM 연계 API(4071)에서 실행: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/pfmea-action-e2e.mjs`
 
 ## pfmea-feedback-e2e (DEC-QMS-WEB-054-3)
-PFMEA 불량·NCR 피드백(연결 검증·중복·권한, NCR 단위 집계·재검토 제안). Mock PLM 연계 API(4071)에서 실행: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/pfmea-action-e2e.mjs`
+PFMEA 불량·NCR 피드백(연결 검증·중복·권한, NCR 단위 집계·재검토 제안). Mock PLM 연계 API(4071)에서 실행: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/pfmea-feedback-e2e.mjs`
+
+## reliability-field-e2e (DEC-QMS-WEB-055-1)
+현장 고장 기록(제품·참조 검증, 미래 시각 422, 권한, 목록 필터). Mock PLM 연계 API(4071)에서 실행: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/reliability-field-e2e.mjs`

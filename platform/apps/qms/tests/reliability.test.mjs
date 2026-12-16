@@ -45,3 +45,11 @@ test("assertUniqueItems rejects duplicate itemNo", () => {
   assert.doesNotThrow(() => assertUniqueItems([{ itemNo: "T01" }, { itemNo: "T02" }]));
   assert.throws(() => assertUniqueItems([{ itemNo: "T01" }, { itemNo: "T01" }]), is422);
 });
+
+test("assertFailedAtNotFuture allows past and 5 minutes of clock skew only", async () => {
+  const { assertFailedAtNotFuture } = await import("../dist/reliability/reliability.policy.js");
+  const now = new Date("2026-12-16T00:00:00Z");
+  assertFailedAtNotFuture(new Date("2026-12-15T00:00:00Z"), now);
+  assertFailedAtNotFuture(new Date(now.getTime() + 240_000), now);
+  assert.throws(() => assertFailedAtNotFuture(new Date(now.getTime() + 301_000), now));
+});
