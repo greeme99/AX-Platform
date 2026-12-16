@@ -58,4 +58,27 @@ await step("목록: 제품·시리얼·기간 필터, 최신순, 열람 권한",
   await expect(400, call("qms.viewer", "GET", "reliability/field-failures?from=bad"), "bad from");
 });
 
-console.log(`reliability field e2e: ${passed}/2 passed`);
+await step("통계: MTBF·고장률·FIT·MTTR·코드별 건수, 0건·입력 검증·권한", async () => {
+  // 실행마다 겹치지 않는 과거 하루를 골라 그날 고장만 센다.
+  const day = new Date(Date.UTC(2000, 0, 1) + (Date.now() % 9000) * 86_400_000).toISOString().slice(0, 10);
+  const at = (h) => `${day}T${String(h).padStart(2, "0")}:00:00Z`;
+  const q = (extra = "") => `reliability/field-failures/stats?productId=${PRODUCT}&from=${day}&to=${day}&totalOperatingHours=${extra || 8000}`;
+  const empty = ok(await call("qms.viewer", "GET", q()), "stats empty");
+  assert.equal(empty.failureCount, 0); assert.equal(empty.mtbfHours, null); assert.equal(empty.mttrHours, null); assert.equal(empty.fit, 0);
+  ok(await post({ ...base, serialNo: SN(3), failedAt: at(1), repairMinutes: 60, defectCode: CODE }), "f1");
+  ok(await post({ ...base, serialNo: SN(4), failedAt: at(2), repairMinutes: 120, defectCode: CODE }), "f2");
+  ok(await post({ ...base, serialNo: SN(5), failedAt: at(3) }), "f3 no repair, no code");
+  ok(await post({ ...base, serialNo: SN(6), failedAt: at(4), repairMinutes: 30 }), "f4");
+  const st = ok(await call("qms.viewer", "GET", q()), "stats");
+  assert.equal(st.failureCount, 4); assert.equal(st.mtbfHours, 2000); assert.equal(st.failureRatePerHour, 0.0005); assert.equal(st.fit, 500000);
+  assert.equal(st.repairSamples, 3); assert.equal(st.mttrHours, 1.17);
+  assert.deepEqual(st.byDefectCode, [{ defectCode: CODE, count: 2 }, { defectCode: null, count: 2 }]);
+  assert.equal(st.totalOperatingHours, 8000);
+  const wide = ok(await call("qms.inspector", "GET", q(40000)), "inspector reads");
+  assert.equal(wide.mtbfHours, 10000);
+  for (const bad of ["0", "1000000001", "1.5", "abc"]) await expect(400, call("qms.viewer", "GET", q(bad)), `hours ${bad}`);
+  await expect(400, call("qms.viewer", "GET", `reliability/field-failures/stats?totalOperatingHours=100`), "productId required");
+  await expect(400, call("qms.viewer", "GET", `reliability/field-failures/stats?productId=${PRODUCT}`), "hours required");
+});
+
+console.log(`reliability field e2e: ${passed}/3 passed`);

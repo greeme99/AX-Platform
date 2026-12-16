@@ -53,3 +53,13 @@ test("assertFailedAtNotFuture allows past and 5 minutes of clock skew only", asy
   assertFailedAtNotFuture(new Date(now.getTime() + 240_000), now);
   assert.throws(() => assertFailedAtNotFuture(new Date(now.getTime() + 301_000), now));
 });
+
+test("fieldStats gives MTBF, failure rate, FIT and MTTR; zero failures have null MTBF and MTTR", async () => {
+  const { fieldStats } = await import("../dist/reliability/reliability.policy.js");
+  const s = fieldStats([{ repairMinutes: 60, defectCode: "A" }, { repairMinutes: 120, defectCode: "A" }, { repairMinutes: null, defectCode: null }, { repairMinutes: 30, defectCode: "B" }], 10000);
+  assert.equal(s.failureCount, 4); assert.equal(s.mtbfHours, 2500); assert.equal(s.failureRatePerHour, 0.0004); assert.equal(s.fit, 400000);
+  assert.equal(s.repairSamples, 3); assert.equal(s.mttrHours, 1.17);
+  assert.deepEqual(s.byDefectCode, [{ defectCode: "A", count: 2 }, { defectCode: "B", count: 1 }, { defectCode: null, count: 1 }]);
+  const z = fieldStats([], 500);
+  assert.equal(z.mtbfHours, null); assert.equal(z.mttrHours, null); assert.equal(z.fit, 0); assert.equal(z.failureCount, 0);
+});
