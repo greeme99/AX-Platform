@@ -1,7 +1,7 @@
 // 통합 KPI 대시보드 기간 해석과 비율 계산을 검증한다(DEC-QMS-WEB-057-1).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { diff, inRange, kpiRange, lotKpi, monthOf, trendBuckets, KPI_MAX_DAYS } from "../dist/kpi/kpi.policy.js";
+import { csvCell, dashboardCsv, diff, flatten, inRange, kpiRange, lotKpi, monthOf, toCsv, trendBuckets, trendCsv, KPI_MAX_DAYS } from "../dist/kpi/kpi.policy.js";
 
 const NOW = new Date("2026-12-16T05:00:00.000Z");
 
@@ -54,4 +54,22 @@ test("diff·inRange: null 전파, 소수 3자리, 끝은 제외", () => {
   assert.equal(diff(0.667, 0.5), 0.167); assert.equal(diff(null, 0.5), null); assert.equal(diff(0.5, null), null);
   const a = new Date("2026-12-01T00:00:00Z"); const b = new Date("2026-12-02T00:00:00Z");
   assert.equal(inRange(a, a, b), true); assert.equal(inRange(b, a, b), false);
+});
+
+test("csvCell: 수식 주입 방지·따옴표·null·음수", () => {
+  assert.equal(csvCell("=1+1"), "'=1+1"); assert.equal(csvCell("@SUM(A1)"), "'@SUM(A1)"); assert.equal(csvCell("-cmd"), "'-cmd"); assert.equal(csvCell("\tx"), "'\tx");
+  assert.equal(csvCell(-3), "-3"); assert.equal(csvCell(null), ""); assert.equal(csvCell(undefined), ""); assert.equal(csvCell(0.5), "0.5");
+  assert.equal(csvCell('a,"b"'), '"a,""b"""'); assert.equal(csvCell("a\nb"), '"a\nb"');
+});
+
+test("toCsv·flatten·dashboardCsv: BOM·CRLF·중첩 키", () => {
+  assert.equal(toCsv([["a", "b"], [1, null]]), "\uFEFFa,b\r\n1,\r\n");
+  assert.deepEqual(flatten({ x: { y: 1, z: null }, w: 2 }), [["x.y", 1], ["x.z", null], ["w", 2]]);
+  assert.equal(dashboardCsv({ inspection: { fpy: 0.5 } }), "\uFEFFmetric,value\r\ninspection.fpy,0.5\r\n");
+});
+
+test("trendCsv: 구간 행 + CURRENT·PREVIOUS, 열은 키 합집합", () => {
+  const csv = trendCsv({ buckets: [{ label: "2026-12-01", n: 1 }], current: { n: 2 }, previous: { n: 3, extra: 9 } });
+  const lines = csv.replace("\uFEFF", "").trim().split("\r\n");
+  assert.equal(lines[0], "label,n,extra"); assert.equal(lines[1], "2026-12-01,1,"); assert.equal(lines[2], "CURRENT,2,"); assert.equal(lines[3], "PREVIOUS,3,9");
 });
