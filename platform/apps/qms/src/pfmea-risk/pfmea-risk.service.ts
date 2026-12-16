@@ -114,7 +114,8 @@ export class PfmeaRiskService {
     });
   }
 
-  // 행별로 연결된 불량 코드·NCR이 최근 days일 안에 만든 NCR을 센다(같은 NCR은 한 번만). minCount 이상이면 발생도 재검토를 제안한다.
+  // 행별로 연결된 불량 코드·NCR이 최근 days일 안에 만든 NCR을 센다(같은 NCR은 한 번만). 같은 제품의 현장 고장(DEC-055)·신뢰성 시험 고장 수(연결된 불량 코드만)를 더해
+  // 근거 합계(evidenceCount)가 minCount 이상이면 발생도 재검토를 제안한다(DEC-055-4). 신뢰성 불합격 NCR은 불량 코드를 싣지 않아 이중 집계되지 않는다.
   async feedback(actor: ActorContext, pfmeaId: string, q: FeedbackQueryDto) {
     const days = q.days ?? FEEDBACK_DEFAULT_DAYS;
     const minCount = q.minCount ?? REVIEW_DEFAULT_MIN_COUNT;
@@ -126,13 +127,20 @@ export class PfmeaRiskService {
     const ncrs = codes.length || ncrIds.length
       ? await this.prisma.nonconformance.findMany({ where: { companyCode: actor.companyCode, createdAt: { gte: since }, OR: [...(ncrIds.length ? [{ id: { in: ncrIds } }] : []), ...(codes.length ? [{ defectCodes: { hasSome: codes } }] : [])] }, select: { id: true, defectCodes: true }, take: 5000 })
       : [];
+    const fieldRows = codes.length ? await this.prisma.fieldFailure.findMany({ where: { companyCode: actor.companyCode, productId: pfmea.productId, failedAt: { gte: since }, defectCode: { in: codes } }, select: { defectCode: true }, take: 5000 }) : [];
+    const testRows = codes.length ? await this.prisma.reliabilityTestResult.findMany({ where: { companyCode: actor.companyCode, productId: pfmea.productId, testedAt: { gte: since } }, select: { failures: true }, take: 5000 }) : [];
+    const testByCode = new Map<string, number>();
+    for (const t of testRows) for (const f of t.failures as unknown as { defectCode: string; count: number }[]) if (codes.includes(f.defectCode)) testByCode.set(f.defectCode, (testByCode.get(f.defectCode) ?? 0) + f.count);
     const rows = (pfmea.items as unknown as Row[]).map((r) => {
       const mine = links.filter((l) => l.rowId === r.rowId);
       const rowCodes = new Set(mine.flatMap((l) => (l.defectCode ? [l.defectCode] : [])));
       const rowNcrs = new Set(mine.flatMap((l) => (l.ncrId ? [l.ncrId] : [])));
       const observed = ncrs.filter((n) => rowNcrs.has(n.id) || n.defectCodes.some((c) => rowCodes.has(c))).length;
-      return { rowId: r.rowId, processStep: r.processStep, failureMode: r.failureMode, occurrence: r.occurrence, linkedDefectCodes: [...rowCodes].sort(), linkedNcrIds: [...rowNcrs].sort(), observedNcrCount: observed, reviewSuggested: reviewSuggested(observed, minCount) };
-    }).sort((a, b) => b.observedNcrCount - a.observedNcrCount || a.rowId.localeCompare(b.rowId));
+      const field = fieldRows.filter((f) => f.defectCode !== null && rowCodes.has(f.defectCode)).length;
+      const test = [...rowCodes].reduce((sum, c) => sum + (testByCode.get(c) ?? 0), 0);
+      const evidence = observed + field + test;
+      return { rowId: r.rowId, processStep: r.processStep, failureMode: r.failureMode, occurrence: r.occurrence, linkedDefectCodes: [...rowCodes].sort(), linkedNcrIds: [...rowNcrs].sort(), observedNcrCount: observed, fieldFailureCount: field, reliabilityFailureCount: test, evidenceCount: evidence, reviewSuggested: reviewSuggested(evidence, minCount) };
+    }).sort((a, b) => b.evidenceCount - a.evidenceCount || a.rowId.localeCompare(b.rowId));
     return { pfmeaId: pfmea.id, pfmeaNo: pfmea.pfmeaNo, revision: pfmea.revision, days, minCount, since: since.toISOString(), rows, summary: { total: rows.length, linkedRows: rows.filter((r) => r.linkedDefectCodes.length + r.linkedNcrIds.length > 0).length, reviewSuggested: rows.filter((r) => r.reviewSuggested).length } };
   }
 }
