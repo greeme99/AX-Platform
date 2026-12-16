@@ -76,3 +76,15 @@ test("first boot skips events created before process start (DEC-040)", () => {
   assert.equal(initialStatus(true, new Date("2026-12-08T09:00:01Z"), boot), "PENDING");
   assert.equal(initialStatus(false, new Date("2026-12-01T00:00:00Z"), boot), "PENDING");
 });
+
+test("subscriptionAllows keeps the legacy broadcast without rows and filters by enabled subscriptions", async () => {
+  const { subscriptionAllows, SUBSCRIBABLE_EVENTS } = await import("../dist/notification/notification.policy.js");
+  const E = "com.ax.qms.nonconformance.raised.v1";
+  assert.equal(subscriptionAllows([], E, "SLACK"), true);
+  const rows = [{ eventType: E, channel: "TELEGRAM", enabled: true }, { eventType: E, channel: "SLACK", enabled: false }];
+  assert.equal(subscriptionAllows(rows, E, "TELEGRAM"), true);
+  assert.equal(subscriptionAllows(rows, E, "SLACK"), false, "disabled");
+  assert.equal(subscriptionAllows(rows, "com.ax.qms.capa.completed.v1", "TELEGRAM"), false, "not subscribed");
+  assert.equal(subscriptionAllows([...rows, { eventType: E, channel: "SLACK", enabled: true }], E, "SLACK"), true, "any enabled subscriber is enough");
+  assert.ok(SUBSCRIBABLE_EVENTS.includes(E) && SUBSCRIBABLE_EVENTS.includes("digest.daily"));
+});

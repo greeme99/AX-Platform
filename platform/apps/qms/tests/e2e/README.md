@@ -148,3 +148,6 @@ PFMEA 불량·NCR 피드백(연결 검증·중복·권한, NCR 단위 집계·�
 
 ## reliability-field-e2e (DEC-QMS-WEB-055-1)
 현장 고장 기록(제품·참조 검증, 미래 시각 422, 권한, 목록 필터). Mock PLM 연계 API(4071)에서 실행: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/reliability-field-e2e.mjs`
+
+## notification-subscription-e2e (DEC-QMS-WEB-056-1)
+알림 구독(본인 구독 저장·검증·권한, 구독 모드 필터 SKIPPED·다른 구독자 활성화). p10-e2e와 같은 환경(Mock 수신기·짧은 폴링)에서 실행, 회사 2000만 구독 모드로 만든다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/notification-subscription-e2e.mjs`
