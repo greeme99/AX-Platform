@@ -84,4 +84,23 @@ await step("입력 검증·권한·미등록", async () => {
   await expect(400, call("qms.viewer", "GET", `pfmeas/${pfmea.id}/row-links?rowId=bad`), "bad rowId filter");
 });
 
-console.log(`pfmea feedback e2e: ${passed}/3 passed`);
+await step("현장 고장·신뢰성 시험 고장을 근거 합계에 더한다(연결된 불량 코드만)", async () => {
+  ok(await link(pfmea.id, { rowId: "R03", defectCode: D2 }), "link R03/D2 (R03 has D3 too)");
+  const before = Object.fromEntries(ok(await call("qms.viewer", "GET", `pfmeas/${pfmea.id}/feedback?minCount=3`), "before").rows.map((x) => [x.rowId, x]));
+  assert.equal(before.R03.observedNcrCount, 1, "N3 carries D2"); assert.equal(before.R03.evidenceCount, 1); assert.equal(before.R03.reviewSuggested, false);
+  const ff = (code, n) => post_ff(code, n);
+  async function post_ff(code, n) { return ok(await call(E, "POST", "reliability/field-failures", { body: { productId: PRODUCT, serialNo: `FB-${run}-${n}`, failedAt: new Date(Date.now() - 86_400_000).toISOString(), operatingHours: 500 + n, defectCode: code } }), `field ${n}`); }
+  await ff(D2, 1); await ff(D2, 2); await ff(D3, 3); // D3는 R03에만 연결, D2는 R03 연결
+  const plan = ok(await call(E, "POST", "reliability-plans", { body: { planNo: `FBP-${run}`, revision: "A", productId: PRODUCT, items: [{ itemNo: "T01", testType: "ORT", name: "고온 고습", condition: "85C/85%RH", intervalDays: 30, sampleSize: 20, allowedFailures: 5 }] } }), "plan");
+  const sub = ok(await call(E, "POST", `reliability-plans/${plan.id}/submit`, { version: plan.version }), "plan submit");
+  ok(await call("qms.approver", "POST", `reliability-plans/${plan.id}/approve`, { version: sub.version }), "plan approve");
+  ok(await call(E, "POST", `reliability-plans/${plan.id}/results`, { body: { itemNo: "T01", sampleSize: 20, failures: [{ defectCode: D2, count: 2 }] } }), "test result (pass, 2 failures)");
+  const after = Object.fromEntries(ok(await call("qms.viewer", "GET", `pfmeas/${pfmea.id}/feedback?minCount=3`), "after").rows.map((x) => [x.rowId, x]));
+  assert.equal(after.R03.observedNcrCount, 1); assert.equal(after.R03.fieldFailureCount, 3, "D2 x2 + D3 x1"); assert.equal(after.R03.reliabilityFailureCount, 2, "D2 test failures");
+  assert.equal(after.R03.evidenceCount, 6); assert.equal(after.R03.reviewSuggested, true);
+  assert.equal(after.R01.fieldFailureCount, 0, "R01 links D1 only"); assert.equal(after.R01.evidenceCount, after.R01.observedNcrCount);
+  assert.equal(after.R02.fieldFailureCount, 0, "R02 has no linked code");
+  assert.equal(ok(await call("qms.viewer", "GET", `pfmeas/${pfmea.id}/feedback?minCount=7`), "strict").rows.filter((x) => x.reviewSuggested).length, 0);
+});
+
+console.log(`pfmea feedback e2e: ${passed}/4 passed`);
