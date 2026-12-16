@@ -172,3 +172,6 @@ KPI CSV 내보내기(헤더·BOM·행·열 폭·검증·권한). 새 회사 코�
 
 ## kpi-report-e2e (DEC-QMS-WEB-057-4)
 저장 KPI 리포트(저장·검증·권한·수동 실행·CSV·보관·정기 발행·알림). 정기 발행·알림은 p10-e2e와 같은 환경(Mock 수신기·짧은 폴링, NOTIFY_DIGEST_HOUR=0)이 필요하다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/kpi-report-e2e.mjs`
+
+## integration-inbound-e2e (DEC-QMS-WEB-058-1)
+MES·ERP 수신(정규화·멱등·검증·권한·실패 보관·재처리). Lot 수신은 회사 1000의 PLM 제품을 쓰고 불량 수신은 새 회사 코드를 쓴다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/integration-inbound-e2e.mjs`
