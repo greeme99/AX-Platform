@@ -1363,6 +1363,31 @@ model KpiReportRun {
   @@schema("qms")
 }
 
+// DEC-QMS-WEB-058-1. MES·ERP 수신 이벤트(원본 보관·멱등·재처리).
+model IntegrationInboundEvent {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  source String @db.VarChar(8)
+  eventType String @map("event_type") @db.VarChar(32)
+  externalId String @map("external_id") @db.VarChar(128)
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(3)
+  payloadHash String @map("payload_hash") @db.VarChar(64)
+  payload Json
+  status String @db.VarChar(12)
+  attempts Int @default(0)
+  resultType String? @map("result_type") @db.VarChar(32)
+  resultId String? @map("result_id") @db.Uuid
+  error String? @db.VarChar(500)
+  receivedBy String @map("received_by") @db.VarChar(100)
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, source, externalId])
+  @@index([companyCode, status, receivedAt])
+  @@map("integration_inbound_events")
+  @@schema("qms")
+}
+
 // DEC-QMS-WEB-044. 4M 변경(Man·Machine·Material·Method). status: DRAFT|PENDING_APPROVAL|APPROVED|IN_IMPLEMENTATION|CLOSED|REJECTED|CANCELLED.
 // impacts: 생성 시 서버가 목록화한 영향 항목 [{ key, itemType, itemId, itemNo, revision, baseVersion?, verdict, note, newItemId, newRevision }].
 // plmChange*: PLM ECR/ECO 조회 스냅샷(연결 시점). 협력사 발생은 supplierCode에 대리 등록.
