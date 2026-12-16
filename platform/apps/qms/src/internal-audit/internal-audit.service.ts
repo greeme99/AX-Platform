@@ -167,6 +167,7 @@ export class InternalAuditPlanService {
       if (capas.some((c) => c.createdBy === actor.actorId)) throw new ForbiddenException("Whoever raised a CAPA from this audit cannot close it");
       const problem = auditNotClosable(findings, new Map(capas.map((c) => [c.id, c.status])));
       if (problem) throw new UnprocessableEntityException(problem);
+      await this.platform.event("com.ax.qms.internal-audit.closed.v1", { auditPlanId: id, companyCode: actor.companyCode }, tx);
       return { data: { status: "CLOSED", closedAt: new Date(), closedBy: actor.actorId }, action: "CLOSE", change: { before: { status: "COMPLETED" }, after: { status: "CLOSED" } } };
     });
   }

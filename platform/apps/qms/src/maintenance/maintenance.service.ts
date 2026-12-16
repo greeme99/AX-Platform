@@ -227,6 +227,7 @@ export class MaintenanceService {
       await this.event(tx, actor, asset.id, "BREAKDOWN", { note: `${breakdownNo} ${dto.symptom}`.slice(0, 2000) });
       if (dto.stopsAsset) await this.event(tx, actor, asset.id, "STATUS_CHANGED", { fromStatus: "RUNNING", toStatus: "STOPPED", note: breakdownNo });
       await this.platform.audit(actor, "CREATE", "MaintenanceBreakdown", row.id, breakdownNo, tx, { after: { stopsAsset: dto.stopsAsset, ncrId: dto.ncrId, capaId: dto.capaId } });
+      await this.platform.event("com.ax.qms.maintenance-breakdown.reported.v1", { breakdownId: row.id, breakdownNo, companyCode: actor.companyCode }, tx);
       return row;
     });
   }

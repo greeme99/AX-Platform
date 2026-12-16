@@ -6,7 +6,7 @@ import { PrismaService } from "../prisma/prisma";
 import { loadDue } from "../reliability/reliability.service";
 import { countTrainingIssues } from "../training/training.service";
 import { enabledChannels, loadNotifyConfig, sendChannel } from "./notification.channels";
-import { baseUrl, buildDigest, buildEscalation, buildMessage, type Channel, digestKey, ESCALATION_EVENT, escalationKey, escalationLevel, type EscalationKind, initialStatus, nextDelayMs, sanitizeError, subscriptionAllows } from "./notification.policy";
+import { baseUrl, buildCertExpiry, buildDigest, buildEscalation, buildMessage, type Channel, CERT_EXPIRY_EVENT, certKey, certState, digestKey, ESCALATION_EVENT, escalationKey, escalationLevel, type EscalationKind, initialStatus, nextDelayMs, sanitizeError, subscriptionAllows } from "./notification.policy";
 
 const WINDOW_MS = 7 * 86_400_000;
 const LEASE_MS = 120_000; // 선점한 행이 죽은 프로세스에 묶이지 않도록 하는 시간 제한
@@ -37,6 +37,7 @@ export class NotificationRelay {
       await this.scanOutbox(channels);
       await this.scanDigest(channels);
       await this.scanEscalation(channels);
+      await this.scanCertExpiry(channels);
       await this.deliver(channels);
     } catch (error) {
       this.logger.error(`Notification tick failed: ${sanitizeError(error)}`);
@@ -114,6 +115,26 @@ export class NotificationRelay {
         if (level === 0) return [];
         const message = buildEscalation(item.kind, level, overdue, { id: item.id, capaId: item.capaId }, base);
         return chans.map((channel) => ({ id: uuidv7(), companyCode: company, key: escalationKey(item.kind, item.id, level), eventType: ESCALATION_EVENT, channel, nextAttemptAt: now, recordRef: item.id, message }));
+      });
+      if (data.length) await this.prisma.notificationDelivery.createMany({ data, skipDuplicates: true });
+    }
+  }
+
+  // DEC-QMS-WEB-056-3. 협력사 인증서 만료 알림. 구독(supplier.certificate.expiry)을 켠 회사·채널만(옵트인), 임박·만료 단계별 한 번씩.
+  private async scanCertExpiry(channels: Channel[]) {
+    const subs = await this.prisma.notificationSubscription.findMany({ where: { eventType: CERT_EXPIRY_EVENT, enabled: true, channel: { in: channels } }, select: { companyCode: true, channel: true } });
+    if (!subs.length) return;
+    const byCompany = new Map<string, Channel[]>();
+    for (const s of subs) byCompany.set(s.companyCode, [...(byCompany.get(s.companyCode) ?? []), s.channel as Channel]);
+    const now = new Date(); const base = baseUrl(); const today = new Date(localDate(now));
+    const horizon = new Date(today.getTime() + 30 * 86_400_000);
+    for (const [company, chans] of byCompany) {
+      const certs = await this.prisma.supplierCertificate.findMany({ where: { companyCode: company, expiresOn: { lte: horizon } }, select: { id: true, supplierId: true, standard: true, expiresOn: true }, orderBy: { expiresOn: "asc" }, take: 200 });
+      const data = certs.flatMap((c) => {
+        const state = certState(c.expiresOn, today);
+        if (!state) return [];
+        const message = buildCertExpiry(state, c, base);
+        return chans.map((channel) => ({ id: uuidv7(), companyCode: company, key: certKey(c.id, state), eventType: CERT_EXPIRY_EVENT, channel, nextAttemptAt: now, recordRef: c.id, message }));
       });
       if (data.length) await this.prisma.notificationDelivery.createMany({ data, skipDuplicates: true });
     }

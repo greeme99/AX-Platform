@@ -58,6 +58,7 @@ export class PfmeaRiskService {
       if (!(pfmea.items as unknown as Row[]).some((r) => r.rowId === dto.rowId)) throw new UnprocessableEntityException(`rowId ${dto.rowId} is not in the PFMEA`);
       const row = await tx.pfmeaAction.create({ data: { id: uuidv7(), companyCode: actor.companyCode, pfmeaId, rowId: dto.rowId, description: dto.description, ownerId: dto.ownerId, dueDate: due, createdBy: actor.actorId } });
       await this.platform.audit(actor, "CREATE", "PfmeaAction", row.id, `${pfmea.pfmeaNo}/${dto.rowId}`, tx, { after: { rowId: dto.rowId, ownerId: dto.ownerId, dueDate: dto.dueDate } });
+      await this.platform.event("com.ax.qms.pfmea-action.created.v1", { pfmeaActionId: row.id, pfmeaId, companyCode: actor.companyCode }, tx);
       return row;
     });
   }
