@@ -6,7 +6,7 @@ import { PrismaService } from "../prisma/prisma";
 import { loadDue } from "../reliability/reliability.service";
 import { countTrainingIssues } from "../training/training.service";
 import { enabledChannels, loadNotifyConfig, sendChannel } from "./notification.channels";
-import { baseUrl, buildDigest, buildMessage, type Channel, digestKey, initialStatus, nextDelayMs, sanitizeError, subscriptionAllows } from "./notification.policy";
+import { baseUrl, buildDigest, buildEscalation, buildMessage, type Channel, digestKey, ESCALATION_EVENT, escalationKey, escalationLevel, type EscalationKind, initialStatus, nextDelayMs, sanitizeError, subscriptionAllows } from "./notification.policy";
 
 const WINDOW_MS = 7 * 86_400_000;
 const LEASE_MS = 120_000; // 선점한 행이 죽은 프로세스에 묶이지 않도록 하는 시간 제한
@@ -36,6 +36,7 @@ export class NotificationRelay {
     try {
       await this.scanOutbox(channels);
       await this.scanDigest(channels);
+      await this.scanEscalation(channels);
       await this.deliver(channels);
     } catch (error) {
       this.logger.error(`Notification tick failed: ${sanitizeError(error)}`);
@@ -91,6 +92,30 @@ export class NotificationRelay {
       const allowed = channels.filter((channel) => subscriptionAllows(subs, "digest.daily", channel));
       if (text && allowed.length) await this.prisma.notificationDelivery.createMany({ data: allowed.map((channel) => ({ id: uuidv7(), companyCode: company, key, eventType: "digest.daily", channel, nextAttemptAt: now, message: text })), skipDuplicates: true });
       this.digestDone.add(key);
+    }
+  }
+
+  // DEC-QMS-WEB-056-2. 에스컬레이션 구독을 켠 회사·채널만 대상(옵트인). 기한을 최소 임계일 이상 넘긴 열린 CAPA 조치·품질 조치를 단계별로 한 번씩 알린다.
+  private async scanEscalation(channels: Channel[]) {
+    const subs = await this.prisma.notificationSubscription.findMany({ where: { eventType: ESCALATION_EVENT, enabled: true, channel: { in: channels } }, select: { companyCode: true, channel: true }, distinct: ["companyCode", "channel"] });
+    if (!subs.length) return;
+    const byCompany = new Map<string, Channel[]>();
+    for (const s of subs) byCompany.set(s.companyCode, [...(byCompany.get(s.companyCode) ?? []), s.channel as Channel]);
+    const days = this.config.escalationDays; const now = new Date(); const base = baseUrl();
+    const today = new Date(localDate(now));
+    const cutoff = new Date(today.getTime() - days[0] * 86_400_000);
+    for (const [company, chans] of byCompany) {
+      const capa = await this.prisma.capaAction.findMany({ where: { capa: { companyCode: company }, status: { in: ["OPEN", "IN_PROGRESS"] }, dueDate: { lte: cutoff } }, select: { id: true, capaId: true, dueDate: true }, orderBy: { dueDate: "asc" }, take: 200 });
+      const quality = await this.prisma.qualityAction.findMany({ where: { companyCode: company, status: "OPEN", dueDate: { lte: cutoff } }, select: { id: true, dueDate: true }, orderBy: { dueDate: "asc" }, take: 200 });
+      const items = [...capa.map((a) => ({ kind: "CAPA_ACTION" as EscalationKind, id: a.id, capaId: a.capaId, dueDate: a.dueDate })), ...quality.map((a) => ({ kind: "QUALITY_ACTION" as EscalationKind, id: a.id, capaId: undefined, dueDate: a.dueDate }))];
+      const data = items.flatMap((item) => {
+        const overdue = Math.floor((today.getTime() - item.dueDate.getTime()) / 86_400_000);
+        const level = escalationLevel(overdue, days);
+        if (level === 0) return [];
+        const message = buildEscalation(item.kind, level, overdue, { id: item.id, capaId: item.capaId }, base);
+        return chans.map((channel) => ({ id: uuidv7(), companyCode: company, key: escalationKey(item.kind, item.id, level), eventType: ESCALATION_EVENT, channel, nextAttemptAt: now, recordRef: item.id, message }));
+      });
+      if (data.length) await this.prisma.notificationDelivery.createMany({ data, skipDuplicates: true });
     }
   }
 

@@ -31,7 +31,8 @@ const EVENTS: Record<string, { label: string; idField: string; path: string; sta
   "com.ax.qms.complaint.reopened.v1": { label: "고객 불만 재오픈", idField: "complaintId", path: "complaints", status: "재오픈" },
 };
 // DEC-QMS-WEB-056-1. 구독 가능한 이벤트(알림 메시지가 있는 이벤트 + 일일 요약).
-export const SUBSCRIBABLE_EVENTS = [...Object.keys(EVENTS), "digest.daily"];
+export const ESCALATION_EVENT = "escalation.overdue";
+export const SUBSCRIBABLE_EVENTS = [...Object.keys(EVENTS), "digest.daily", ESCALATION_EVENT];
 export const MAX_SUBSCRIPTION_ITEMS = 50;
 // 구독 행이 없으면 기존 방식(모두 허용). 있으면 그 이벤트×채널에 활성 구독이 하나라도 있어야 보낸다.
 export const subscriptionAllows = (rows: { eventType: string; channel: string; enabled: boolean }[], eventType: string, channel: string) =>
@@ -73,4 +74,24 @@ export function sanitizeError(error: unknown, secrets: (string | undefined)[] = 
   for (const s of secrets) if (s) text = text.split(s).join("[redacted]");
   text = text.replace(/https?:\/\/\S+/gi, "[url]").replace(/bot\d+:[A-Za-z0-9_-]+/g, "bot[redacted]");
   return text.slice(0, 200);
+}
+
+// DEC-QMS-WEB-056-2. 에스컬레이션: 열린 조치가 기한을 넘긴 일수가 단계 임계(기본 1·7·14일)에 닿을 때마다 그 단계 알림을 한 번만 보낸다.
+// 발송 기록 키(escalation:<종류>:<ID>:L<단계>)×채널 유니크라 폴링을 반복해도 중복되지 않고, 단계가 오르면 새 알림이 나간다. 구독(escalation.overdue)을 켠 회사만 대상(옵트인).
+export const ESCALATION_DEFAULT_DAYS = [1, 7, 14];
+export type EscalationKind = "CAPA_ACTION" | "QUALITY_ACTION";
+// 쉼표 목록(오름차순 양의 정수, 최대 5개, 중복 불가)만 받고 잘못되면 기본값.
+export function parseEscalationDays(raw: string | undefined): number[] {
+  if (!raw?.trim()) return [...ESCALATION_DEFAULT_DAYS];
+  const days = raw.split(",").map((v) => Number(v.trim()));
+  const valid = days.length <= 5 && days.every((d, i) => Number.isInteger(d) && d >= 1 && d <= 365 && (i === 0 || d > days[i - 1]));
+  return valid ? days : [...ESCALATION_DEFAULT_DAYS];
+}
+// 기한 초과 일수 이하인 임계의 개수 = 단계(0이면 대상 아님).
+export const escalationLevel = (daysOverdue: number, days: number[]) => days.filter((d) => daysOverdue >= d).length;
+export const escalationKey = (kind: EscalationKind, id: string, level: number) => `escalation:${kind}:${id}:L${level}`;
+export function buildEscalation(kind: EscalationKind, level: number, daysOverdue: number, ids: { id: string; capaId?: string }, base: string): string {
+  const label = kind === "CAPA_ACTION" ? "CAPA 조치" : "품질 조치";
+  const link = kind === "CAPA_ACTION" && ids.capaId ? `${base}/capas/${ids.capaId}` : `${base}/actions/${ids.id}`;
+  return `[AX-QMS] 에스컬레이션 ${level}단계 | ${label} 기한 ${daysOverdue}일 초과 | 기록: ${ids.id} | ${link}`;
 }
