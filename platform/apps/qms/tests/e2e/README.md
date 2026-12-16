@@ -151,3 +151,6 @@ PFMEA 불량·NCR 피드백(연결 검증·중복·권한, NCR 단위 집계·�
 
 ## notification-subscription-e2e (DEC-QMS-WEB-056-1)
 알림 구독(본인 구독 저장·검증·권한, 구독 모드 필터 SKIPPED·다른 구독자 활성화). p10-e2e와 같은 환경(Mock 수신기·짧은 폴링)에서 실행, 회사 2000만 구독 모드로 만든다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/notification-subscription-e2e.mjs`
+
+## notification-escalation-e2e (DEC-QMS-WEB-056-2)
+알림 에스컬레이션(기한 초과 CAPA 조치의 단계별 1회 통지·중복 0·구독 없는 회사 제외). p10-e2e와 같은 환경(Mock 수신기·짧은 폴링)에서 실행, 회사 3000만 에스컬레이션을 켠다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/notification-escalation-e2e.mjs`. 구독 E2E는 실행마다 새 회사 코드를 쓴다.

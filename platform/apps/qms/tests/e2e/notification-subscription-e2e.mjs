@@ -1,5 +1,5 @@
 // 알림 구독(DEC-QMS-WEB-056-1): 본인 구독 저장·검증·권한, 구독 모드에서 이벤트×채널 필터(SKIPPED)와 다른 구독자 활성화를 실 PostgreSQL·OIDC 모드 API와 Mock 수신기로 검증한다.
-// p10-e2e와 같은 환경(NOTIFY_* Mock 4051, 짧은 폴링)에서 돌리며, 다른 E2E에 영향이 없도록 별도 회사(2000)만 구독 모드로 만든다. 실행 방법은 tests/e2e/README.md.
+// p10-e2e와 같은 환경(NOTIFY_* Mock 4051, 짧은 폴링)에서 돌리며, 다른 E2E에 영향이 없도록 별도 회사(실행마다 새 코드)만 구독 모드로 만든다. 실행 방법은 tests/e2e/README.md.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 
@@ -7,7 +7,7 @@ const API = process.env.QMS_API ?? "http://127.0.0.1:4071/api/v1";
 const IDP = process.env.MOCK_IDP ?? "http://127.0.0.1:8081";
 const tokens = {};
 const token = async (user, company) => (tokens[`${user}@${company}`] ??= (await (await fetch(`${IDP}/__token?user=${user}&company=${company}`)).json()).access_token);
-const CO = "2000";
+const CO = `S${Date.now().toString(36)}`; // 실행마다 새 회사: 재실행 가능
 async function call(user, method, path, { body } = {}) {
   const headers = { authorization: `Bearer ${await token(user, CO)}` };
   if (body) headers["content-type"] = "application/json";

@@ -88,3 +88,17 @@ test("subscriptionAllows keeps the legacy broadcast without rows and filters by 
   assert.equal(subscriptionAllows([...rows, { eventType: E, channel: "SLACK", enabled: true }], E, "SLACK"), true, "any enabled subscriber is enough");
   assert.ok(SUBSCRIBABLE_EVENTS.includes(E) && SUBSCRIBABLE_EVENTS.includes("digest.daily"));
 });
+
+test("escalation levels follow the day thresholds and keys are stable per level", async () => {
+  const { parseEscalationDays, escalationLevel, escalationKey, buildEscalation } = await import("../dist/notification/notification.policy.js");
+  assert.deepEqual(parseEscalationDays(undefined), [1, 7, 14]);
+  assert.deepEqual(parseEscalationDays("2, 5,30"), [2, 5, 30]);
+  for (const bad of ["7,1", "0,5", "1,1", "a", "1,2,3,4,5,6", "1.5", "400"]) assert.deepEqual(parseEscalationDays(bad), [1, 7, 14], bad);
+  const d = [1, 7, 14];
+  assert.deepEqual([0, 1, 6, 7, 13, 14, 90].map((n) => escalationLevel(n, d)), [0, 1, 1, 2, 2, 3, 3]);
+  assert.equal(escalationKey("CAPA_ACTION", "abc", 2), "escalation:CAPA_ACTION:abc:L2");
+  assert.notEqual(escalationKey("CAPA_ACTION", "abc", 1), escalationKey("CAPA_ACTION", "abc", 2));
+  const m = buildEscalation("CAPA_ACTION", 3, 20, { id: "act-1", capaId: "capa-1" }, "http://web");
+  assert.ok(m.includes("에스컬레이션 3단계") && m.includes("20일 초과") && m.includes("http://web/capas/capa-1") && m.includes("act-1"));
+  assert.ok(buildEscalation("QUALITY_ACTION", 1, 1, { id: "q1" }, "http://web").includes("http://web/actions/q1"));
+});
