@@ -81,4 +81,24 @@ await step("통계: MTBF·고장률·FIT·MTTR·코드별 건수, 0건·입력 �
   await expect(400, call("qms.viewer", "GET", `reliability/field-failures/stats?productId=${PRODUCT}`), "hours required");
 });
 
-console.log(`reliability field e2e: ${passed}/3 passed`);
+await step("와이블: β·η·B10 계산, 3건 미만·입력 검증·권한", async () => {
+  const day = new Date(Date.UTC(2000, 0, 1) + (Date.now() % 9000) * 86_400_000).toISOString().slice(0, 10);
+  const W = (extra = "") => `reliability/field-failures/weibull?productId=${PRODUCT}&from=${day}&to=${day}${extra}`;
+  await expect(422, call("qms.viewer", "GET", W()), "no failures");
+  const n = 6;
+  const hours = Array.from({ length: n }, (_, i) => Math.round(1000 * (-Math.log(1 - (i + 0.7) / (n + 0.4))) ** 0.5));
+  for (const [i, h] of hours.slice(0, 2).entries()) ok(await post({ ...base, serialNo: SN(10 + i), failedAt: `${day}T0${i}:00:00Z`, operatingHours: h }), `w${i}`);
+  await expect(422, call("qms.viewer", "GET", W()), "two failures");
+  for (const [i, h] of hours.slice(2).entries()) ok(await post({ ...base, serialNo: SN(20 + i), failedAt: `${day}T1${i}:00:00Z`, operatingHours: h }), `w${i + 2}`);
+  ok(await post({ ...base, serialNo: SN(30), failedAt: `${day}T20:00:00Z`, operatingHours: 0 }), "zero hours");
+  const w = ok(await call("qms.viewer", "GET", W()), "weibull");
+  assert.equal(w.failureCount, 7); assert.equal(w.excludedZeroHours, 1); assert.equal(w.sampleSize, 6);
+  assert.ok(Math.abs(w.beta - 2) < 0.15, `beta ${w.beta}`); assert.ok(Math.abs(w.etaHours - 1000) < 60, `eta ${w.etaHours}`);
+  assert.ok(w.rSquared > 0.99); assert.equal(w.phase, "WEAROUT");
+  assert.ok(Math.abs(w.b10Hours - 325) < 40, `b10 ${w.b10Hours}`);
+  assert.equal(ok(await call("qms.inspector", "GET", W()), "inspector reads").sampleSize, 6);
+  await expect(400, call("qms.viewer", "GET", "reliability/field-failures/weibull"), "productId required");
+  await expect(400, call("qms.viewer", "GET", W("&from=bad")), "bad from");
+});
+
+console.log(`reliability field e2e: ${passed}/4 passed`);
