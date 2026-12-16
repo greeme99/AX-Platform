@@ -8,8 +8,8 @@ import { DefectService } from "../defect/defect.service";
 import { PlmProductClient } from "../plm/plm-product.client";
 import { PrismaService } from "../prisma/prisma";
 import { assertDifferentActor } from "../quality/quality.policy";
-import type { CreateReliabilityPlanDto, CreateReliabilityResultDto, FailureParetoQueryDto, RejectReliabilityPlanDto, ReliabilityDueQueryDto, ReliabilityPlanQueryDto, UpdateReliabilityPlanDto, CreateFieldFailureDto, FieldFailureQueryDto } from "./reliability.dto";
-import { assertUniqueItems, dueState, judgeReliability, nextDueAt, pareto, type Failure, type PlanItem, totalFailures, assertFailedAtNotFuture } from "./reliability.policy";
+import type { CreateReliabilityPlanDto, CreateReliabilityResultDto, FailureParetoQueryDto, RejectReliabilityPlanDto, ReliabilityDueQueryDto, ReliabilityPlanQueryDto, UpdateReliabilityPlanDto, CreateFieldFailureDto, FieldFailureQueryDto, FieldStatsQueryDto } from "./reliability.dto";
+import { assertUniqueItems, dueState, judgeReliability, nextDueAt, pareto, type Failure, type PlanItem, totalFailures, assertFailedAtNotFuture, fieldStats, STATS_MAX_FAILURES } from "./reliability.policy";
 
 type Tx = Prisma.TransactionClient;
 type Plan = Prisma.ReliabilityPlanGetPayload<object>;
@@ -174,5 +174,12 @@ export class ReliabilityService {
   // 고장 시각 내림차순 최대 200건. 기간 끝이 날짜만이면 그날 끝까지 포함한다.
   async listFieldFailures(actor: ActorContext, q: FieldFailureQueryDto) {
     return this.prisma.fieldFailure.findMany({ where: { companyCode: actor.companyCode, productId: q.productId, serialNo: q.serialNo, failedAt: { gte: q.from ? new Date(q.from) : undefined, lte: q.to ? endOf(q.to) : undefined } }, orderBy: [{ failedAt: "desc" }, { id: "desc" }], take: 200 });
+  }
+
+  // DEC-QMS-WEB-055-2. 제품·기간의 현장 고장으로 MTBF·고장률·FIT·MTTR을 계산한다. 총 가동시간은 호출자가 넣는다(보유 대수×기간 등, 서버는 모른다).
+  async fieldStats(actor: ActorContext, q: FieldStatsQueryDto) {
+    const rows = await this.prisma.fieldFailure.findMany({ where: { companyCode: actor.companyCode, productId: q.productId, failedAt: { gte: q.from ? new Date(q.from) : undefined, lte: q.to ? endOf(q.to) : undefined } }, select: { repairMinutes: true, defectCode: true }, take: STATS_MAX_FAILURES + 1 });
+    if (rows.length > STATS_MAX_FAILURES) throw new UnprocessableEntityException(`More than ${STATS_MAX_FAILURES} failures in range; narrow from/to`);
+    return { productId: q.productId, from: q.from ?? null, to: q.to ?? null, totalOperatingHours: q.totalOperatingHours, ...fieldStats(rows, q.totalOperatingHours) };
   }
 }

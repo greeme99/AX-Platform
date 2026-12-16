@@ -72,3 +72,10 @@ export class FieldFailureQueryDto {
   @IsOptional() @IsDateString() from?: string;
   @IsOptional() @IsDateString() to?: string;
 }
+
+export class FieldStatsQueryDto {
+  @IsUUID() productId!: string;
+  @Type(() => Number) @IsInt() @Min(1) @Max(1_000_000_000) totalOperatingHours!: number;
+  @IsOptional() @IsDateString() from?: string;
+  @IsOptional() @IsDateString() to?: string;
+}

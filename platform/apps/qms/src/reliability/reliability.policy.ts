@@ -48,3 +48,24 @@ export function pareto(rows: { failures: Failure[] }[]): { defectCode: string; c
 export function assertFailedAtNotFuture(failedAt: Date, now: Date) {
   if (failedAt.getTime() > now.getTime() + 300_000) throw new UnprocessableEntityException("failedAt cannot be in the future");
 }
+
+// DEC-QMS-WEB-055-2. 현장 고장 기간 통계(점추정). MTBF=총 가동시간÷고장 수(고장 0건이면 null), 고장률=고장 수÷총 가동시간, FIT=10^9시간당 고장 수,
+// MTTR=수리시간이 있는 고장의 평균(시간, 없으면 null). ponytail: 신뢰구간 없음, 지수분포(상수 고장률) 가정 — 필요 시 카이제곱 하한·상한으로 확장.
+export const TOTAL_HOURS_MAX = 1_000_000_000;
+export const STATS_MAX_FAILURES = 5000;
+const round2 = (v: number) => Math.round(v * 100) / 100;
+export function fieldStats(failures: { repairMinutes: number | null; defectCode: string | null }[], totalHours: number) {
+  const n = failures.length;
+  const repairs = failures.filter((f): f is { repairMinutes: number; defectCode: string | null } => f.repairMinutes !== null);
+  const byCode = new Map<string | null, number>();
+  for (const f of failures) byCode.set(f.defectCode, (byCode.get(f.defectCode) ?? 0) + 1);
+  return {
+    failureCount: n,
+    mtbfHours: n ? round2(totalHours / n) : null,
+    failureRatePerHour: n / totalHours,
+    fit: round2((n / totalHours) * 1e9),
+    mttrHours: repairs.length ? round2(repairs.reduce((s, f) => s + f.repairMinutes, 0) / repairs.length / 60) : null,
+    repairSamples: repairs.length,
+    byDefectCode: [...byCode].map(([defectCode, count]) => ({ defectCode, count })).sort((a, b) => b.count - a.count || (a.defectCode === null ? 1 : b.defectCode === null ? -1 : a.defectCode.localeCompare(b.defectCode))), // 동률은 코드 오름차순, 코드 없음은 마지막
+  };
+}
