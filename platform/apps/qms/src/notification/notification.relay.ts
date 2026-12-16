@@ -6,7 +6,7 @@ import { PrismaService } from "../prisma/prisma";
 import { loadDue } from "../reliability/reliability.service";
 import { countTrainingIssues } from "../training/training.service";
 import { enabledChannels, loadNotifyConfig, sendChannel } from "./notification.channels";
-import { baseUrl, buildDigest, buildMessage, type Channel, digestKey, initialStatus, nextDelayMs, sanitizeError } from "./notification.policy";
+import { baseUrl, buildDigest, buildMessage, type Channel, digestKey, initialStatus, nextDelayMs, sanitizeError, subscriptionAllows } from "./notification.policy";
 
 const WINDOW_MS = 7 * 86_400_000;
 const LEASE_MS = 120_000; // 선점한 행이 죽은 프로세스에 묶이지 않도록 하는 시간 제한
@@ -60,7 +60,11 @@ export class NotificationRelay {
         const company = e.payload?.data?.companyCode;
         return msg ? [{ id: uuidv7(), companyCode: typeof company === "string" ? company.slice(0, 32) : null, key: `outbox:${e.id}`, eventType: e.type, channel, status: initialStatus(fresh, e.created_at, this.bootAt), nextAttemptAt: now, recordRef: msg.recordRef, message: msg.text }] : [];
       });
-      if (data.length) await this.prisma.notificationDelivery.createMany({ data, skipDuplicates: true });
+      // DEC-QMS-WEB-056-1. 구독 모드인 회사는 활성 구독이 없는 이벤트×채널을 SKIPPED로 남긴다(다시 스캔되지 않도록 기록은 만든다).
+      const companies = [...new Set(data.flatMap((d) => (d.companyCode ? [d.companyCode] : [])))];
+      const subs = companies.length ? await this.prisma.notificationSubscription.findMany({ where: { companyCode: { in: companies } }, select: { companyCode: true, eventType: true, channel: true, enabled: true } }) : [];
+      const gated = data.map((d) => (d.companyCode && !subscriptionAllows(subs.filter((x) => x.companyCode === d.companyCode), d.eventType, d.channel) ? { ...d, status: "SKIPPED" } : d));
+      if (gated.length) await this.prisma.notificationDelivery.createMany({ data: gated, skipDuplicates: true });
     }
   }
 
@@ -83,7 +87,9 @@ export class NotificationRelay {
       const reliabilityOverdue = (await loadDue(this.prisma, company, now)).filter((r) => r.dueState === "OVERDUE").length;
       const trainingIssues = await countTrainingIssues(this.prisma, company, now);
       const text = buildDigest({ actionOverdue, capaActionOverdue, calibrationSoon, calibrationExpired, reliabilityOverdue, trainingIssues }, baseUrl());
-      if (text) await this.prisma.notificationDelivery.createMany({ data: channels.map((channel) => ({ id: uuidv7(), companyCode: company, key, eventType: "digest.daily", channel, nextAttemptAt: now, message: text })), skipDuplicates: true });
+      const subs = await this.prisma.notificationSubscription.findMany({ where: { companyCode: company }, select: { eventType: true, channel: true, enabled: true } });
+      const allowed = channels.filter((channel) => subscriptionAllows(subs, "digest.daily", channel));
+      if (text && allowed.length) await this.prisma.notificationDelivery.createMany({ data: allowed.map((channel) => ({ id: uuidv7(), companyCode: company, key, eventType: "digest.daily", channel, nextAttemptAt: now, message: text })), skipDuplicates: true });
       this.digestDone.add(key);
     }
   }

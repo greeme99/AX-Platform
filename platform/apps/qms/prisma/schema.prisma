@@ -1307,6 +1307,23 @@ model FieldFailure {
   @@schema("qms")
 }
 
+// DEC-QMS-WEB-056-1. 알림 구독(사용자×이벤트×채널). Slack·Telegram은 공유 채널이라 "이 채널이 이 이벤트를 받을지"를 회사 구독 합집합으로 정한다.
+// 회사에 구독 행이 하나도 없으면 기존 방식(설정된 모든 이벤트 전송), 하나라도 있으면 구독 모드(활성 구독이 있는 이벤트×채널만 전송, 나머지는 SKIPPED).
+model NotificationSubscription {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  userId String @map("user_id") @db.VarChar(100)
+  eventType String @map("event_type") @db.VarChar(200)
+  channel String @db.VarChar(16)
+  enabled Boolean
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, userId, eventType, channel])
+  @@index([companyCode, eventType, channel])
+  @@map("notification_subscriptions")
+  @@schema("qms")
+}
+
 // DEC-QMS-WEB-044. 4M 변경(Man·Machine·Material·Method). status: DRAFT|PENDING_APPROVAL|APPROVED|IN_IMPLEMENTATION|CLOSED|REJECTED|CANCELLED.
 // impacts: 생성 시 서버가 목록화한 영향 항목 [{ key, itemType, itemId, itemNo, revision, baseVersion?, verdict, note, newItemId, newRevision }].
 // plmChange*: PLM ECR/ECO 조회 스냅샷(연결 시점). 협력사 발생은 supplierCode에 대리 등록.

@@ -30,6 +30,12 @@ const EVENTS: Record<string, { label: string; idField: string; path: string; sta
   "com.ax.qms.capa.completed.v1": { label: "CAPA 완료", idField: "capaId", path: "capas", status: "완료" },
   "com.ax.qms.complaint.reopened.v1": { label: "고객 불만 재오픈", idField: "complaintId", path: "complaints", status: "재오픈" },
 };
+// DEC-QMS-WEB-056-1. 구독 가능한 이벤트(알림 메시지가 있는 이벤트 + 일일 요약).
+export const SUBSCRIBABLE_EVENTS = [...Object.keys(EVENTS), "digest.daily"];
+export const MAX_SUBSCRIPTION_ITEMS = 50;
+// 구독 행이 없으면 기존 방식(모두 허용). 있으면 그 이벤트×채널에 활성 구독이 하나라도 있어야 보낸다.
+export const subscriptionAllows = (rows: { eventType: string; channel: string; enabled: boolean }[], eventType: string, channel: string) =>
+  rows.length === 0 || rows.some((r) => r.enabled && r.eventType === eventType && r.channel === channel);
 // 판정 값은 허용 목록만 노출한다(자유 텍스트 유입 방지).
 const DECISIONS = new Set(["PASS", "FAIL", "CONDITIONAL", "PENDING"]);
 
