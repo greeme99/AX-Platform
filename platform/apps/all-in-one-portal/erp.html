@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AX-EP | AX-ERP 관제 &amp; AI Copilot</title>
+    <link rel="stylesheet" href="./styles.css?v=3" />
+    <style>
+      .erp-wrap { max-width: 1200px; margin: 0 auto; padding: 24px; }
+      .erp-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+      .erp-controls input { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; min-width: 240px; }
+      .erp-controls button { padding: 8px 14px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; cursor: pointer; font-weight: 600; }
+      .erp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-bottom: 18px; }
+      .erp-kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; }
+      .erp-kpi span { display: block; font-size: 12px; color: #64748b; }
+      .erp-kpi strong { display: block; font-size: 22px; margin-top: 4px; color: #0f172a; }
+      .erp-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+      .erp-card h2 { margin: 0 0 8px; font-size: 16px; }
+      .erp-err { color: #b91c1c; font-size: 13px; margin-bottom: 10px; }
+    </style>
+  </head>
+  <body>
+    <header class="platform-header">
+      <div class="brand">
+        <strong>AX-EP</strong>
+        <span>AX-ERP 관제</span>
+      </div>
+      <div class="operator">
+        <a href="./index.html" style="color:inherit;text-decoration:none;font-size:13px">← 포털 홈</a>
+      </div>
+    </header>
+
+    <main class="erp-wrap">
+      <h1 style="margin:0 0 6px;font-size:22px">AX-ERP MVP Dashboard &amp; AI Copilot</h1>
+      <p style="margin:0 0 14px;color:#64748b;font-size:13px">Rust 코어(:4020) 실시간 집계 연동 · Copilot <code>rule-based-v1</code></p>
+
+      <div class="erp-controls">
+        <input id="erpApiUrl" type="url" value="http://127.0.0.1:4020" aria-label="AX-ERP API URL" />
+        <input id="erpToken" type="password" placeholder="Keycloak Bearer JWT" aria-label="Bearer JWT" />
+        <button id="erpRefresh" type="button">조회 / 새로고침</button>
+      </div>
+      <div id="erpErr" class="erp-err"></div>
+
+      <section id="erpKpis" class="erp-grid"></section>
+
+      <section class="erp-card">
+        <h2>일일 브리핑 (AI Copilot)</h2>
+        <p id="erpBrief" style="margin:0;color:#334155;font-size:14px">토큰 입력 후 조회하세요.</p>
+      </section>
+
+      <section class="erp-card">
+        <h2>KPI / 리스크 질의</h2>
+        <form id="erpAskForm" class="erp-controls" style="margin:0">
+          <input id="erpQuestion" type="text" placeholder="예: 매출 현황 / 부족 자재 / 양품률 / 미수금" style="flex:1" required />
+          <button type="submit">질문</button>
+        </form>
+        <p id="erpAnswer" style="margin:10px 0 0;color:#0f172a;font-size:14px"></p>
+      </section>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const errEl = $("erpErr");
+      async function api(path, opts = {}) {
+        const base = $("erpApiUrl").value.trim().replace(/\/+$/, "");
+        const token = $("erpToken").value.trim();
+        const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const r = await fetch(`${base}${path}`, { ...opts, headers });
+        if (!r.ok) throw new Error(`HTTP ${r.status} ${path}`);
+        return r.json();
+      }
+      async function load() {
+        errEl.textContent = "";
+        try {
+          const [exec, scm, prod, brief] = await Promise.all([
+            api("/api/v1/dashboard/executive"),
+            api("/api/v1/dashboard/scm-control-tower"),
+            api("/api/v1/dashboard/production-control-tower"),
+            api("/api/v1/copilot/briefing"),
+          ]);
+          const cards = [
+            ["누적 매출", exec.totalRevenue],
+            ["미수 AR", exec.openArAmount],
+            ["미지급 AP", exec.openApAmount],
+            ["총 재고", exec.totalInventoryQty],
+            ["공급망 리스크", scm.riskLevel],
+            ["부족 자재", `${scm.shortageItemCount}건`],
+            ["생산 양품률", prod.qualityRatePct == null ? "-" : `${prod.qualityRatePct}%`],
+            ["오픈 CAPA", `${exec.openCapaCount}건`],
+          ];
+          $("erpKpis").innerHTML = cards.map(([k, v]) => `<div class="erp-kpi"><span>${k}</span><strong>${v}</strong></div>`).join("");
+          $("erpBrief").textContent = `[${brief.mode}] ${brief.summary}`;
+        } catch (e) {
+          errEl.textContent = `조회 실패: ${e.message}`;
+        }
+      }
+      $("erpRefresh").addEventListener("click", load);
+      $("erpAskForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          const res = await api("/api/v1/copilot/ask", {
+            method: "POST",
+            body: JSON.stringify({ question: $("erpQuestion").value.trim() }),
+          });
+          $("erpAnswer").textContent = `[${res.intent} · ${res.mode}] ${res.answer}`;
+        } catch (err) {
+          errEl.textContent = `질의 실패: ${err.message}`;
+        }
+      });
+    </script>
+  </body>
+</html>
