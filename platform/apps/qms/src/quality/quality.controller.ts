@@ -1,7 +1,7 @@
 // 승인된 OpenAPI 32개 Operation을 QMS Aggregate 서비스에 연결한다.
-import { Body, Controller, Get, Headers, Param, Patch, Post, Query, Req } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, Headers, Param, Patch, Post, Query, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/qms-auth";
-import { actorContext, RequireQmsRole } from "../auth/qms-auth";
+import { actorContext, RequireQmsRole, tokenAzp } from "../auth/qms-auth";
 import { AnalysisDto, CloseDto, CommentDto, CompleteActionDto, CompleteLotDto, ContainmentDto, CreateActionDto, CreateCapaDto, CreateLotDto, CreateNcrDto, CreateSpecificationDto, DispositionDto, EffectivenessDto, MeasurementDto, ReviewDto, UpdateCapaDto, UpdateSpecificationDto } from "./quality.dto";
 import { QualityService } from "./quality.service";
 
@@ -20,7 +20,14 @@ export class QualityController {
   @Post("inspection-specifications/:id/emergency-withdraw") @RequireQmsRole("qms:approver") withdrawSpec(@Req() r: AuthenticatedRequest, @Param("id") id: string, @Headers("if-match-version") v: string, @Body() d: CommentDto) { return this.quality.emergencyWithdrawSpecification(this.actor(r), id, v, d.comment); }
 
   @Get("inspection-lots") listLots(@Req() r: AuthenticatedRequest, @Query("status") s?: string, @Query("productId") p?: string, @Query("workCenter") w?: string) { return this.quality.listLots(this.actor(r), s, p, w); }
-  @Post("inspection-lots") @RequireQmsRole("qms:inspector") createLot(@Req() r: AuthenticatedRequest, @Body() d: CreateLotDto) { return this.quality.createLot(this.actor(r), d); }
+  @Post("inspection-lots") @RequireQmsRole("qms:inspector") createLot(@Req() r: AuthenticatedRequest, @Body() d: CreateLotDto) {
+    if (d.mesCorrelation || (d.sourceReference?.sourceSystem === "MES" && d.sourceReference?.referenceType === "PRODUCTION_RESULT")) {
+      const allowed = process.env.QMS_MES_CLIENT_AZP?.trim();
+      const token = r.headers.authorization?.startsWith("Bearer ") ? r.headers.authorization.slice(7) : undefined;
+      if (!r.claims || !allowed || !token || tokenAzp(token) !== allowed) throw new ForbiddenException("Verified MES service client is required for production-result correlation");
+    }
+    return this.quality.createLot(this.actor(r), d);
+  }
   @Get("inspection-lots/:id") getLot(@Req() r: AuthenticatedRequest, @Param("id") id: string) { return this.quality.getLot(this.actor(r), id); }
   @Post("inspection-lots/:id/start") @RequireQmsRole("qms:inspector") startLot(@Req() r: AuthenticatedRequest, @Param("id") id: string, @Headers("if-match-version") v: string, @Body() _d: CommentDto) { return this.quality.startLot(this.actor(r), id, v); }
   @Post("inspection-lots/:id/measurements") @RequireQmsRole("qms:inspector") measure(@Req() r: AuthenticatedRequest, @Param("id") id: string, @Headers("if-match-version") v: string, @Body() d: MeasurementDto) { return this.quality.measure(this.actor(r), id, v, d); }

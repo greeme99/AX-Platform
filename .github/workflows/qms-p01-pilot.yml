@@ -27,7 +27,8 @@ jobs:
       DATABASE_URL: postgresql://qms_test:qms_test@127.0.0.1:5432/qms_pilot
       AUTH_MODE: oidc
       OIDC_ISSUER: http://localhost:8081/realms/ax-enterprise
-      OIDC_ALLOWED_AZP: ax-qms-web,ax-qms-api
+      OIDC_ALLOWED_AZP: ax-qms-web,ax-qms-api,ax-mes-api
+      QMS_MES_CLIENT_AZP: ax-mes-api
     defaults:
       run:
         working-directory: platform
