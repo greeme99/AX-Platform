@@ -175,7 +175,10 @@ export class QualityService {
       let nonconformanceId: string | undefined;
       if (decision === "FAIL") { nonconformanceId = uuidv7(); await tx.nonconformance.create({ data: { id: nonconformanceId, companyCode: actor.companyCode, sourceType: "INSPECTION", severity: "MAJOR", description: `Inspection lot ${id} failed`, inspectionLotId: id, affectedReference: row.sourceReference as Prisma.InputJsonValue, raisedBy: actor.actorId } }); await this.platform.event("com.ax.qms.nonconformance.raised.v1", { nonconformanceId, inspectionLotId: id, companyCode: actor.companyCode }, tx); }
       const completed = await tx.inspectionLot.update({ where: { id }, data: { status: "COMPLETED", decision: decision as QualityDecision, conditionalAcceptanceReason: dto.conditionalAcceptanceReason, approvedExceptionReference: dto.approvedExceptionReference ? this.json(dto.approvedExceptionReference) : undefined, nonconformanceId, sampling: plan && samplingResult ? this.json({ ...plan, result: { ...samplingResult, switchingApplied: switching?.applied ?? false, severityAfter: switching?.state.severity } }) : undefined } });
-      await this.platform.audit(actor, "COMPLETE", "InspectionLot", id, undefined, tx); await this.platform.event("com.ax.qms.inspection.completed.v1", { inspectionLotId: id, decision, nonconformanceId, companyCode: actor.companyCode }, tx); return completed;
+      await this.platform.audit(actor, "COMPLETE", "InspectionLot", id, undefined, tx); await this.platform.event("com.ax.qms.inspection.completed.v1", { inspectionLotId: id, decision, nonconformanceId, companyCode: actor.companyCode,
+        // Additive source-owned evidence. Legacy consumers may ignore these fields; MES must reject their absence.
+        mesProductionResultId: completed.mesProductionResultId, mesWorkOrderId: completed.mesWorkOrderId, mesLotId: completed.mesLotId,
+        specificationId: completed.specificationId, specificationRevision: completed.specificationRevision }, tx); return completed;
     });
   }
 
