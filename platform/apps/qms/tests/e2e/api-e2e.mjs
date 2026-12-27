@@ -52,6 +52,17 @@ await step("MES 결과↔QMS 검사 상관, 동시 재전송·규격 스냅샷·
   const [a, b] = await Promise.all([call("qms.inspector", "POST", "inspection-lots", body), call("qms.inspector", "POST", "inspection-lots", body)]);
   assert.equal(a.status, 201, JSON.stringify(a.body)); assert.equal(b.status, 201, JSON.stringify(b.body)); assert.equal(a.body.id, b.body.id);
   assert.equal(a.body.specificationId, p.id); assert.equal(a.body.specificationSnapshot.characteristics[0].code, "VISUAL");
+  const partialId = `result-partial-2-${run}`;
+  const partialBody = { ...body, quantity: "4", sourceReference: { ...body.sourceReference, referenceId: partialId }, mesCorrelation: { ...body.mesCorrelation, productionResultId: partialId } };
+  const partial = ok(await call("qms.inspector", "POST", "inspection-lots", partialBody), "second partial result");
+  assert.notEqual(partial.id, a.body.id);
+  assert.equal(partial.mesWorkOrderId, body.mesCorrelation.workOrderId);
+  assert.equal(partial.mesLotId, body.mesCorrelation.lotId);
+  let revised = ok(await call("qms.engineer", "POST", "inspection-specifications", { code: `MES-${run}`, revision: "B", inspectionType: "IN_PROCESS", productId, effectiveFrom: new Date().toISOString(), characteristics: [{ code: "VISUAL-B", name: "개정 외관", valueType: "BOOLEAN", required: true }] }), "revised spec");
+  revised = ok(await call("qms.engineer", "POST", `inspection-specifications/${revised.id}/submit`, { comment: "제출" }, { version: revised.version }), "submit revision");
+  revised = ok(await call("qms.reviewer", "POST", `inspection-specifications/${revised.id}/review`, { result: "APPROVED", comment: "검토" }, { version: revised.version }), "review revision");
+  revised = ok(await call("qms.approver", "POST", `inspection-specifications/${revised.id}/activate`, { comment: "승인" }, { version: revised.version }), "activate revision");
+  assert.equal(ok(await call("qms.inspector", "GET", `inspection-lots/${a.body.id}`), "frozen original").specificationSnapshot.characteristics[0].code, "VISUAL");
   assert.equal((await call("qms.inspector", "POST", "inspection-lots", { ...body, quantity: "7" })).status, 409);
   assert.equal((await call("qms.inspector", "POST", "inspection-lots", { ...body, mesCorrelation: undefined })).status, 422);
   assert.equal((await call("qms.reviewer", "POST", "inspection-lots", body)).status, 403);
@@ -63,6 +74,9 @@ await step("MES 결과↔QMS 검사 상관, 동시 재전송·규격 스냅샷·
   assert.equal((await call("qms.inspector", "POST", `inspection-lots/${ongoing.id}/complete`, {}, { version: ongoing.version })).status, 409);
   assert.equal((await call("qms.inspector", "POST", `inspection-lots/${ongoing.id}/measurements`, { characteristicCode: "VISUAL", booleanValue: true, measuredAt: new Date().toISOString() }, { version: ongoing.version })).status, 409);
   assert.equal((await call("qms.inspector", "POST", "inspection-lots", { ...body, sourceReference: { ...body.sourceReference, referenceId: `result-2-${run}` }, mesCorrelation: { ...body.mesCorrelation, productionResultId: `result-2-${run}` } })).status, 422);
+  const revisedResultId = `result-revised-${run}`;
+  const underRevisionB = ok(await call("qms.inspector", "POST", "inspection-lots", { ...body, specificationId: revised.id, sourceReference: { ...body.sourceReference, referenceId: revisedResultId }, mesCorrelation: { ...body.mesCorrelation, productionResultId: revisedResultId } }), "new revision remains usable");
+  assert.equal(underRevisionB.specificationSnapshot.characteristics[0].code, "VISUAL-B");
   assert.equal(ok(await call("qms.inspector", "GET", `inspection-lots/${ongoing.id}`), "preserved").specificationSnapshot.characteristics[0].code, "VISUAL");
 });
 
