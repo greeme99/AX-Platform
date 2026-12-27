@@ -1,0 +1,61 @@
+name: QMS P01 synthetic HTTP E2E
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/qms-p01-pilot.yml'
+      - 'platform/apps/qms/**'
+      - 'platform/packages/auth/**'
+      - 'platform/packages/event-schema/**'
+  workflow_dispatch:
+
+jobs:
+  qms-p01:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: qms_test
+          POSTGRES_PASSWORD: qms_test
+          POSTGRES_DB: qms_pilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U qms_test -d qms_pilot"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://qms_test:qms_test@127.0.0.1:5432/qms_pilot
+      AUTH_MODE: oidc
+      OIDC_ISSUER: http://localhost:8081/realms/ax-enterprise
+      OIDC_ALLOWED_AZP: ax-qms-web,ax-qms-api
+    defaults:
+      run:
+        working-directory: platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '9.0.0'
+      - run: pnpm install --filter @ax/qms... --frozen-lockfile
+      - run: pnpm --filter @ax/auth build
+      - run: pnpm --filter @ax/qms prisma:generate
+      - run: pnpm --filter @ax/qms build
+      - name: Exercise authenticated QMS on isolated PostgreSQL
+        run: |
+          set -euo pipefail
+          cd apps/qms
+          ./node_modules/.bin/prisma db push --skip-generate
+          node tests/e2e/mock-keycloak.mjs > /tmp/qms-oidc.log 2>&1 & oidc_pid=$!
+          node dist/main.js > /tmp/qms-api.log 2>&1 & qms_pid=$!
+          trap 'kill "$oidc_pid" "$qms_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for i in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:4070/api/v1/health >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+          node tests/e2e/api-e2e.mjs
