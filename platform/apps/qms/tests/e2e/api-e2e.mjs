@@ -69,6 +69,7 @@ await step("MES 결과↔QMS 검사 상관, 동시 재전송·규격 스냅샷·
   assert.equal((await mesCreate("qms.inspector", { ...body, mesCorrelation: undefined })).status, 422);
   assert.equal((await mesCreate("qms.reviewer", body)).status, 403);
   let ongoing = ok(await call("qms.inspector", "POST", `inspection-lots/${a.body.id}/start`, { comment: "시작" }, { version: a.body.version }), "start");
+  assert.equal((await call("qms.inspector", "POST", `inspection-lots/${ongoing.id}/complete`, {}, { version: ongoing.version })).status, 422);
   ok(await call("qms.inspector", "POST", `inspection-lots/${ongoing.id}/measurements`, { characteristicCode: "VISUAL", booleanValue: true, measuredAt: new Date().toISOString() }, { version: ongoing.version }), "measure");
   ongoing = ok(await call("qms.inspector", "GET", `inspection-lots/${ongoing.id}`), "refresh");
   assert.equal((await call("qms.inspector", "POST", `inspection-specifications/${p.id}/emergency-withdraw`, { comment: "긴급 철회" }, { version: p.version })).status, 403);
