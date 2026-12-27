@@ -47,6 +47,7 @@ jobs:
       - run: pnpm --filter @ax/qms prisma:generate
       - run: pnpm --filter @ax/qms build
       - name: Preserve pre-existing lot across additive migration
+        if: github.base_ref == 'main'
         run: |
           set -euo pipefail
           psql postgresql://qms_test:qms_test@127.0.0.1:5432/postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE qms_upgrade'
