@@ -42,6 +42,30 @@ await step("역할 없는 쓰기 403", async () => {
   assert.equal((await call("qms.reviewer", "POST", "inspection-lots", { inspectionType: "INCOMING", productId, sourceReference: { sourceSystem: "ERP", referenceType: "PO", referenceId: "1" } })).status, 403);
 });
 
+await step("MES 결과↔QMS 검사 상관, 동시 재전송·규격 스냅샷·긴급 철회", async () => {
+  let p = ok(await call("qms.engineer", "POST", "inspection-specifications", { code: `MES-${run}`, revision: "A", inspectionType: "IN_PROCESS", productId, effectiveFrom: new Date().toISOString(), characteristics: [{ code: "VISUAL", name: "외관", valueType: "BOOLEAN", required: true }] }), "process spec");
+  p = ok(await call("qms.engineer", "POST", `inspection-specifications/${p.id}/submit`, { comment: "제출" }, { version: p.version }), "submit");
+  p = ok(await call("qms.reviewer", "POST", `inspection-specifications/${p.id}/review`, { result: "APPROVED", comment: "검토" }, { version: p.version }), "review");
+  p = ok(await call("qms.approver", "POST", `inspection-specifications/${p.id}/activate`, { comment: "승인" }, { version: p.version }), "activate");
+  const resultId = `result-${run}`;
+  const body = { inspectionType: "IN_PROCESS", productId, specificationId: p.id, lotNo: `LOT-${run}`, quantity: "6", sourceReference: { sourceSystem: "MES", referenceType: "PRODUCTION_RESULT", referenceId: resultId }, mesCorrelation: { productionResultId: resultId, workOrderId: `wo-${run}`, lotId: `lot-${run}` } };
+  const [a, b] = await Promise.all([call("qms.inspector", "POST", "inspection-lots", body), call("qms.inspector", "POST", "inspection-lots", body)]);
+  assert.equal(a.status, 201, JSON.stringify(a.body)); assert.equal(b.status, 201, JSON.stringify(b.body)); assert.equal(a.body.id, b.body.id);
+  assert.equal(a.body.specificationId, p.id); assert.equal(a.body.specificationSnapshot.characteristics[0].code, "VISUAL");
+  assert.equal((await call("qms.inspector", "POST", "inspection-lots", { ...body, quantity: "7" })).status, 409);
+  assert.equal((await call("qms.inspector", "POST", "inspection-lots", { ...body, mesCorrelation: undefined })).status, 422);
+  assert.equal((await call("qms.reviewer", "POST", "inspection-lots", body)).status, 403);
+  let ongoing = ok(await call("qms.inspector", "POST", `inspection-lots/${a.body.id}/start`, { comment: "시작" }, { version: a.body.version }), "start");
+  ok(await call("qms.inspector", "POST", `inspection-lots/${ongoing.id}/measurements`, { characteristicCode: "VISUAL", booleanValue: true, measuredAt: new Date().toISOString() }, { version: ongoing.version }), "measure");
+  ongoing = ok(await call("qms.inspector", "GET", `inspection-lots/${ongoing.id}`), "refresh");
+  assert.equal((await call("qms.inspector", "POST", `inspection-specifications/${p.id}/emergency-withdraw`, { comment: "긴급 철회" }, { version: p.version })).status, 403);
+  assert.equal(ok(await call("qms.approver", "POST", `inspection-specifications/${p.id}/emergency-withdraw`, { comment: "긴급 철회" }, { version: p.version }), "withdraw").status, "OBSOLETE");
+  assert.equal((await call("qms.inspector", "POST", `inspection-lots/${ongoing.id}/complete`, {}, { version: ongoing.version })).status, 409);
+  assert.equal((await call("qms.inspector", "POST", `inspection-lots/${ongoing.id}/measurements`, { characteristicCode: "VISUAL", booleanValue: true, measuredAt: new Date().toISOString() }, { version: ongoing.version })).status, 409);
+  assert.equal((await call("qms.inspector", "POST", "inspection-lots", { ...body, sourceReference: { ...body.sourceReference, referenceId: `result-2-${run}` }, mesCorrelation: { ...body.mesCorrelation, productionResultId: `result-2-${run}` } })).status, 422);
+  assert.equal(ok(await call("qms.inspector", "GET", `inspection-lots/${ongoing.id}`), "preserved").specificationSnapshot.characteristics[0].code, "VISUAL");
+});
+
 async function inspect(lotNo, value) {
   let lot = ok(await call("qms.inspector", "POST", "inspection-lots", { inspectionType: "INCOMING", productId, lotNo, quantity: "100", sourceReference: { sourceSystem: "ERP", referenceType: "PO", referenceId: `PO-${run}` } }), "create lot");
   lot = ok(await call("qms.inspector", "POST", `inspection-lots/${lot.id}/start`, { comment: "시작" }, { version: lot.version }), "start");

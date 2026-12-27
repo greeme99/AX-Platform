@@ -71,6 +71,7 @@ export interface CustomerClaimStatusPayload {
 
 export const QMS_EVENT_TYPES = {
   INSPECTION_SPECIFICATION_ACTIVATED: "com.ax.qms.inspection-specification.activated.v1",
+  INSPECTION_SPECIFICATION_WITHDRAWN: "com.ax.qms.inspection-specification.withdrawn.v1",
   INSPECTION_COMPLETED: "com.ax.qms.inspection.completed.v1",
   NONCONFORMANCE_RAISED: "com.ax.qms.nonconformance.raised.v1",
   DISPOSITION_DECIDED: "com.ax.qms.disposition.decided.v1",

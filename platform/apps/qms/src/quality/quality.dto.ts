@@ -35,13 +35,20 @@ export class ReviewDto { @IsIn(["APPROVED", "CHANGES_REQUESTED"]) result!: strin
 export class CommentDto { @IsString() @IsNotEmpty() comment!: string; }
 export class CloseDto { @IsString() @IsNotEmpty() closureReason!: string; }
 
+export class MesCorrelationDto {
+  @IsString() @IsNotEmpty() @MaxLength(128) productionResultId!: string;
+  @IsString() @IsNotEmpty() @MaxLength(128) workOrderId!: string;
+  @IsString() @IsNotEmpty() @MaxLength(128) lotId!: string;
+}
 export class CreateLotDto {
   @IsIn(["INCOMING", "IN_PROCESS", "FINAL", "OUTGOING", "CUSTOMER_RETURN"]) inspectionType!: string; @IsUUID() productId!: string; @IsOptional() @IsUUID() productRevisionId?: string;
+  @IsOptional() @IsUUID() specificationId?: string;
   @IsOptional() @IsString() lotNo?: string; @IsOptional() @IsString() serialNo?: string; @IsOptional() @IsNumberString() quantity?: string;
   @IsOptional() @Matches(WORK_CENTER) workCenter?: string;
   @IsOptional() @Matches(WORK_CENTER) supplierCode?: string;
   @IsOptional() @IsBoolean() supplierStatusAcknowledged?: boolean;
   @IsObject() @ValidateNested() @Type(() => ExternalReferenceDto) sourceReference!: ExternalReferenceDto; @IsOptional() @IsArray() additionalReferences?: ExternalReferenceDto[];
+  @IsOptional() @IsObject() @ValidateNested() @Type(() => MesCorrelationDto) mesCorrelation?: MesCorrelationDto;
 }
 export class MeasurementDto {
   @IsString() characteristicCode!: string; @IsOptional() @Matches(DECIMAL) numericValue?: string; @IsOptional() @IsString() textValue?: string; @IsOptional() @IsBoolean() booleanValue?: boolean;
