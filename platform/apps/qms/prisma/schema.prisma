@@ -221,6 +221,10 @@ model InspectionLot {
   supplierCode String? @map("supplier_code") @db.VarChar(64)
   sourceReference Json @map("source_reference")
   additionalReferences Json? @map("additional_references")
+  mesProductionResultId String? @map("mes_production_result_id") @db.VarChar(128)
+  mesWorkOrderId String? @map("mes_work_order_id") @db.VarChar(128)
+  mesLotId String? @map("mes_lot_id") @db.VarChar(128)
+  mesRequestHash String? @map("mes_request_hash") @db.VarChar(64)
   status LotStatus @default(READY)
   decision QualityDecision @default(PENDING)
   conditionalAcceptanceReason String? @map("conditional_acceptance_reason") @db.VarChar(2000)
@@ -236,6 +240,7 @@ model InspectionLot {
   @@index([companyCode, status, productId])
   @@index([companyCode, workCenter, status])
   @@index([companyCode, supplierCode, createdAt])
+  @@unique([companyCode, mesProductionResultId])
   @@map("inspection_lots")
   @@schema("qms")
 }

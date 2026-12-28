@@ -4,6 +4,12 @@ AX-Platform은 Enterprise Digital OS(`AX-EP`)의 중앙 인프라, 인증(Keyclo
 
 ## 주요 구성
 
+### P01 SMT 파일럿 MES–QMS 합성 계약
+
+QMS는 승인된 품목별 검사규격의 ID와 개정을 검사 Lot 생성 시 고정한다. `MES`/`PRODUCTION_RESULT` 원천 검사 요청은 QMS 검사원 권한과 서명 검증된 전용 MES OIDC 클라이언트(`QMS_MES_CLIENT_AZP`, 운영 값 명시 필요)를 요구하며, 생산실적 ID, 작업지시 ID, LOT ID 및 명시적 승인 규격 ID를 요구한다. 동일 생산실적 ID와 동일 요청의 재전송은 같은 QMS 검사 Lot ID를 반환하고, 내용이 바뀌면 409로 거부한다. 긴급 규격 철회는 QMS 승인자만 수행하며 진행 중 검사의 측정·완료를 차단한다. 검사 원본과 규격 스냅샷은 보존된다. 합성 HTTP E2E는 `platform/apps/qms/tests/e2e/api-e2e.mjs`에 있다.
+
+완료 이벤트는 QMS가 저장한 MES 생산실적·WO·LOT 참조와 승인 규격 ID·개정을 additive 필드로 포함한다. 기존 이벤트 ID와 outbox 트랜잭션은 유지한다. 합성 MES 수신기는 이 증거를 불변 inbox에 보존하되, 판정을 재고·포장·출하 가능 수량으로 자동 변환하지 않는다. 운영 릴레이·서비스 인증 배치, MDM↔PLM 매핑 원천, 철회 후 재판정 및 실운영 게이트는 별도 연결·검증이 필요하다.
+
 | 영역 | 경로 | 포트 / 비고 |
 |---|---|---|
 | All-in-One Portal | `platform/apps/all-in-one-portal` | `:3010` (통합 포털, `ax-common.js`, `dev-standards.md`) |

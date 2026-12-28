@@ -1,5 +1,6 @@
 // Quality-to-Resolution Aggregate의 상태전이와 원자적 감사·Event 기록을 수행한다.
 import { Injectable } from "@nestjs/common";
+import { createHash } from "node:crypto";
 import { v7 as uuidv7 } from "uuid";
 import { InspectionType, Prisma, QualityDecision, Severity } from "../../node_modules/.prisma-qms/client";
 import type { ActorContext } from "../auth/qms-auth";
@@ -21,6 +22,11 @@ import { BLOCKING_STATUSES } from "../supplier/supplier.policy";
 export class QualityService {
   constructor(private readonly prisma: PrismaService, private readonly platform: PlatformService, private readonly defects: DefectService, private readonly spc: SpcService, private readonly sampling: SamplingService, private readonly metrology: MetrologyService, private readonly plm: PlmProductClient, private readonly training: TrainingService) {}
   private json(value: object) { return value as Prisma.InputJsonValue; }
+  private mesRequestHash(dto: CreateLotDto) {
+    const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical)
+      : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, canonical(v)])) : value;
+    return createHash("sha256").update(JSON.stringify(canonical(dto))).digest("hex");
+  }
   private async spec(id: string, companyCode: string) { return this.prisma.inspectionSpecification.findFirst({ where: { id, companyCode } }).then((v) => v ?? Promise.reject(problem(404, "Inspection specification not found"))); }
   private async lot(id: string, companyCode: string) { return this.prisma.inspectionLot.findFirst({ where: { id, companyCode }, include: { measurements: true, specification: { select: { code: true } } } }).then((v) => v ?? Promise.reject(problem(404, "Inspection lot not found"))); }
   private async ncr(id: string, companyCode: string) { return this.prisma.nonconformance.findFirst({ where: { id, companyCode } }).then((v) => v ?? Promise.reject(problem(404, "Nonconformance not found"))); }
@@ -30,6 +36,15 @@ export class QualityService {
   private async lockInProgress(tx: Prisma.TransactionClient, id: string, version: number) {
     const locked = await tx.inspectionLot.updateMany({ where: { id, version, status: "IN_PROGRESS" }, data: { version: { increment: 1 } } });
     if (locked.count !== 1) throw problem(409, "Inspection lot changed concurrently; reload and retry");
+  }
+  private async assertSpecificationUsable(tx: Prisma.TransactionClient, id: string, companyCode: string, creating = false) {
+    const rows = await tx.$queryRaw<{ status: string }[]>(Prisma.sql`
+      SELECT status::text AS status FROM "qms"."inspection_specifications"
+      WHERE id = ${id}::uuid AND company_code = ${companyCode} FOR SHARE
+    `);
+    if (rows.length !== 1 || rows[0].status === "OBSOLETE" || (creating && rows[0].status !== "ACTIVE")) {
+      throw problem(409, "Inspection specification is withdrawn or no longer active; QMS review is required");
+    }
   }
 
   listSpecifications(actor: ActorContext, status?: string, productId?: string) { return this.prisma.inspectionSpecification.findMany({ where: { companyCode: actor.companyCode, status: status as never, productId }, orderBy: { createdAt: "desc" } }); }
@@ -59,10 +74,35 @@ export class QualityService {
     const row = await this.spec(id, actor.companyCode); this.checkVersion(row.version, version); assertTransition(row.status, "IN_REVIEW"); assertDifferentActor(actor.actorId, row.createdBy, "approval");
     return this.prisma.$transaction(async (tx) => { const active = await tx.inspectionSpecification.update({ where: { id }, data: { status: "ACTIVE", approvedBy: actor.actorId, version: { increment: 1 } } }); await this.platform.audit(actor, "ACTIVATE", "InspectionSpecification", id, undefined, tx); await this.platform.event("com.ax.qms.inspection-specification.activated.v1", { specificationId: id, companyCode: actor.companyCode }, tx); return active; });
   }
+  async emergencyWithdrawSpecification(actor: ActorContext, id: string, version: string | undefined, reason: string) {
+    if (!reason?.trim()) throw problem(422, "Emergency withdrawal reason is required");
+    const expected = parseVersion(version);
+    return this.prisma.$transaction(async (tx) => {
+      const changed = await tx.inspectionSpecification.updateMany({ where: { id, companyCode: actor.companyCode, status: "ACTIVE", version: expected }, data: { status: "OBSOLETE", version: { increment: 1 } } });
+      if (changed.count !== 1) throw problem(409, "Active inspection specification version changed; reload and retry");
+      const row = await tx.inspectionSpecification.findUniqueOrThrow({ where: { id } });
+      await this.platform.audit(actor, "EMERGENCY_WITHDRAW", "InspectionSpecification", id, reason, tx);
+      await this.platform.event("com.ax.qms.inspection-specification.withdrawn.v1", { specificationId: id, companyCode: actor.companyCode, reason }, tx);
+      return row;
+    });
+  }
 
   listLots(actor: ActorContext, status?: string, productId?: string, workCenter?: string) { return this.prisma.inspectionLot.findMany({ where: { companyCode: actor.companyCode, status: status as never, productId, workCenter }, include: { measurements: true, specification: { select: { code: true } } }, orderBy: { createdAt: "desc" } }); }
   getLot(actor: ActorContext, id: string) { return this.lot(id, actor.companyCode); }
   async createLot(actor: ActorContext, dto: CreateLotDto) {
+    const mes = dto.mesCorrelation;
+    if (dto.sourceReference.sourceSystem === "MES" && dto.sourceReference.referenceType === "PRODUCTION_RESULT" && !mes) throw problem(422, "MES production result requires explicit correlation");
+    if (mes && (dto.sourceReference.sourceSystem !== "MES" || dto.sourceReference.referenceType !== "PRODUCTION_RESULT" || dto.sourceReference.referenceId !== mes.productionResultId || !dto.lotNo)) throw problem(422, "MES production result, work order and LOT correlation must agree");
+    if (mes && !dto.specificationId) throw problem(422, "MES inspection requires an explicit approved specification ID");
+    const requestHash = mes ? this.mesRequestHash(dto) : undefined;
+    const replay = async () => {
+      if (!mes) return undefined;
+      const existing = await this.prisma.inspectionLot.findFirst({ where: { companyCode: actor.companyCode, mesProductionResultId: mes.productionResultId } });
+      if (!existing) return undefined;
+      if (existing.mesRequestHash !== requestHash) throw problem(409, "MES production result was already registered with different inspection data");
+      return existing;
+    };
+    const previous = await replay(); if (previous) return previous;
     // 협력사 코드는 수입검사에만 의미가 있다(평가표가 INCOMING만 집계).
     if (dto.supplierCode && dto.inspectionType !== "INCOMING") throw problem(422, "supplierCode applies only to an INCOMING inspection lot");
     if (dto.supplierCode) {
@@ -70,14 +110,25 @@ export class QualityService {
       if (supplier && BLOCKING_STATUSES.includes(supplier.status) && dto.supplierStatusAcknowledged !== true) throw problem(422, `Supplier is ${supplier.status}; set supplierStatusAcknowledged to create the lot`);
     }
     await this.plm.assertProduct(actor.companyCode, dto.productId, dto.productRevisionId);
-    const specification = await this.prisma.inspectionSpecification.findFirst({ where: { companyCode: actor.companyCode, status: "ACTIVE", inspectionType: dto.inspectionType as InspectionType, OR: [{ productId: dto.productId }, { productId: null }] }, orderBy: { effectiveFrom: "desc" } });
+    const specification = await this.prisma.inspectionSpecification.findFirst({ where: { companyCode: actor.companyCode, status: "ACTIVE", inspectionType: dto.inspectionType as InspectionType, ...(dto.specificationId ? { id: dto.specificationId } : {}), OR: [{ productId: dto.productId }, { productId: null }] }, orderBy: { effectiveFrom: "desc" } });
     if (!specification) throw problem(422, "Active inspection specification not found");
+    if (mes) {
+      const today = new Date().toISOString().slice(0, 10);
+      if (specification.productId !== dto.productId || (specification.productRevisionId && specification.productRevisionId !== dto.productRevisionId)
+        || specification.effectiveFrom.toISOString().slice(0, 10) > today
+        || (specification.effectiveTo && specification.effectiveTo.toISOString().slice(0, 10) < today)) throw problem(422, "MES inspection specification product, revision or effective period does not match");
+    }
     const sampling = await this.sampling.planFor(actor.companyCode, specification, dto.quantity);
-    return this.prisma.inspectionLot.create({ data: { sampling: sampling ? this.json(sampling) : undefined, id: uuidv7(), companyCode: actor.companyCode, specificationId: specification.id, specificationRevision: specification.revision, specificationSnapshot: this.json({ characteristics: specification.characteristics, ...(specification.workInstructions ? { workInstructions: specification.workInstructions } : {}) }), inspectionType: dto.inspectionType as InspectionType, productId: dto.productId, productRevisionId: dto.productRevisionId, lotNo: dto.lotNo, serialNo: dto.serialNo, quantity: dto.quantity, workCenter: dto.workCenter, supplierCode: dto.supplierCode, sourceReference: this.json(dto.sourceReference), additionalReferences: dto.additionalReferences ? this.json(dto.additionalReferences) : undefined } });
+    try {
+      return await this.prisma.$transaction(async tx => { await this.assertSpecificationUsable(tx, specification.id, actor.companyCode, true); return tx.inspectionLot.create({ data: { sampling: sampling ? this.json(sampling) : undefined, id: uuidv7(), companyCode: actor.companyCode, specificationId: specification.id, specificationRevision: specification.revision, specificationSnapshot: this.json({ characteristics: specification.characteristics, ...(specification.workInstructions ? { workInstructions: specification.workInstructions } : {}) }), inspectionType: dto.inspectionType as InspectionType, productId: dto.productId, productRevisionId: dto.productRevisionId, lotNo: dto.lotNo, serialNo: dto.serialNo, quantity: dto.quantity, workCenter: dto.workCenter, supplierCode: dto.supplierCode, sourceReference: this.json(dto.sourceReference), additionalReferences: dto.additionalReferences ? this.json(dto.additionalReferences) : undefined, mesProductionResultId: mes?.productionResultId, mesWorkOrderId: mes?.workOrderId, mesLotId: mes?.lotId, mesRequestHash: requestHash } }); });
+    } catch (error) {
+      if (mes && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") { const winner = await replay(); if (winner) return winner; }
+      throw error;
+    }
   }
   async startLot(actor: ActorContext, id: string, version?: string) {
     const row = await this.lot(id, actor.companyCode); this.checkVersion(row.version, version); assertTransition(row.status, "READY");
-    return this.prisma.$transaction(async (tx) => { const updated = await tx.inspectionLot.update({ where: { id }, data: { status: "IN_PROGRESS", version: { increment: 1 } } }); await this.platform.audit(actor, "START", "InspectionLot", id, undefined, tx); return updated; });
+    return this.prisma.$transaction(async (tx) => { await this.assertSpecificationUsable(tx, row.specificationId, actor.companyCode); const updated = await tx.inspectionLot.update({ where: { id }, data: { status: "IN_PROGRESS", version: { increment: 1 } } }); await this.platform.audit(actor, "START", "InspectionLot", id, undefined, tx); return updated; });
   }
   async measure(actor: ActorContext, id: string, version: string | undefined, dto: { characteristicCode: string; numericValue?: string; textValue?: string; booleanValue?: boolean; measuredAt: string; correctsMeasurementId?: string; correctionReason?: string; equipmentId?: string }) {
     await this.training.assertInspectionAllowed(actor); // P13: 검사 차단 교육 미이수 검사원은 403(과정 없으면 no-op)
@@ -99,7 +150,7 @@ export class QualityService {
     const inheritedEquipment = Boolean(dto.correctsMeasurementId) && !dto.equipmentId;
     const characteristic = (row.specificationSnapshot as { characteristics?: Characteristic[] }).characteristics?.find((c) => c.code === dto.characteristicCode);
     if (characteristic?.gaugeRequired && !equipmentId) throw problem(422, `Characteristic ${dto.characteristicCode} requires a calibrated gauge (equipmentId)`);
-    return this.prisma.$transaction(async (tx) => { await this.lockInProgress(tx, id, row.version); if (equipmentId) { await this.metrology.assertUsable(tx, actor.companyCode, equipmentId, measuredAt, Boolean(characteristic?.gaugeRequired)); if (!inheritedEquipment) await this.metrology.recordUsage(tx, actor.companyCode, equipmentId); } const measurement = await tx.measurement.create({ data: { id: uuidv7(), equipmentId, inspectionLotId: id, characteristicCode: dto.characteristicCode, numericValue: dto.numericValue, textValue: dto.textValue, booleanValue: dto.booleanValue, measuredAt, measuredBy: actor.actorId, correctsMeasurementId: dto.correctsMeasurementId, correctionReason: dto.correctionReason } }); await this.platform.audit(actor, "MEASURE", "InspectionLot", id, dto.correctionReason, tx); const spcSignal = await this.spc.evaluate(tx, actor, row, measurement); return { ...measurement, spcSignal }; });
+    return this.prisma.$transaction(async (tx) => { await this.assertSpecificationUsable(tx, row.specificationId, actor.companyCode); await this.lockInProgress(tx, id, row.version); if (equipmentId) { await this.metrology.assertUsable(tx, actor.companyCode, equipmentId, measuredAt, Boolean(characteristic?.gaugeRequired)); if (!inheritedEquipment) await this.metrology.recordUsage(tx, actor.companyCode, equipmentId); } const measurement = await tx.measurement.create({ data: { id: uuidv7(), equipmentId, inspectionLotId: id, characteristicCode: dto.characteristicCode, numericValue: dto.numericValue, textValue: dto.textValue, booleanValue: dto.booleanValue, measuredAt, measuredBy: actor.actorId, correctsMeasurementId: dto.correctsMeasurementId, correctionReason: dto.correctionReason } }); await this.platform.audit(actor, "MEASURE", "InspectionLot", id, dto.correctionReason, tx); const spcSignal = await this.spc.evaluate(tx, actor, row, measurement); return { ...measurement, spcSignal }; });
   }
   async completeLot(actor: ActorContext, id: string, version: string | undefined, dto: CompleteLotDto) {
     const row = await this.lot(id, actor.companyCode); this.checkVersion(row.version, version); assertTransition(row.status, "IN_PROGRESS"); await this.spc.assertNoGate(actor.companyCode, id);
@@ -118,13 +169,16 @@ export class QualityService {
     }
     if (decision === "FAIL" && dto.conditionalAcceptanceReason && dto.approvedExceptionReference) decision = "CONDITIONAL_ACCEPT";
     return this.prisma.$transaction(async (tx) => {
-      await this.lockInProgress(tx, id, row.version); await this.spc.assertNoGate(actor.companyCode, id, tx);
+      await this.assertSpecificationUsable(tx, row.specificationId, actor.companyCode); await this.lockInProgress(tx, id, row.version); await this.spc.assertNoGate(actor.companyCode, id, tx);
       // 전환 규칙은 특채 전 원 검사 결과로 판단한다.
       const switching = plan && samplingResult ? await this.sampling.recordOutcome(tx, actor, row.specification.code, plan, samplingResult.nonconforming) : undefined;
       let nonconformanceId: string | undefined;
       if (decision === "FAIL") { nonconformanceId = uuidv7(); await tx.nonconformance.create({ data: { id: nonconformanceId, companyCode: actor.companyCode, sourceType: "INSPECTION", severity: "MAJOR", description: `Inspection lot ${id} failed`, inspectionLotId: id, affectedReference: row.sourceReference as Prisma.InputJsonValue, raisedBy: actor.actorId } }); await this.platform.event("com.ax.qms.nonconformance.raised.v1", { nonconformanceId, inspectionLotId: id, companyCode: actor.companyCode }, tx); }
       const completed = await tx.inspectionLot.update({ where: { id }, data: { status: "COMPLETED", decision: decision as QualityDecision, conditionalAcceptanceReason: dto.conditionalAcceptanceReason, approvedExceptionReference: dto.approvedExceptionReference ? this.json(dto.approvedExceptionReference) : undefined, nonconformanceId, sampling: plan && samplingResult ? this.json({ ...plan, result: { ...samplingResult, switchingApplied: switching?.applied ?? false, severityAfter: switching?.state.severity } }) : undefined } });
-      await this.platform.audit(actor, "COMPLETE", "InspectionLot", id, undefined, tx); await this.platform.event("com.ax.qms.inspection.completed.v1", { inspectionLotId: id, decision, nonconformanceId, companyCode: actor.companyCode }, tx); return completed;
+      await this.platform.audit(actor, "COMPLETE", "InspectionLot", id, undefined, tx); await this.platform.event("com.ax.qms.inspection.completed.v1", { inspectionLotId: id, decision, nonconformanceId, companyCode: actor.companyCode,
+        // Additive source-owned evidence. Legacy consumers may ignore these fields; MES must reject their absence.
+        mesProductionResultId: completed.mesProductionResultId, mesWorkOrderId: completed.mesWorkOrderId, mesLotId: completed.mesLotId,
+        specificationId: completed.specificationId, specificationRevision: completed.specificationRevision }, tx); return completed;
     });
   }
 

@@ -23,7 +23,7 @@ export function isNonconforming(characteristic: Characteristic, value: Measureme
 export function decideInspection(characteristics: Characteristic[], measurements: MeasurementValue[]) {
   const latest = new Map<string, MeasurementValue>();
   for (const value of measurements) latest.set(value.characteristicCode, value);
-  if (characteristics.some((item) => item.required && !latest.has(item.code))) throw new Error("Required measurements are missing");
+  if (characteristics.some((item) => item.required && !latest.has(item.code))) throw new UnprocessableEntityException("Required measurements are missing");
   for (const characteristic of characteristics) {
     const value = latest.get(characteristic.code);
     if (value && isNonconforming(characteristic, value)) return "FAIL" as const;
