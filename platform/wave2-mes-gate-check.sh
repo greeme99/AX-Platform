@@ -12,7 +12,7 @@ KC="${KEYCLOAK_BASE:-http://localhost:8081}"
 REALM="${KEYCLOAK_REALM:-ax-enterprise}"
 KC_CLIENT="${KEYCLOAK_CLIENT:-mes-portal}"
 KC_USER="${AX_DEV_USER:-greeme}"
-KC_PASS="${AX_DEV_PASSWORD:-moon4606}"
+KC_PASS="${AX_DEV_PASSWORD:?Set AX_DEV_PASSWORD}"
 PROBE_PATH="${PROBE_PATH:-work-centers}"
 
 PASS=0; FAIL=0; SKIP=0

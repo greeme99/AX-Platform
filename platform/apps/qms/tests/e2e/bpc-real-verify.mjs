@@ -6,7 +6,8 @@ const API = process.env.QMS_API ?? "http://127.0.0.1:4070/api/v1";
 const KC = process.env.KEYCLOAK_BASE ?? "http://localhost:8081";
 const REALM = process.env.KEYCLOAK_REALM ?? "ax-enterprise";
 const CLIENT_ID = process.env.QMS_TOKEN_CLIENT ?? "ax-qms-api";
-const USER_PW = process.env.QMS_ACTOR_PASSWORD ?? "qms-dev-1234";
+const USER_PW = process.env.QMS_ACTOR_PASSWORD;
+if (!USER_PW) throw new Error("Set QMS_ACTOR_PASSWORD env var");
 
 const tokenCache = {};
 async function getRealToken(username) {

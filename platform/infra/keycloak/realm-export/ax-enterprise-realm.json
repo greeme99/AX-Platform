@@ -309,7 +309,7 @@
       "firstName": "개발",
       "lastName": "관리자",
       "email": "dev.admin@ax.local",
-      "credentials": [{ "type": "password", "value": "devadmin123!", "temporary": true }],
+      "credentials": [{ "type": "password", "value": "CHANGE_ME_ON_FIRST_LOGIN", "temporary": true }],
       "realmRoles": ["platform:admin", "mes:admin", "mdm:admin"],
       "attributes": {
         "company_code": ["AX"],

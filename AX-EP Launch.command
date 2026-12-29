@@ -189,7 +189,7 @@ else
   else
     c_no "PostgreSQL :5432 미기동 — R&D 로그인은 여기서 막힌다"
     echo "      ▸ Postgres.app 실행 또는:  docker run -d --name ax-pg -p 5432:5432 \\"
-    echo "          -e POSTGRES_USER=axuser -e POSTGRES_PASSWORD=axpass \\"
+    echo "          -e POSTGRES_USER=\$POSTGRES_USER -e POSTGRES_PASSWORD=\$POSTGRES_PASSWORD \\"
     echo "          -e POSTGRES_DB=axplatform postgres:16-alpine"
     echo "      ▸ 접속정보는 $RND_DIR/apps/api/.env 의 DATABASE_URL 과 일치해야 한다."
   fi

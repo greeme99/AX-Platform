@@ -23,7 +23,7 @@ fi
 AX_PG_HOST="${PG_HOST:-127.0.0.1}"
 AX_PG_PORT="${PG_PORT:-5432}"
 AX_PG_USER="${POSTGRES_USER:-greeme}"
-AX_PG_PASS="${POSTGRES_PASSWORD:-moon4606}"
+AX_PG_PASS="${POSTGRES_PASSWORD:?POSTGRES_PASSWORD not set — check .env.dev}"
 
 # ---------- 접속 도우미 ----------
 

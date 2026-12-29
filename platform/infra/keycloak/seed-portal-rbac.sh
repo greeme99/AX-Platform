@@ -18,7 +18,7 @@ ADMIN_PW="${KEYCLOAK_ADMIN_PASSWORD:-admin}"
 
 # 배포 전 임시 통일 계정. 배포 시 반드시 제거/교체한다.
 TEMP_USER="${AX_TEMP_USER:-greeme}"
-TEMP_PW="${AX_TEMP_PASSWORD:-moon4606}"
+TEMP_PW="${AX_TEMP_PASSWORD:?Set AX_TEMP_PASSWORD}"
 TEMP_EMAIL="${AX_TEMP_EMAIL:-greeme@ax.local}"
 
 # 포털 카드와 1:1로 맞춘 시스템 코드. 그룹명은 sys-<code>.

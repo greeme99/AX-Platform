@@ -18,7 +18,7 @@ ARCHIVE_API="${ARCHIVE_BASE:-http://localhost:4050/api/v1}"
 KC="${KEYCLOAK_BASE:-http://localhost:8081}"
 REALM="${KEYCLOAK_REALM:-ax-enterprise}"
 TOKEN_CLIENT="${PLM_TOKEN_CLIENT:-ax-plm-api}"
-ACTOR_PW="${PLM_ACTOR_PASSWORD:-plm-dev-1234}"
+ACTOR_PW="${PLM_ACTOR_PASSWORD:?Set PLM_ACTOR_PASSWORD}"
 
 APASS=0; AFAIL=0; ASKIP=0
 aok()   { APASS=$((APASS+1)); printf '  A-PASS  %s\n' "$1"; }

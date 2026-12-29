@@ -84,7 +84,7 @@
 - **login page.** Credentials 폼 아래 "SSO 로그인 (사내 통합계정)" 버튼 — 데모 모드 제외 조건. signIn('keycloak').
 - **의존.** mes-portal에 @ax/auth file: 설치. tailwind.config 캐스트 수정(as unknown as Config).
 - **검증.** tsc --noEmit 통과(EXIT=0).
-- **[대기] 런타임 E2E.** Desktop Commander 안전 분류기 일시 불가로 dev 서버 기동 중단. 재개 시 절차 — ①portal·api·keycloak 3서버 기동 확인 ②브라우저 localhost:3000/login → SSO 버튼 → Keycloak 로그인(dev.admin/devadmin123!, 최초 비밀번호 변경) → 포털 복귀 ③useAuth roleCode=ADMIN 확인 ④API 요청 Bearer가 Keycloak 토큰인지 확인(AxJwtGuard source=keycloak).
+- **[대기] 런타임 E2E.** Desktop Commander 안전 분류기 일시 불가로 dev 서버 기동 중단. 재개 시 절차 — ①portal·api·keycloak 3서버 기동 확인 ②브라우저 localhost:3000/login → SSO 버튼 → Keycloak 로그인(dev.admin/<password from .env.dev>, 최초 비밀번호 변경) → 포털 복귀 ③useAuth roleCode=ADMIN 확인 ④API 요청 Bearer가 Keycloak 토큰인지 확인(AxJwtGuard source=keycloak).
 
 ## 2026-07-18 ADR-014 P2 도메인 Event 등록 (event-schema 0.2.0)
 
