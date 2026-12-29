@@ -1,0 +1,93 @@
+{
+  "realm": "ax-enterprise",
+  "enabled": true,
+  "sslRequired": "none",
+  "roles": {
+    "realm": [
+      { "name": "erp:admin" },
+      { "name": "erp:supervisor" },
+      { "name": "erp:operator" },
+      { "name": "erp:viewer" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "ax-erp-api",
+      "enabled": true,
+      "bearerOnly": true
+    },
+    {
+      "clientId": "ax-erp-cli",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "ax-erp-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "ax-erp-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "company-code",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "company_code",
+            "claim.name": "company_code",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "erp-admin",
+      "email": "erp-admin@ax-erp.local",
+      "firstName": "ERP",
+      "lastName": "Admin",
+      "enabled": true,
+      "emailVerified": true,
+      "attributes": {
+        "company_code": ["AX01"]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-admin-pass",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["erp:admin"]
+    },
+    {
+      "username": "erp-viewer",
+      "email": "erp-viewer@ax-erp.local",
+      "firstName": "ERP",
+      "lastName": "Viewer",
+      "enabled": true,
+      "emailVerified": true,
+      "attributes": {
+        "company_code": ["AX01"]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "e2e-viewer-pass",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["erp:viewer"]
+    }
+  ]
+}

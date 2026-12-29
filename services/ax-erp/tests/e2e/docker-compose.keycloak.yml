@@ -1,0 +1,30 @@
+services:
+  postgres-int:
+    image: postgres:16-alpine
+    container_name: ax-erp-int-pg
+    environment:
+      POSTGRES_USER: erp_e2e
+      POSTGRES_PASSWORD: erp_e2e_password
+      POSTGRES_DB: axedp_e2e
+    ports:
+      - "127.0.0.1:15439:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U erp_e2e -d axedp_e2e"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  keycloak-int:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: ax-erp-int-kc
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin-e2e-password
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:18081:8080"
+    volumes:
+      - ./ax-enterprise-realm.json:/opt/keycloak/data/import/ax-enterprise-realm.json:ro
