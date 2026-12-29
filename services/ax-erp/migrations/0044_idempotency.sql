@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS erp.idempotency_keys (
     key           TEXT         PRIMARY KEY,
     resource_type VARCHAR(50)  NOT NULL,
     resource_id   UUID         NOT NULL,
+    request_hash  TEXT         NOT NULL,
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 

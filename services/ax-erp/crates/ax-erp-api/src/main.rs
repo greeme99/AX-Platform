@@ -505,6 +505,8 @@ async fn create_sales_order(
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
 
+    let request_fingerprint = serde_json::to_string(&dto).unwrap_or_default();
+
     let customer: Customer = sqlx::query_as("SELECT * FROM erp.customers WHERE id = $1")
         .bind(dto.customer_id)
         .fetch_optional(&state.pool)
@@ -535,13 +537,19 @@ async fn create_sales_order(
             .bind(key)
             .execute(&mut *tx)
             .await?;
-        let existing: Option<(Uuid,)> = sqlx::query_as(
-            "SELECT resource_id FROM erp.idempotency_keys WHERE key = $1 AND resource_type = 'SALES_ORDER'",
+        let existing: Option<(Uuid, String)> = sqlx::query_as(
+            "SELECT resource_id, request_hash FROM erp.idempotency_keys WHERE key = $1 AND resource_type = 'SALES_ORDER'",
         )
         .bind(key)
         .fetch_optional(&mut *tx)
         .await?;
-        if let Some((existing_id,)) = existing {
+        if let Some((existing_id, stored_hash)) = existing {
+            if stored_hash != request_fingerprint {
+                return Err(AppError::conflict(
+                    "Idempotency-Key에 다른 요청 내용이 이미 등록되어 있습니다",
+                    "같은 멱등성 키로 서로 다른 수주 내용을 보낼 수 없습니다. 새 키를 사용하세요.",
+                ));
+            }
             tx.commit().await?;
             let replay = load_sales_order_with_lines(&state.pool, existing_id).await?;
             return Ok((StatusCode::CREATED, Json(replay)));
@@ -596,10 +604,11 @@ async fn create_sales_order(
 
     if let Some(ref key) = idem_key {
         sqlx::query(
-            "INSERT INTO erp.idempotency_keys (key, resource_type, resource_id) VALUES ($1, 'SALES_ORDER', $2)",
+            "INSERT INTO erp.idempotency_keys (key, resource_type, resource_id, request_hash) VALUES ($1, 'SALES_ORDER', $2, $3)",
         )
         .bind(key)
         .bind(order_id)
+        .bind(&request_fingerprint)
         .execute(&mut *tx)
         .await?;
     }
