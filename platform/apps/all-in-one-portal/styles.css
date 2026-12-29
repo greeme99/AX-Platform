@@ -72,6 +72,18 @@
 .access.sso { background: #e6f7ee; color: #0f7a44; border: 1px solid #b7e6cc; }
 .access.individual { background: #fdeede; color: #9a5b12; border: 1px solid #f3d3a5; }
 
+/* ── 서비스 상태 dot (healthPoller) ── */
+.health-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.health-dot.up     { background: #22c55e; box-shadow: 0 0 4px #22c55e88; }
+.health-dot.reach  { background: #f59e0b; box-shadow: 0 0 4px #f59e0b88; }
+.health-dot.down   { background: #ef4444; box-shadow: 0 0 4px #ef444488; }
+.health-dot.unknown{ background: #94a3b8; }
+.system-card .health-dot { position: absolute; top: 12px; left: 12px; }
+.mother-card .health-dot { position: absolute; top: 14px; left: 14px; }
+.mother-card { position: relative; }
+.service-links a .health-dot { margin-right: 4px; vertical-align: middle; }
+.kpi-health-count { font-variant-numeric: tabular-nums; }
+
 .service-panel { margin-top: 34px; border: 1px solid #d9e1ed; border-radius: 7px; background: #fff; padding: 20px; }
 .service-links { display: flex; flex-wrap: wrap; gap: 9px; }
 .service-links a { border: 1px solid #d7e1ef; border-radius: 5px; background: #f7f9fc; padding: 9px 12px; color: #41526c; font-size: .84rem; font-weight: 700; text-decoration: none; }

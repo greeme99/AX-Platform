@@ -1202,4 +1202,93 @@
     }, 1500);
   };
   if (document.readyState === 'complete') boot(); else window.addEventListener('load', boot);
+
+  // ── 서비스 상태 폴링 (Phase 1 관제) ──
+  const HEALTH_POLL_MS = 30_000;
+  const HEALTH_TIMEOUT_MS = 5_000;
+  let serviceMap = null;
+  const healthState = {}; // code → 'up' | 'reach' | 'down' | 'unknown'
+
+  async function loadServiceMap() {
+    try {
+      const r = await fetch(EP + '/service-map.json?v=' + Date.now());
+      if (r.ok) serviceMap = (await r.json()).services;
+    } catch { /* service-map.json 없으면 폴링 비활성 */ }
+  }
+
+  async function checkHealth(svc) {
+    const url = `http://localhost:${svc.port}${svc.healthPath}`;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), HEALTH_TIMEOUT_MS);
+    try {
+      const r = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(timer);
+      return r.ok ? 'up' : 'down';
+    } catch {
+      clearTimeout(timer);
+    }
+    // CORS 차단 또는 타임아웃 → no-cors로 도달 여부만 확인
+    const ctrl2 = new AbortController();
+    const timer2 = setTimeout(() => ctrl2.abort(), HEALTH_TIMEOUT_MS);
+    try {
+      await fetch(url, { mode: 'no-cors', signal: ctrl2.signal });
+      clearTimeout(timer2);
+      return 'reach'; // 서버 응답은 했으나 상태 확인 불가
+    } catch {
+      clearTimeout(timer2);
+      return 'down';
+    }
+  }
+
+  function applyHealthDots() {
+    if (!serviceMap) return;
+    // 시스템 카드 (.system-card[data-sys], .mother-card[data-sys])
+    document.querySelectorAll('[data-sys]').forEach(card => {
+      const code = card.dataset.sys;
+      const state = healthState[code] || 'unknown';
+      let dot = card.querySelector('.health-dot');
+      if (!dot) { dot = document.createElement('span'); dot.className = 'health-dot'; card.prepend(dot); }
+      dot.className = 'health-dot ' + state;
+      dot.title = { up: '정상', reach: '도달 가능 (상태 미확인)', down: '응답 없음', unknown: '확인 중…' }[state];
+    });
+    // 서비스 링크 (.service-links a)
+    document.querySelectorAll('.service-links a[href*="localhost"]').forEach(a => {
+      const m = a.href.match(/:(\d+)/);
+      if (!m) return;
+      const port = parseInt(m[1]);
+      const svc = serviceMap.find(s => s.port === port);
+      if (!svc) return;
+      const state = healthState[svc.code] || 'unknown';
+      let dot = a.querySelector('.health-dot');
+      if (!dot) { dot = document.createElement('span'); dot.className = 'health-dot'; a.prepend(dot); }
+      dot.className = 'health-dot ' + state;
+    });
+    // KPI 카드: 플랫폼 API 카운트
+    const kpiEl = document.querySelector('[data-health-count]');
+    if (kpiEl) {
+      const up = Object.values(healthState).filter(s => s === 'up').length;
+      const reach = Object.values(healthState).filter(s => s === 'reach').length;
+      const total = serviceMap.length;
+      kpiEl.textContent = up + reach;
+      const sub = kpiEl.closest('article')?.querySelector('small');
+      if (sub) sub.textContent = `${up} 정상 / ${reach} 도달 / ${total - up - reach} 중단`;
+    }
+  }
+
+  async function pollAll() {
+    if (!serviceMap) return;
+    await Promise.all(serviceMap.map(async svc => {
+      healthState[svc.code] = await checkHealth(svc);
+    }));
+    applyHealthDots();
+  }
+
+  async function startHealthPoller() {
+    await loadServiceMap();
+    if (!serviceMap) return;
+    pollAll();
+    setInterval(pollAll, HEALTH_POLL_MS);
+  }
+
+  if (document.readyState === 'complete') startHealthPoller(); else window.addEventListener('load', startHealthPoller);
 })();

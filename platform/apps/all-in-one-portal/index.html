@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>AX-EP | Enterprise Portal</title>
-    <link rel="stylesheet" href="./styles.css?v=3" />
+    <link rel="stylesheet" href="./styles.css?v=4" />
   </head>
   <body>
     <!-- 1단: GNB 플랫폼 헤더 -->
@@ -192,7 +192,7 @@
             <p>PLATFORM SERVICES &amp; APIS</p>
             <h2>운영 서비스 · 관리/연계 모듈 엔드포인트</h2>
           </div>
-          <span>실시간 헬스 체크 및 관측 API</span>
+          <span>30초 간격 자동 상태 확인 · <span class="health-dot up" style="display:inline-block;vertical-align:middle"></span> 정상 <span class="health-dot reach" style="display:inline-block;vertical-align:middle"></span> 도달 <span class="health-dot down" style="display:inline-block;vertical-align:middle"></span> 중단</span>
         </div>
         <div class="service-links">
           <a href="http://localhost:4010/api/v1/health/ready" target="_blank" rel="noreferrer">MDM 4010</a>
@@ -220,8 +220,8 @@
         </article>
         <article>
           <span>플랫폼 API</span>
-          <strong>9</strong>
-          <small>운영 서비스 기동</small>
+          <strong data-health-count>–</strong>
+          <small>확인 중…</small>
         </article>
         <article>
           <span>인증</span>
@@ -237,6 +237,6 @@
     </main>
 
     <script src="./sso.js?v=11"></script>
-    <script src="./ax-common.js?v=6"></script>
+    <script src="./ax-common.js?v=7"></script>
   </body>
 </html>
