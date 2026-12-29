@@ -135,7 +135,7 @@ pub struct SalesOrderWithLines {
     pub lines: Vec<SalesOrderLine>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateSalesOrderLineDto {
     pub line_no: i32,
@@ -146,7 +146,7 @@ pub struct CreateSalesOrderLineDto {
     pub requested_delivery_at: Option<DateTime<Utc>>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateSalesOrderDto {
     pub customer_id: Uuid,
@@ -323,6 +323,8 @@ pub struct GoodsIssuePayload {
     pub quantity: String,
     #[serde(default)]
     pub reservation_id: Option<Uuid>,
+    #[serde(default)]
+    pub id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
