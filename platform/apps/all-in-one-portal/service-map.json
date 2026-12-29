@@ -1,0 +1,18 @@
+{
+  "services": [
+    { "code": "mdm",     "name": "Master Data",       "port": 4010, "healthPath": "/api/v1/health/ready", "runtime": "nestjs" },
+    { "code": "erp",     "name": "Enterprise Resource","port": 4020, "healthPath": "/api/v1/health/ready", "runtime": "rust"   },
+    { "code": "wms",     "name": "Warehouse Mgmt",    "port": 4030, "healthPath": "/api/v1/health/ready", "runtime": "nestjs" },
+    { "code": "plm",     "name": "Product Lifecycle",  "port": 4040, "healthPath": "/api/v1/health/ready", "runtime": "nestjs" },
+    { "code": "archive", "name": "Event Archive",      "port": 4050, "healthPath": "/api/v1/health/ready", "runtime": "nestjs" },
+    { "code": "crm",     "name": "Customer Relations",  "port": 4060, "healthPath": "/api/v1/health/ready", "runtime": "rust"   },
+    { "code": "qms",     "name": "Quality Mgmt",       "port": 4070, "healthPath": "/api/v1/health/ready", "runtime": "nestjs" },
+    { "code": "mes",     "name": "Manufacturing Exec",  "port": 4000, "healthPath": "/api/health",          "runtime": "nestjs" },
+    { "code": "eis",     "name": "Executive Info",      "port": 4100, "healthPath": "/api/eis/health",      "runtime": "nestjs" },
+    { "code": "imp",     "name": "IT Management",       "port": 4110, "healthPath": "/api/v1/health/ready", "runtime": "rust"   },
+    { "code": "amp",     "name": "Admin Management",    "port": 4120, "healthPath": "/api/v1/health/ready", "runtime": "rust"   },
+    { "code": "hrp",     "name": "Human Resources",     "port": 4130, "healthPath": "/api/v1/health/ready", "runtime": "rust"   },
+    { "code": "ehs",     "name": "EH&S",               "port": 4150, "healthPath": "/api/v1/health/ready", "runtime": "rust"   },
+    { "code": "keycloak","name": "Keycloak SSO",        "port": 8081, "healthPath": "/health/ready",        "runtime": "java"   }
+  ]
+}
