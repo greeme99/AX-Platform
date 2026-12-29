@@ -215,6 +215,12 @@ async fn persist_mes_shipment_links(pool: &sqlx::PgPool, row: &OutboxRow, ack: V
     Ok(())
 }
 
+fn compute_backoff_ms(attempts: i32, base_ms: u64, cap_ms: u64) -> u64 {
+    let exp = (attempts - 1).max(0).min(20) as u32;
+    let backoff = base_ms.saturating_mul(2u64.saturating_pow(exp));
+    backoff.min(cap_ms)
+}
+
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt()
@@ -228,7 +234,10 @@ async fn main() {
     let pool = init_db_pool(&cfg.database_url)
         .await
         .expect("failed to connect to PostgreSQL");
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .expect("failed to build HTTP client");
     let (mes_instruction_relay, mes_reservation_relay) =
         mes_shipment_relays_from_env().expect("invalid MES mTLS relay configuration");
     let interval = Duration::from_millis(cfg.outbox_poll_ms);
@@ -239,6 +248,8 @@ async fn main() {
     tracing::info!(
         poll_ms = cfg.outbox_poll_ms,
         max_attempts = cfg.outbox_max_attempts,
+        backoff_base_ms = cfg.outbox_backoff_base_ms,
+        backoff_cap_ms = cfg.outbox_backoff_cap_ms,
         wms_relay = ?cfg.wms_goods_issue_relay_url,
         event_archive = ?cfg.event_archive_url,
         eis_relay = ?cfg.eis_invoice_issued_url,
@@ -257,6 +268,7 @@ async fn main() {
             FROM erp.outbox
             WHERE published_at IS NULL AND archived_at IS NULL
               AND type <> $1
+              AND (next_retry_at IS NULL OR next_retry_at <= NOW())
             ORDER BY created_at ASC
             LIMIT 50
             "#,
@@ -385,7 +397,7 @@ async fn main() {
                 .await;
             } else {
                 let next_attempts = row.attempts + 1;
-                if next_attempts >= cfg.outbox_max_attempts {
+                if cfg.outbox_max_attempts > 0 && next_attempts >= cfg.outbox_max_attempts {
                     let _ = sqlx::query(
                         "UPDATE erp.outbox SET attempts = $2, archived_at = NOW() WHERE id = $1",
                     )
@@ -400,13 +412,26 @@ async fn main() {
                         "outbox event moved to DLQ (archived_at set)"
                     );
                 } else {
+                    let backoff_ms = compute_backoff_ms(
+                        next_attempts,
+                        cfg.outbox_backoff_base_ms,
+                        cfg.outbox_backoff_cap_ms,
+                    );
                     let _ = sqlx::query(
-                        "UPDATE erp.outbox SET attempts = $2 WHERE id = $1",
+                        "UPDATE erp.outbox SET attempts = $2, next_retry_at = NOW() + ($3 || ' milliseconds')::interval WHERE id = $1",
                     )
                     .bind(row.id)
                     .bind(next_attempts)
+                    .bind(backoff_ms.to_string())
                     .execute(&pool)
                     .await;
+                    tracing::warn!(
+                        event_id = %row.id,
+                        event_type = %row.event_type,
+                        attempts = next_attempts,
+                        backoff_ms,
+                        "outbox event scheduled for retry"
+                    );
                 }
             }
         }
@@ -478,7 +503,9 @@ mod tests {
             eis_invoice_issued_url: Some("http://eis/invoice".into()),
             crm_customer_updated_url: Some("http://crm/customer".into()),
             outbox_poll_ms: 2000,
-            outbox_max_attempts: 5,
+            outbox_max_attempts: 0,
+            outbox_backoff_base_ms: 1000,
+            outbox_backoff_cap_ms: 60_000,
             auth_required: true,
             keycloak_issuer: String::new(),
             keycloak_jwks_url: None,
@@ -530,5 +557,16 @@ mod tests {
             resolve_targets_owned(&cfg, &relay_map, event_types::INVOICE_ISSUED),
             vec!["http://eis/invoice", "http://archive/events"]
         );
+    }
+
+    #[test]
+    fn backoff_exponential_with_cap() {
+        assert_eq!(compute_backoff_ms(1, 1000, 60_000), 1000);
+        assert_eq!(compute_backoff_ms(2, 1000, 60_000), 2000);
+        assert_eq!(compute_backoff_ms(3, 1000, 60_000), 4000);
+        assert_eq!(compute_backoff_ms(4, 1000, 60_000), 8000);
+        assert_eq!(compute_backoff_ms(7, 1000, 60_000), 60_000);
+        assert_eq!(compute_backoff_ms(100, 1000, 60_000), 60_000);
+        assert_eq!(compute_backoff_ms(0, 1000, 60_000), 1000);
     }
 }

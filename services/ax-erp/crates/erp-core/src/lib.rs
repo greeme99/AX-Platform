@@ -44,6 +44,8 @@ pub struct AppConfig {
     pub crm_customer_updated_url: Option<String>,
     pub outbox_poll_ms: u64,
     pub outbox_max_attempts: i32,
+    pub outbox_backoff_base_ms: u64,
+    pub outbox_backoff_cap_ms: u64,
     pub auth_required: bool,
     pub keycloak_issuer: String,
     pub keycloak_jwks_url: Option<String>,
@@ -88,8 +90,17 @@ impl AppConfig {
         let outbox_max_attempts = std::env::var("OUTBOX_MAX_ATTEMPTS")
             .ok()
             .and_then(|v| v.parse::<i32>().ok())
-            .unwrap_or(5)
-            .max(1);
+            .unwrap_or(0);
+        let outbox_backoff_base_ms = std::env::var("OUTBOX_BACKOFF_BASE_MS")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(1000)
+            .max(100);
+        let outbox_backoff_cap_ms = std::env::var("OUTBOX_BACKOFF_CAP_MS")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(60_000)
+            .max(1000);
         let auth_required = std::env::var("AUTH_REQUIRED")
             .map(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "false" | "0" | "no"))
             .unwrap_or(true);
@@ -127,6 +138,8 @@ impl AppConfig {
             crm_customer_updated_url,
             outbox_poll_ms,
             outbox_max_attempts,
+            outbox_backoff_base_ms,
+            outbox_backoff_cap_ms,
             auth_required,
             keycloak_issuer,
             keycloak_jwks_url,
