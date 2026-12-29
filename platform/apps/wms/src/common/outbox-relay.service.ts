@@ -101,9 +101,11 @@ export class OutboxRelay {
 
   private async deliverGoodsIssue(event: Outbox): Promise<boolean> {
     try {
+      const headers: Record<string, string> = { "Content-Type": "application/json", "X-AX-Relay": "wms-dev-http" };
+      if (this.config.outboxHttpEventSecret) headers["X-Internal-Event-Secret"] = this.config.outboxHttpEventSecret;
       const response = await fetch(this.config.outboxHttpGoodsIssueUrl!, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-AX-Relay": "wms-dev-http" },
+        headers,
         body: JSON.stringify(event.payload),
         signal: AbortSignal.timeout(5000),
       });

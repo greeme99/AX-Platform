@@ -9,6 +9,7 @@ export interface AppConfig {
   outboxRelayIntervalMs: number;
   outboxTransport: "log" | "http";
   outboxHttpGoodsIssueUrl?: string;
+  outboxHttpEventSecret?: string;
   archiveUrl?: string;
 }
 
@@ -41,6 +42,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     outboxRelayIntervalMs: positiveInteger(env.OUTBOX_RELAY_INTERVAL_MS, 2000, "OUTBOX_RELAY_INTERVAL_MS"),
     outboxTransport,
     outboxHttpGoodsIssueUrl: env.OUTBOX_HTTP_GOODS_ISSUE_URL,
+    outboxHttpEventSecret: env.OUTBOX_HTTP_EVENT_SECRET,
     archiveUrl: env.ARCHIVE_URL,
   };
 }
