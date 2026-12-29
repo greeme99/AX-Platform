@@ -492,19 +492,25 @@ async fn get_sales_order(
 
 async fn create_sales_order(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(dto): Json<CreateSalesOrderDto>,
 ) -> Result<(StatusCode, Json<SalesOrderWithLines>), AppError> {
     if dto.lines.is_empty() {
         return Err(AppError::bad_request("최소 1개 이상의 수주 라인이 필요합니다"));
     }
+
+    let idem_key = headers
+        .get("idempotency-key")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
     let customer: Customer = sqlx::query_as("SELECT * FROM erp.customers WHERE id = $1")
         .bind(dto.customer_id)
         .fetch_optional(&state.pool)
         .await?
         .ok_or_else(|| AppError::not_found("고객을 찾을 수 없습니다"))?;
 
-    let order_no = next_code(&state.pool, "SALES_ORDER").await?;
-    let order_id = Uuid::now_v7();
     let currency = dto.currency.unwrap_or(customer.currency);
     let channel = dto
         .channel
@@ -523,6 +529,28 @@ async fn create_sales_order(
     }
 
     let mut tx = state.pool.begin().await?;
+
+    if let Some(ref key) = idem_key {
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(key)
+            .execute(&mut *tx)
+            .await?;
+        let existing: Option<(Uuid,)> = sqlx::query_as(
+            "SELECT resource_id FROM erp.idempotency_keys WHERE key = $1 AND resource_type = 'SALES_ORDER'",
+        )
+        .bind(key)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if let Some((existing_id,)) = existing {
+            tx.commit().await?;
+            let replay = load_sales_order_with_lines(&state.pool, existing_id).await?;
+            return Ok((StatusCode::CREATED, Json(replay)));
+        }
+    }
+
+    let order_no = next_code(&state.pool, "SALES_ORDER").await?;
+    let order_id = Uuid::now_v7();
+
     let order: SalesOrder = sqlx::query_as(
         r#"
         INSERT INTO erp.sales_orders
@@ -564,6 +592,16 @@ async fn create_sales_order(
         .fetch_one(&mut *tx)
         .await?;
         lines.push(line);
+    }
+
+    if let Some(ref key) = idem_key {
+        sqlx::query(
+            "INSERT INTO erp.idempotency_keys (key, resource_type, resource_id) VALUES ($1, 'SALES_ORDER', $2)",
+        )
+        .bind(key)
+        .bind(order_id)
+        .execute(&mut *tx)
+        .await?;
     }
 
     tx.commit().await?;
@@ -791,6 +829,25 @@ async fn wms_goods_issue(
         return Ok(Json(SyncResult { applied: false }));
     }
 
+    // WMS 원장 ID(payload.id)가 있으면 비즈니스 수준 중복 검사
+    if let Some(wms_id) = p.id {
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(wms_id.to_string())
+            .execute(&mut *tx)
+            .await?;
+        let dup: Option<(Uuid,)> = sqlx::query_as(
+            "SELECT id FROM erp.billing_dues WHERE wms_ledger_id = $1",
+        )
+        .bind(wms_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if dup.is_some() {
+            tracing::info!(wms_ledger_id = %wms_id, "goods-issue 비즈니스 중복 — 건너뜀");
+            tx.commit().await?;
+            return Ok(Json(SyncResult { applied: false }));
+        }
+    }
+
     let si_line: Option<(Uuid, Uuid, Uuid)> = sqlx::query_as(
         r#"
         UPDATE erp.shipment_instruction_lines
@@ -831,8 +888,8 @@ async fn wms_goods_issue(
     sqlx::query(
         r#"
         INSERT INTO erp.billing_dues
-            (id, sales_order_id, sales_order_line_id, item_id, quantity, amount, currency, source_event_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            (id, sales_order_id, sales_order_line_id, item_id, quantity, amount, currency, source_event_id, wms_ledger_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         "#,
     )
     .bind(Uuid::now_v7())
@@ -843,6 +900,7 @@ async fn wms_goods_issue(
     .bind(qty * so_line.unit_price)
     .bind(&order.currency)
     .bind(event.id)
+    .bind(p.id)
     .execute(&mut *tx)
     .await?;
 
