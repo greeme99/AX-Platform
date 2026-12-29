@@ -23,7 +23,7 @@ MES="${MES_BASE:-http://localhost:4000/api}"
 PLM="${PLM_BASE:-http://localhost:4040/api/v1}"
 MES_DB="${MES_DB_NAME:-mes_db}"
 DB_USER="${POSTGRES_USER:-greeme}"
-DB_PASS="${POSTGRES_PASSWORD:-moon4606}"
+DB_PASS="${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
 PG_PORT="${MES_PG_PORT:-5432}"
 RUN=$(date +%s)
 
@@ -99,7 +99,7 @@ plm_patch() { # $1=token $2=url $3=body
 KC_BASE="${KEYCLOAK_BASE:-http://localhost:8081}"
 KC_REALM="${KEYCLOAK_REALM:-ax-enterprise}"
 KC_CLIENT="${PLM_TOKEN_CLIENT:-ax-plm-api}"
-KC_PW="${PLM_ACTOR_PASSWORD:-plm-dev-1234}"
+KC_PW="${PLM_ACTOR_PASSWORD:?Set PLM_ACTOR_PASSWORD}"
 issue_token() { # $1=username
   curl -s -X POST "$KC_BASE/realms/$KC_REALM/protocol/openid-connect/token" \
     -d "client_id=$KC_CLIENT" -d "username=$1" -d "password=$KC_PW" \

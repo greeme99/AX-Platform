@@ -35,7 +35,7 @@ fetch_token() {
   client_id="ax-e2e-cli"
 
   # 1) ax-e2e-cli로 즉시 시도 (company_code 클레임이 있는 dev.admin 우선)
-  for pair in "dev.admin:devadmin123!" "${AX_DEV_USER:-}:${AX_DEV_PASSWORD:-}"; do
+  for pair in "${AX_DEV_USER:-dev.admin}:${AX_DEV_PASSWORD:?Set AX_DEV_PASSWORD}" "${AX_DEV_USER:-}:${AX_DEV_PASSWORD:-}"; do
     local u="${pair%%:*}" p="${pair#*:}"
     [ -z "$u" ] && continue
     resp="$(curl -sS -X POST "$KEYCLOAK_URL" \
@@ -118,12 +118,12 @@ if attrs.get("company_code") != [company]:
 FIX_USER
       curl -sS -o /dev/null -X PUT -H "Authorization: Bearer $admin_tok" -H "Content-Type: application/json" \
         "$kc_base/admin/realms/ax-enterprise/users/$uid/reset-password" \
-        -d '{"type":"password","value":"devadmin123!","temporary":false}'
+        -d "{\"type\":\"password\",\"value\":\"${AX_DEV_PASSWORD:?Set AX_DEV_PASSWORD}\",\"temporary\":false}"
     fi
     resp="$(curl -sS -X POST "$KEYCLOAK_URL" \
       -d "grant_type=password" -d "client_id=$client_id" \
       -d "scope=openid profile email ax-claims" \
-      -d "username=dev.admin" -d "password=devadmin123!")"
+      -d "username=${AX_DEV_USER:-dev.admin}" -d "password=${AX_DEV_PASSWORD}")"
     tok="$(printf '%s' "$resp" | python3 -c "import sys,json; print(json.load(sys.stdin).get('access_token',''))" 2>/dev/null || true)"
     if [ -n "$tok" ] && has_company_claim "$tok"; then echo "$tok"; return 0; fi
   fi

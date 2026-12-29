@@ -9,7 +9,7 @@ MES_API="$ROOT/AX-MES/api"
 . "$HERE/lib/db-env.sh"
 
 DB_USER="${POSTGRES_USER:-greeme}"
-DB_PASS="${POSTGRES_PASSWORD:-moon4606}"
+DB_PASS="${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
 MES_DB="${MES_DB_NAME:-mes_db}"
 PP_URL="${PPMRP_BASE:-http://localhost:3000/api}"
 

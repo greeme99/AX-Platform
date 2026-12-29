@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 배포 전 임시 통일 계정(greeme / moon4606) 주입 — 멱등.
+# 배포 전 임시 통일 계정 주입 — 멱등. 비밀번호는 AX_TEMP_PASSWORD 환경변수로 전달.
 #
 # 왜 필요한가: ERP·R&D는 Keycloak에서 검증된 email이 **자기 DB에 이미 있는 활성 사용자**와 일치할
 # 때만 도메인 세션을 발급한다(계정 SoR를 Keycloak으로 옮기지 않는다는 설계 결정). 따라서 SSO 인증에
@@ -10,7 +10,7 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 ID="${AX_TEMP_USER:-greeme}"
-PW="${AX_TEMP_PASSWORD:-moon4606}"
+PW="${AX_TEMP_PASSWORD:?Set AX_TEMP_PASSWORD}"
 EMAIL="${AX_TEMP_EMAIL:-greeme@ax.local}"
 ok(){   printf "  \033[0;32m✔\033[0m %s\n" "$1"; }
 skip(){ printf "  \033[0;33m—\033[0m %s\n" "$1"; }

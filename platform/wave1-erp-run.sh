@@ -8,7 +8,7 @@ ERP_DIR="$HERE/apps/erp"
 . "$HERE/lib/db-env.sh"
 
 DB_USER="${POSTGRES_USER:-greeme}"
-DB_PASS="${POSTGRES_PASSWORD:-moon4606}"
+DB_PASS="${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
 DB_NAME="${POSTGRES_DB:-axedp}"
 WMS_URL="${WMS_BASE:-http://localhost:4016/api/v1}"
 

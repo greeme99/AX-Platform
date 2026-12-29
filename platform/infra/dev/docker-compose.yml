@@ -5,7 +5,7 @@ services:
     container_name: ax-postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-greeme}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-moon4606}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.dev}
       POSTGRES_DB: ${POSTGRES_DB:-axedp}
     ports:
       # 5432는 호스트 네이티브 Postgres가 정본이다. 컨테이너는 보조로 15432를 쓴다.

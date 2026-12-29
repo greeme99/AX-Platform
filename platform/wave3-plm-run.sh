@@ -9,7 +9,7 @@ PLM_APP="$HERE/apps/plm"
 . "$HERE/lib/db-env.sh"
 
 DB_USER="${POSTGRES_USER:-greeme}"
-DB_PASS="${POSTGRES_PASSWORD:-moon4606}"
+DB_PASS="${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
 DB_NAME="${POSTGRES_DB:-axedp}"
 MES_URL="${MES_BASE:-http://localhost:4000/api}"
 

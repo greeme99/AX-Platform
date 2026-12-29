@@ -12,7 +12,7 @@ REALM="${KEYCLOAK_REALM:-ax-enterprise}"
 ADMIN="${KEYCLOAK_ADMIN:-admin}"
 ADMIN_PW="${KEYCLOAK_ADMIN_PASSWORD:-admin}"
 USER="${AX_TEMP_USER:-greeme}"
-PW="${AX_TEMP_PASSWORD:-moon4606}"
+PW="${AX_TEMP_PASSWORD:?Set AX_TEMP_PASSWORD}"
 CLIENT="ax-platform-web"
 
 J(){ python3 -c 'import json,sys;d=json.load(sys.stdin);exec("v=d\nfor k in sys.argv[1:]:v=v[int(k)] if k.lstrip(chr(45)).isdigit() else v[k]\nprint(v)")' "$@" 2>/dev/null; }
