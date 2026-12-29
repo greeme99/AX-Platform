@@ -1,0 +1,13 @@
+[package]
+name = "erp-domain"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+chrono.workspace = true
+erp-core = { path = "../erp-core" }
+rust_decimal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+uuid.workspace = true

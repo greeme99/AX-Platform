@@ -58,3 +58,4 @@ Thumbs.db
 
 # QMS 로컬 문서 저장소(E2E 업로드 산출물)
 platform/apps/qms/data/
+services/ax-erp/target/
