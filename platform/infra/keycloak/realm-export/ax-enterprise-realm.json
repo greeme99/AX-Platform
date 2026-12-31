@@ -94,8 +94,21 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "+" },
-      "redirectUris": ["http://localhost:5183/*"],
-      "webOrigins": ["http://localhost:5183"],
+      "redirectUris": [
+        "http://localhost:5183/*",
+        "http://localhost:5183/",
+        "http://127.0.0.1:5183/*",
+        "http://localhost:8000/*",
+        "http://localhost:8000/",
+        "http://127.0.0.1:8000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5183",
+        "http://127.0.0.1:5183",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+        "+"
+      ],
       "defaultClientScopes": ["ax-claims", "profile", "email", "roles", "web-origins"]
     },
     {

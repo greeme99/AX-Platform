@@ -259,6 +259,12 @@ foreach ($wc in $webClients) {
   if ($cid -eq 'ax-platform-web') {
     $cur.redirectUris = @('http://localhost:3010/*', 'http://localhost:3010/', 'http://127.0.0.1:3010/*', 'http://127.0.0.1:3010/')
     $cur.webOrigins = @('http://localhost:3010', 'http://127.0.0.1:3010', '+')
+  } elseif ($cid -eq 'ax-erp-web') {
+    $cur.redirectUris = @(
+      'http://localhost:5183/*', 'http://localhost:5183/', 'http://127.0.0.1:5183/*',
+      'http://localhost:8000/*', 'http://localhost:8000/', 'http://127.0.0.1:8000/*'
+    )
+    $cur.webOrigins = @('http://localhost:5183', 'http://127.0.0.1:5183', 'http://localhost:8000', 'http://127.0.0.1:8000', '+')
   } else {
     $cur.webOrigins = @($origin, '+')
   }
@@ -345,14 +351,27 @@ try:
 except Exception:
     cols = set()
 has_active = 'is_active' in cols
-u = one(run(conn, 'SELECT user_id FROM app_user WHERE email=?', (email,)))
-h = hash_password(pw)
-if u:
-    run(conn, 'UPDATE app_user SET password_hash=?%s WHERE email=?' % (', is_active=1' if has_active else ''), (h, email))
-elif has_active:
-    run(conn, 'INSERT INTO app_user (name, email, password_hash, is_active) VALUES (?,?,?,1)', (name, email, h))
-else:
-    run(conn, 'INSERT INTO app_user (name, email, password_hash) VALUES (?,?,?)', (name, email, h))
+def upsert_erp_user(conn, email, pw, name, role_name, has_active):
+    u = one(run(conn, 'SELECT user_id FROM app_user WHERE LOWER(email)=LOWER(?)', (email,)))
+    h = hash_password(pw)
+    if u:
+        uid = u['user_id']
+        run(conn, 'UPDATE app_user SET password_hash=?%s WHERE user_id=?' % (', is_active=1' if has_active else ''), (h, uid))
+    elif has_active:
+        run(conn, 'INSERT INTO app_user (name, email, password_hash, is_active) VALUES (?,?,?,1)', (name, email, h))
+        uid = one(run(conn, 'SELECT user_id FROM app_user WHERE LOWER(email)=LOWER(?)', (email,)))['user_id']
+    else:
+        run(conn, 'INSERT INTO app_user (name, email, password_hash) VALUES (?,?,?)', (name, email, h))
+        uid = one(run(conn, 'SELECT user_id FROM app_user WHERE LOWER(email)=LOWER(?)', (email,)))['user_id']
+    role = one(run(conn, 'SELECT role_id FROM role WHERE name=?', (role_name,)))
+    if role:
+        existing_ur = one(run(conn, 'SELECT 1 AS ok FROM user_role WHERE user_id=? AND role_id=?', (uid, role['role_id'])))
+        if not existing_ur:
+            run(conn, 'INSERT INTO user_role (user_id, role_id) VALUES (?,?)', (uid, role['role_id']))
+
+upsert_erp_user(conn, email, pw, name, '관리자', has_active)
+upsert_erp_user(conn, 'dev.admin@ax.local', pw, 'AX 개발관리자', '관리자', has_active)
+upsert_erp_user(conn, 'dev.operator@ax.local', pw, 'AX 현장작업자', '생산담당', has_active)
 conn.commit(); conn.close()
 print('erp-db-ok')
 "@

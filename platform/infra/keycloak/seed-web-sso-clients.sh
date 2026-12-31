@@ -82,6 +82,14 @@ merged_scopes = [s for s in (client.get("defaultClientScopes") or []) if s in ex
 for scope in required_scopes:
     if scope not in merged_scopes:
         merged_scopes.append(scope)
+redirects = [origin + "/*", origin + "/"]
+origins = [origin, "+"]
+if client.get("clientId") == "ax-erp-web":
+  redirects = [
+    "http://localhost:5183/*", "http://localhost:5183/", "http://127.0.0.1:5183/*",
+    "http://localhost:8000/*", "http://localhost:8000/", "http://127.0.0.1:8000/*",
+  ]
+  origins = ["http://localhost:5183", "http://127.0.0.1:5183", "http://localhost:8000", "http://127.0.0.1:8000", "+"]
 client.update({
   "enabled": True,
   "publicClient": True,
@@ -89,8 +97,8 @@ client.update({
   "directAccessGrantsEnabled": False,
   "implicitFlowEnabled": False,
   "serviceAccountsEnabled": False,
-  "redirectUris": [origin + "/*"],
-  "webOrigins": [origin],
+  "redirectUris": redirects,
+  "webOrigins": origins,
   "defaultClientScopes": merged_scopes,
 })
 client.setdefault("attributes", {}).update({
