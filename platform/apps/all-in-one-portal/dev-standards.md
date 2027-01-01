@@ -3,7 +3,7 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 ID | AX-EP-STD-001 |
-| 버전 | v1.7 (2026-12-14) |
+| 버전 | v2.0 (2027-01-01) |
 | 관리 주체 | **AX-IMP** (전산팀 MIS). 이 문서는 IMP 화면의 `6. 개발 표준 규칙집` 탭에서 열람하며 개정도 IMP 담당이 수행한다. |
 | 원본 파일 | `AX-Platform/platform/apps/all-in-one-portal/dev-standards.md` (단일 원본, 복제 금지) |
 | 적용 대상 | 기존 13개 모듈과 신규 모듈(AX-PM, AX-EHS) 및 향후 추가되는 모든 모듈 (Rust 모듈 IMP, AMP, HRP, FPnMRP, CRM, EHS, WMS 포함) |
@@ -123,6 +123,21 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 **화면 구성.**
 
 - 업무 화면 헤더의 `사용자 가이드` 버튼이 전용 경로(`/guide` 또는 `guide.html`)를 새 창으로 연다. 대화상자·팝오버로 띄우지 않는다.
+
+**기준 구현.** AX-ERP 를 표준으로 한다. 버튼·화면 구성이 다르면 AX-ERP 에 맞춘다.
+
+**`사용자 가이드` 버튼 명세.**
+
+| 항목 | 값 |
+|---|---|
+| 위치 | 헤더 우측. `AX-EP` 링크 뒤, 알림 앞. `ax-common.js` 를 쓰는 모듈은 버튼과 `data-ax-tools` 를 같은 묶음에 두고 `.ax-cluster` 를 `display: contents` 로 풀어 `.ax-ep-link` 를 앞 순서로 둔다 |
+| 구성 | 펼친 책 아이콘(lucide `book-open`, 14px) + `사용자 가이드` |
+| 좁은 화면 | 1280px 미만은 아이콘만 표시. `aria-label="사용자 가이드"` 유지 |
+| 모양 | 배경 흰색 10%(hover 20%), 테두리 없음, radius 4px, padding 6px 10px, 12px semibold, 흰 글씨, 간격 4px |
+| 툴팁 | `사용자 가이드 (E2E 시나리오 · Playbook · 사용설명서)` |
+| 동작 | 업무 창 이름 `ax-<모듈>-main` 지정 후 `ax-<모듈>-guide` 창으로 `#playbook` 을 연다 |
+
+**화면 구현 명세.** React 모듈은 AX-ERP 의 `components/GuideScreen.tsx`·`guide-screen.css` 를 복사해 쓰고 모듈별로는 `brand`·`badge`·`mainName` 과 내용 데이터만 바꾼다. 정적 HTML 모듈은 같은 화면 구성과 값을 따른다.
 - `STD-UI-00` 3단을 따른다. GNB 헤더(브랜드 + 공통 도구), 탭바(집 아이콘, `E2E 시나리오`·`Playbook`·`사용설명서`, 우측 `← 메인 화면`), 좌측 목록 + 본문.
 - 좌측 목록은 탭에 따라 플레이북·장(진도와 사례 칩), 시나리오, 설명서 목차를 보여준다.
 - `← 메인 화면` 은 업무 창에서 연 경우 가이드 창을 닫고 돌아가며, 직접 연 경우 모듈 메인으로 이동한다. 자기 자신이 opener 인 창은 닫지 않는다.
@@ -223,3 +238,4 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 | v1.7 | 2026-12-14 | `STD-ARC-10` Rust 적용 대상에 `AX-EHS`·`AX-WMS` 등재, 3장 레지스트리에 `AX-EHS`(`3014`/`4150`/`axedp.ehs`/`ax-ehs-web`) 신규 등록 및 `AX-WMS`(Rust 6-Crate+Next.js standalone, 독립 Git)·`AX-EIS`(Next.js 16 standalone, 독립 Git) 갱신, 9장 준수 현황 분리·갱신 | `REQ-EHS-01`, `REQ-WMS-01`, `ADR-026`, `ADR-027` 확정 반영 |
 | v1.8 | 2027-01-01 | `STD-UI-10` 사용자 가이드 3탭(E2E 시나리오·Playbook·사용설명서)과 4.5절, 온보딩 체크 항목 신설 | AX-ERP 가이드 구조와 AX-CAD 플레이북 화면을 전 모듈 공통 규칙으로 승계 |
 | v1.9 | 2027-01-01 | `STD-UI-10`·4.5절 개정. 사용자 가이드를 새 창 전체 화면으로 열고 화면 구성·가독성 기준을 추가 | AX-CRM 시안 승인 |
+| v2.0 | 2027-01-01 | `STD-UI-10`·4.5절 개정. AX-ERP 를 기준 구현으로 지정하고 `사용자 가이드` 버튼 명세(위치·아이콘·모양·동작)를 추가 | AX-ERP |
