@@ -54,7 +54,7 @@
 | AX-R&D | 3007 | 4080 | `ax-rnd-web` | PG 전용 DB `axplatform` |
 | AX-EIS | 3008 | 4100 | (예정) `ax-eis-web` | Next.js 16 standalone(`AX-EIS/eis-web` 독립 Git, `ADR-026`) + NestJS(`eis-backend`) · PG `axedp.eis` |
 | AX-SCM | 3009 | 4090 | (예정) `ax-scm-web` | PG `axedp.scm` |
-| AX-ERP | 5183 | 4020, 8000 | `ax-erp-web` | PG `axedp.erp`(:4020) · PG 전용 DB `erp_proto`(:8000) |
+| AX-ERP | 5184 | 4020, 8000 | `ax-erp-web` | PG `axedp.erp`(:4020) · PG 전용 DB `erp_proto`(:8000) |
 | AX-IMP | `3011` (또는 portal 내 `imp.html`) | 4110 | `ax-platform-web` | Rust · 최종 기준 (EDP-SPEC-028) |
 | AX-AMP | `3012` (또는 portal 내 `amp.html`) | 4120 | `ax-platform-web` | Rust · 최종 기준 (EDP-SPEC-028) |
 | AX-HRP | `3013` (또는 portal 내 `hrp.html`) | 4130 | `ax-platform-web` | Rust · 최종 기준 (EDP-SPEC-028) |
@@ -86,6 +86,7 @@
 | STD-UI-07 | **적용 방식.** 모듈은 UI 를 직접 구현하지 않고 공통 스크립트 `ax-common.js` 한 줄을 로드한다. 4.3 훅 규약을 따른다. | 공통 |
 | STD-UI-08 | **사이드바 보이기·숨기기 및 폭 조절.** 좌측 사이드바(`<aside>`)가 있는 모든 모듈은 사이드바 머리글(`#1b2a57`) 우측에 AX-ERP 기준 접기·펼치기 토글 버튼(`PanelLeftClose` / `PanelLeftOpen`)과 우측 경계 마우스 드래그 핸들을 제공한다. 드래그 폭이 임계치(`140px`) 미만이면 `56px`(`w-14`)로 자동 닫힘, `140px` 이상(`140~480px`)이면 자동 열림으로 동작하며 사용자가 조정한 폭(`ax_sidebar_w`)과 접힘 상태(`ax_sidebar`)를 쿠키에 저장해 다음에 열거나 다른 모듈로 이동해도 기억한 폭으로 복원한다. | AX-ERP |
 | STD-UI-09 | **공지·알람 센터.** 모든 모듈 GNB 헤더 우측 클러스터에 AX-MES 기준 종 아이콘 + 미확인 빨간 배지를 둔다. 클릭 시 전사 공지 등록(`+ 공지 등록`), `전체`·`공지사항`·`업무 알람` 필터, `모두 읽음`, 항목 클릭 상세/이동을 지원하는 드롭다운을 제공한다. 별도 중복 알람 종 버튼을 두지 않는다. | AX-MES |
+| STD-UI-10 | **사용자 가이드 3탭.** 모든 모듈은 `사용자 가이드` 한 곳에 `E2E 시나리오`, `Playbook`, `사용설명서` 를 **3개의 탭으로 분리**해 이 순서로 제공한다(AX-ERP 구조). 가이드는 팝업이 아니라 **새 창의 전체 화면**으로 연다. 화면 구성은 AX-CAD 를 벤치마킹한다. 상세는 4.5절. | AX-ERP · AX-CAD |
 
 ### 4.3 ax-common.js 적용 규약
 
@@ -110,6 +111,34 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 | **4. 지원 및 세션 종료** | `내 정보` (`도움말·진단`) · `로그아웃` | 모듈 정보·규칙집(`AX-IMP`)·IT 헬프데스크 안내, 관리자 전용 역할 시뮬레이션(Impersonate), 전 모듈 SSO 통합 세션 종료 | 공용 단말기(MES/QMS) 오남용 차단 및 운영자 권한 재현·진단을 지원한다. |
 
 - **사용자 정보 표준 스키마(`window.AX_USER`) 및 정적 데모 적용 원칙.** 전 모듈(로컬 앱 및 GitHub Pages 독립 데모 포함)은 `{ name, email, empNo, dept, title, companyCode, plantCode, roles }` 구조로 사용자 정보를 표준화하고, 헤더 우측 끝에는 아바타+성명+`▾` 단일 버튼만 노출한다. 역할 전환(Impersonate·SoD 시뮬레이션)과 화면 테마(`STD-UI-04`)는 헤더에 별도 드롭다운·토글로 중복 배치하지 않고 반드시 표준 사용자 메뉴·설정 모달 내부에 배치한다.
+
+### 4.5 사용자 가이드(`STD-UI-10`) 탭별 표준
+
+| 탭 | 답하는 질문 | 필수 항목 |
+|---|---|---|
+| E2E 시나리오 | 업무가 처음부터 끝까지 이어지는가 | 사업부·업무 구분, 단계, 기대 결과, 실측 결과, 판정(`통과`·`수정됨`·`미확인`), 해당 화면 이동 |
+| Playbook | 현장 질문을 어떤 순서로 풀고 판단하는가 | 아래 Playbook 구성 |
+| 사용설명서 | 이 화면은 어떻게 쓰는가 | 목차, 화면별 목적·메뉴 경로·사용법·용어·알아 둘 지식 |
+
+**화면 구성.**
+
+- 업무 화면 헤더의 `사용자 가이드` 버튼이 전용 경로(`/guide` 또는 `guide.html`)를 새 창으로 연다. 대화상자·팝오버로 띄우지 않는다.
+- `STD-UI-00` 3단을 따른다. GNB 헤더(브랜드 + 공통 도구), 탭바(집 아이콘, `E2E 시나리오`·`Playbook`·`사용설명서`, 우측 `← 메인 화면`), 좌측 목록 + 본문.
+- 좌측 목록은 탭에 따라 플레이북·장(진도와 사례 칩), 시나리오, 설명서 목차를 보여준다.
+- `← 메인 화면` 은 업무 창에서 연 경우 가이드 창을 닫고 돌아가며, 직접 연 경우 모듈 메인으로 이동한다. 자기 자신이 opener 인 창은 닫지 않는다.
+- 해당 화면 이동 버튼은 업무 창(`ax-<모듈>-main`)에서 연다.
+- 가독성 기준. 본문 16px 이상, 줄간격 1.75, 보조 글씨 13px 이상, 한글은 단어 중간에서 줄바꿈하지 않는다(`word-break: keep-all`).
+
+**Playbook 구성(AX-CAD 벤치마크).**
+
+- 왼쪽 메뉴에 플레이북 목록과 선택한 플레이북의 장 목록을 두고, 각각 진도를 표시한다.
+- 상단 `진도표` 에 장별 사례 번호와 진도율, `처음부터 시작`·`이어서 하기`, `진도 초기화` 를 둔다.
+- 장마다 사례를 순서대로 잇는 흐름도를 둔다.
+- 사례마다 `준비`(화면 링크, 테스트 데이터, 시작 상태), `따라 하기 체크리스트`(`모두 체크`), `확인 기준`, 접이식 `더 알아보기`(의미·의사결정·현장 착안점)를 둔다.
+- 상태는 색만으로 구분하지 않고 기호(○ ◐ ●)와 글자를 함께 쓴다.
+- 진도는 로그인 계정에 저장한다. API 는 `GET·PATCH /api/v1/me/playbook-progress`, 테이블은 모듈 스키마의 `playbook_progress` 이며 바뀐 사례만 보낸다.
+
+사례 내용은 모듈의 가이드 데이터 한 곳에서만 관리하고, 검증하지 않은 결과를 `통과` 나 실측값으로 적지 않는다.
 
 ## 5. 인증·계정 표준
 
@@ -156,6 +185,7 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 - [ ] 관통 테스트를 실제 연동으로 수행하고 결과를 기록했다.
 - [ ] `ax-postgres` 전용 스키마(또는 전용 DB)를 구성하고 운영 환경에서 SQLite·파일 캐시 의존을 제거했다 (STD-ARC-12).
 - [ ] 표준 마스터데이터 SSOT 이벤트 수신 4대 불변식(`company_code=AX`, 이중 키, 멱등, 단조 버전)을 구현하고 `scripts/verify-master-sync.sh` 대사를 통과했다 (STD-ARC-11, STD-ARC-13).
+- [ ] 사용자 가이드를 새 창 전체 화면의 `E2E 시나리오`·`Playbook`·`사용설명서` 3탭으로 제공하고 진도 저장 API 를 구현했다 (STD-UI-10).
 - [ ] 이 규칙집 9장 준수 현황표에 행을 추가했다.
 
 ## 9. 준수 현황 (2026-11-27, 코드 적용 기준)
@@ -191,3 +221,5 @@ SAP Fiori Launchpad, Oracle Fusion Cloud, ServiceNow Horizon, Microsoft 365 표�
 | v1.3 | 2026-11-27 | `STD-UI-06` 사용자 메뉴(`AX-EP` 포털 포함 전 모듈 상시 노출 + 4대 핵심 영역, 4.4절) 및 `STD-UI-04` 화면 모드 토글 배지의 사용자 `환경 설정 > 화면 테마` 단일 일원화, 모듈 열기 방식(`openMode`) 공통 구현 및 `AX-MES` 공통 메뉴 통합 | 글로벌 엔터프라이즈 4대 표준(SAP Fiori·Oracle Fusion·ServiceNow·Microsoft 365) 반영, 중복 UI 제거 및 AX-EP 13개 모듈 창 열기 일원화 |
 | v1.6 | 2026-12-14 | `STD-ARC-01` 예외 기준 반영(`ADR-026`: Mother 관리 모듈 정적 HTML/JS 허용, `EHS`·`EIS` Next.js 필수), `STD-ARC-11` 개정(MDM 조직 SSOT), `STD-ARC-12` 신설(전사 PostgreSQL 단일화·운영 SQLite/파일캐시 금지), `STD-ARC-13` 신설(영역별 마스터데이터 SSOT 및 소비자 4대 불변식·`verify-master-sync.sh` 판정), 3장 DB/스키마 레지스트리 및 8장 온보딩 체크리스트 보강 | 전 모듈 표준 마스터데이터 구축·PG 단일화(PASS 59/0) 및 프론트엔드 선별 전환 기준(`ADR-026`) 반영 |
 | v1.7 | 2026-12-14 | `STD-ARC-10` Rust 적용 대상에 `AX-EHS`·`AX-WMS` 등재, 3장 레지스트리에 `AX-EHS`(`3014`/`4150`/`axedp.ehs`/`ax-ehs-web`) 신규 등록 및 `AX-WMS`(Rust 6-Crate+Next.js standalone, 독립 Git)·`AX-EIS`(Next.js 16 standalone, 독립 Git) 갱신, 9장 준수 현황 분리·갱신 | `REQ-EHS-01`, `REQ-WMS-01`, `ADR-026`, `ADR-027` 확정 반영 |
+| v1.8 | 2027-01-01 | `STD-UI-10` 사용자 가이드 3탭(E2E 시나리오·Playbook·사용설명서)과 4.5절, 온보딩 체크 항목 신설 | AX-ERP 가이드 구조와 AX-CAD 플레이북 화면을 전 모듈 공통 규칙으로 승계 |
+| v1.9 | 2027-01-01 | `STD-UI-10`·4.5절 개정. 사용자 가이드를 새 창 전체 화면으로 열고 화면 구성·가독성 기준을 추가 | AX-CRM 시안 승인 |
