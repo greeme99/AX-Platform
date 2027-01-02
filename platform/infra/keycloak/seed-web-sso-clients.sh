@@ -143,7 +143,13 @@ print(next((s["id"] for s in json.load(sys.stdin) if s["name"] == name), ""))
 
 seed_client ax-platform-web http://localhost:3010
 seed_client ax-mes-web http://localhost:3000
-seed_client ax-erp-web http://localhost:5183
+seed_client ax-erp-web http://127.0.0.1:5184
+# ax-erp-api(:4020)는 KEYCLOAK_AUDIENCE=ax-erp-api를 검증하므로 ax-erp-web 토큰에 aud 클레임을 포함한다.
+ERP_CLIENT_UUID=$(kc_get "/clients?clientId=ax-erp-web" | jget 0 id || true)
+if [ -n "${ERP_CLIENT_UUID:-}" ]; then
+  kc_post "/clients/$ERP_CLIENT_UUID/protocol-mappers/models" \
+    '{"name":"ax-erp-api-audience","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper","config":{"included.client.audience":"ax-erp-api","id.token.claim":"false","access.token.claim":"true"}}' >/dev/null || true
+fi
 seed_client ax-rnd-web http://localhost:3007
 seed_client ax-plm-web http://localhost:3001
 seed_client ax-wms-web http://localhost:3002
