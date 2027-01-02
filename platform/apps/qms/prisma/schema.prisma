@@ -636,6 +636,10 @@ model Complaint {
   customerSummary Json? @map("customer_summary")
   disclosedAt DateTime? @map("disclosed_at") @db.Timestamptz(3)
   disclosedBy String? @map("disclosed_by") @db.VarChar(100)
+  /// 고객 종결 확인 이력(DEC-QMS-WEB-050-5): [{decision, satisfaction, comment, at, by, reopened}]. confirmedAt은 현재 종결에 대한 승인 시각(재오픈 시 비움).
+  confirmations Json @default("[]")
+  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(3)
+  reopenCount Int @default(0) @map("reopen_count")
   parentComplaintId String? @map("parent_complaint_id") @db.Uuid
   nonconformanceId String? @map("nonconformance_id") @db.Uuid
   createdBy String @map("created_by") @db.VarChar(100)
@@ -976,6 +980,416 @@ model RetrainingTask {
   @@index([companyCode, status])
   @@index([companyCode, traineeId, status])
   @@map("retraining_tasks")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-051. 교육 회차(계획·일정). status: PLANNED|CANCELLED. 배정·출석·취소는 회차 행 잠금(FOR UPDATE)으로 직렬화한다.
+model TrainingSession {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  courseId String @map("course_id") @db.Uuid
+  startsAt DateTime @map("starts_at") @db.Timestamptz(3)
+  location String? @db.VarChar(100)
+  instructor String? @db.VarChar(100)
+  capacity Int
+  status String @default("PLANNED") @db.VarChar(10)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, courseId, startsAt])
+  @@map("training_sessions")
+  @@schema("qms")
+}
+
+// 회차 배정·출석. attendance: ENROLLED|ATTENDED|ABSENT. ATTENDED면 recordId가 그때 만든 이수 기록(PASS)을 가리킨다.
+model TrainingEnrollment {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  sessionId String @map("session_id") @db.Uuid
+  courseId String @map("course_id") @db.Uuid
+  traineeId String @map("trainee_id") @db.VarChar(100)
+  attendance String @default("ENROLLED") @db.VarChar(10)
+  recordId String? @map("record_id") @db.Uuid
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(3)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([sessionId, traineeId])
+  @@index([companyCode, traineeId])
+  @@index([companyCode, courseId])
+  @@map("training_enrollments")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-051-2. 과정별 시험 1개. questions: [{text, choices[], answer}] 객관식 단일 정답, 정답은 응시 응답에 싣지 않는다. 변경은 이후 응시에만 적용.
+model TrainingExam {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  courseId String @map("course_id") @db.Uuid
+  passScore Int @map("pass_score")
+  maxAttempts Int @map("max_attempts")
+  questions Json
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([courseId])
+  @@index([companyCode])
+  @@map("training_exams")
+  @@schema("qms")
+}
+
+// 응시 기록(추가 전용). score는 0~100 정수, 응시 당시 정답표로 채점. recordId는 같은 트랜잭션에서 만든 이수 기록.
+model TrainingExamAttempt {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  examId String @map("exam_id") @db.Uuid
+  courseId String @map("course_id") @db.Uuid
+  traineeId String @map("trainee_id") @db.VarChar(100)
+  score Int
+  result String @db.VarChar(8)
+  answers Json
+  recordId String? @map("record_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, courseId, traineeId, createdAt])
+  @@map("training_exam_attempts")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-051-4. 교육 만료·미이수 알림(사내 수신함, 대상 = 이수자 본인). kind: EXPIRING|EXPIRED|RETRAINING_OVERDUE.
+// dedupeKey(과정·이수자·종류·기준 시각/과제)로 스캔을 몇 번 돌려도 같은 상태는 한 번만 알린다. 새 이수로 만료일이 바뀌면 새 알림이 생긴다.
+model TrainingAlert {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  courseId String @map("course_id") @db.Uuid
+  courseNo String @map("course_no") @db.VarChar(64)
+  traineeId String @map("trainee_id") @db.VarChar(100)
+  kind String @db.VarChar(20)
+  dueAt DateTime @map("due_at") @db.Timestamptz(3)
+  dedupeKey String @map("dedupe_key") @db.VarChar(220)
+  readAt DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([companyCode, dedupeKey])
+  @@index([companyCode, traineeId, createdAt])
+  @@map("training_alerts")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-052. 내부감사. status: PLANNED|IN_PROGRESS|COMPLETED|CLOSED|CANCELLED. auditors: [{actorId, department}], 감사원 소속 부서는 대상 부서와 달라야 한다.
+// checklist·findings·report는 감사 행 JSON이고 모든 변경은 version 확인 + 감사로그(협력사 감사 SQA와 같은 방식).
+model InternalAuditPlan {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  auditNo String @map("audit_no") @db.VarChar(64)
+  year Int
+  title String @db.VarChar(300)
+  scope String @db.VarChar(2000)
+  auditeeDepartment String @map("auditee_department") @db.VarChar(64)
+  plannedDate DateTime @map("planned_date") @db.Date
+  status String @default("PLANNED") @db.VarChar(16)
+  auditors Json
+  leadAuditorId String @map("lead_auditor_id") @db.VarChar(100)
+  checklist Json
+  findings Json @default("[]")
+  report Json?
+  createdBy String @map("created_by") @db.VarChar(100)
+  startedAt DateTime? @map("started_at") @db.Timestamptz(3)
+  startedBy String? @map("started_by") @db.VarChar(100)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  completedBy String? @map("completed_by") @db.VarChar(100)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(3)
+  closedBy String? @map("closed_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, auditNo])
+  @@index([companyCode, year, plannedDate])
+  @@index([companyCode, status, plannedDate])
+  @@map("internal_audit_plans")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-053. 설비 보전. 기존 Equipment(계측기 교정)와 별개 마스터. status: RUNNING|STOPPED|RETIRED(폐기는 되돌릴 수 없음).
+// gaugeEquipmentId는 계측기 Equipment 참조(선택, 존재 확인만). 이력은 append-only.
+model MaintenanceAsset {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  assetNo String @map("asset_no") @db.VarChar(64)
+  name String @db.VarChar(200)
+  line String? @db.VarChar(64)
+  location String? @db.VarChar(128)
+  gaugeEquipmentId String? @map("gauge_equipment_id") @db.Uuid
+  installedOn DateTime? @map("installed_on") @db.Date
+  status String @default("RUNNING") @db.VarChar(16)
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  events MaintenanceAssetEvent[]
+  plans MaintenancePlan[]
+  orders MaintenanceOrder[]
+  breakdowns MaintenanceBreakdown[]
+  @@unique([companyCode, assetNo])
+  @@index([companyCode, status, line])
+  @@map("maintenance_assets")
+  @@schema("qms")
+}
+
+model MaintenanceAssetEvent {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  assetId String @map("asset_id") @db.Uuid
+  kind String @db.VarChar(24)
+  fromStatus String? @map("from_status") @db.VarChar(16)
+  toStatus String? @map("to_status") @db.VarChar(16)
+  note String? @db.VarChar(2000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  asset MaintenanceAsset @relation(fields: [assetId], references: [id])
+  @@index([assetId, createdAt])
+  @@map("maintenance_asset_events")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-053-2. 예방보전(PM) 계획. 주기(일) 기반, 다음 예정일은 완료일 + 주기. status: ACTIVE|INACTIVE.
+// orderSeq는 작업지시 번호(<설비번호>-PMnn) 채번용이며 계획 행 version 확인과 함께 증가한다.
+model MaintenancePlan {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  assetId String @map("asset_id") @db.Uuid
+  title String @db.VarChar(200)
+  instructions String? @db.VarChar(2000)
+  intervalDays Int @map("interval_days")
+  nextDueOn DateTime @map("next_due_on") @db.Date
+  lastDoneOn DateTime? @map("last_done_on") @db.Date
+  status String @default("ACTIVE") @db.VarChar(16)
+  orderSeq Int @default(0) @map("order_seq")
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  asset MaintenanceAsset @relation(fields: [assetId], references: [id])
+  orders MaintenanceOrder[]
+  @@index([companyCode, status, nextDueOn])
+  @@index([assetId])
+  @@map("maintenance_plans")
+  @@schema("qms")
+}
+
+// 작업지시. status: OPEN|IN_PROGRESS|DONE|CANCELLED. result는 완료 시 OK|NG.
+model MaintenanceOrder {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  orderNo String @map("order_no") @db.VarChar(64)
+  planId String @map("plan_id") @db.Uuid
+  assetId String @map("asset_id") @db.Uuid
+  dueOn DateTime @map("due_on") @db.Date
+  status String @default("OPEN") @db.VarChar(16)
+  startedAt DateTime? @map("started_at") @db.Timestamptz(3)
+  startedBy String? @map("started_by") @db.VarChar(100)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  completedBy String? @map("completed_by") @db.VarChar(100)
+  doneOn DateTime? @map("done_on") @db.Date
+  result String? @db.VarChar(8)
+  note String? @db.VarChar(2000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  plan MaintenancePlan @relation(fields: [planId], references: [id])
+  asset MaintenanceAsset @relation(fields: [assetId], references: [id])
+  @@unique([companyCode, orderNo])
+  @@index([companyCode, status, dueOn])
+  @@index([planId])
+  @@index([assetId])
+  @@map("maintenance_orders")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-053-3. 고장(사후) 보전. status: REPORTED|IN_REPAIR|REPAIRED|VERIFIED|CANCELLED.
+// stopsAsset이면 접수 시 설비를 STOPPED로, 검증·취소 시 RUNNING으로 되돌리며 다운타임(분)을 기록한다.
+// ncrId·capaId는 참조 ID만 보관한다(FK 없음, 자동 생성 없음).
+model MaintenanceBreakdown {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  breakdownNo String @map("breakdown_no") @db.VarChar(64)
+  assetId String @map("asset_id") @db.Uuid
+  symptom String @db.VarChar(2000)
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(3)
+  stopsAsset Boolean @default(false) @map("stops_asset")
+  status String @default("REPORTED") @db.VarChar(16)
+  ncrId String? @map("ncr_id") @db.Uuid
+  capaId String? @map("capa_id") @db.Uuid
+  repairStartedAt DateTime? @map("repair_started_at") @db.Timestamptz(3)
+  repairStartedBy String? @map("repair_started_by") @db.VarChar(100)
+  repairedAt DateTime? @map("repaired_at") @db.Timestamptz(3)
+  repairedBy String? @map("repaired_by") @db.VarChar(100)
+  cause String? @db.VarChar(2000)
+  action String? @db.VarChar(2000)
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(3)
+  verifiedBy String? @map("verified_by") @db.VarChar(100)
+  verifyNote String? @map("verify_note") @db.VarChar(2000)
+  cancelReason String? @map("cancel_reason") @db.VarChar(2000)
+  downtimeMinutes Int? @map("downtime_minutes")
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  asset MaintenanceAsset @relation(fields: [assetId], references: [id])
+  @@unique([companyCode, breakdownNo])
+  @@index([companyCode, status, occurredAt])
+  @@index([assetId, occurredAt])
+  @@map("maintenance_breakdowns")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-054-2. PFMEA 조치 추적. ACTIVE PFMEA 문서는 바꾸지 않고, 완료 시 재평가 S·O·D와 잔여 RPN·AP를 여기에 남긴다.
+// pfmeaId는 FK 없이 서비스가 같은 회사의 PFMEA인지 확인한다(PFMEA는 삭제 경로가 없다). status: OPEN|DONE|CANCELLED.
+model PfmeaAction {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  pfmeaId String @map("pfmea_id") @db.Uuid
+  rowId String @map("row_id") @db.VarChar(8)
+  description String @db.VarChar(1000)
+  ownerId String @map("owner_id") @db.VarChar(100)
+  dueDate DateTime @map("due_date") @db.Date
+  status String @default("OPEN") @db.VarChar(16)
+  evidenceUri String? @map("evidence_uri") @db.VarChar(1000)
+  note String? @db.VarChar(2000)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  completedBy String? @map("completed_by") @db.VarChar(100)
+  newSeverity Int? @map("new_severity")
+  newOccurrence Int? @map("new_occurrence")
+  newDetection Int? @map("new_detection")
+  residualRpn Int? @map("residual_rpn")
+  residualAp String? @map("residual_ap") @db.VarChar(1)
+  cancelReason String? @map("cancel_reason") @db.VarChar(2000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([companyCode, pfmeaId, rowId])
+  @@index([companyCode, status, dueDate])
+  @@map("pfmea_actions")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-054-3. PFMEA 행과 불량 코드·NCR의 참조 연결(참조만, 자동 변경 없음). append-only.
+// linkKey=<rowId>|<defectCode>|<ncrId>로 같은 연결의 중복을 막는다(NULL은 유니크에서 서로 다르므로).
+model PfmeaRowLink {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  pfmeaId String @map("pfmea_id") @db.Uuid
+  rowId String @map("row_id") @db.VarChar(8)
+  defectCode String? @map("defect_code") @db.VarChar(64)
+  ncrId String? @map("ncr_id") @db.Uuid
+  note String? @db.VarChar(1000)
+  linkKey String @map("link_key") @db.VarChar(160)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([pfmeaId, linkKey])
+  @@index([companyCode, pfmeaId, rowId])
+  @@map("pfmea_row_links")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-055-1. 현장 고장 기록(추가 전용, 수정·삭제 없음). 제품·시리얼별 고장 시점의 누적 가동시간·수리시간·불량 코드, NCR·불만은 참조 ID만(FK 없음).
+model FieldFailure {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  productId String @map("product_id") @db.Uuid
+  serialNo String @map("serial_no") @db.VarChar(64)
+  failedAt DateTime @map("failed_at") @db.Timestamptz(3)
+  operatingHours Int @map("operating_hours")
+  repairMinutes Int? @map("repair_minutes")
+  defectCode String? @map("defect_code") @db.VarChar(64)
+  ncrId String? @map("ncr_id") @db.Uuid
+  complaintId String? @map("complaint_id") @db.Uuid
+  note String? @db.VarChar(1000)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([companyCode, productId, failedAt])
+  @@index([companyCode, serialNo])
+  @@map("field_failures")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-056-1. 알림 구독(사용자×이벤트×채널). Slack·Telegram은 공유 채널이라 "이 채널이 이 이벤트를 받을지"를 회사 구독 합집합으로 정한다.
+// 회사에 구독 행이 하나도 없으면 기존 방식(설정된 모든 이벤트 전송), 하나라도 있으면 구독 모드(활성 구독이 있는 이벤트×채널만 전송, 나머지는 SKIPPED).
+model NotificationSubscription {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  userId String @map("user_id") @db.VarChar(100)
+  eventType String @map("event_type") @db.VarChar(200)
+  channel String @db.VarChar(16)
+  enabled Boolean
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, userId, eventType, channel])
+  @@index([companyCode, eventType, channel])
+  @@map("notification_subscriptions")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-057-4. 저장 리포트 정의와 실행 이력(생성된 CSV 보관).
+model KpiReport {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  name String @db.VarChar(120)
+  report String @db.VarChar(16)
+  granularity String @db.VarChar(8)
+  windowDays Int @map("window_days")
+  productId String? @map("product_id") @db.Uuid
+  workCenter String? @map("work_center") @db.VarChar(64)
+  schedule String @db.VarChar(8)
+  status String @db.VarChar(16)
+  createdBy String @map("created_by") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  runs KpiReportRun[]
+  @@index([companyCode, status])
+  @@map("kpi_reports")
+  @@schema("qms")
+}
+
+model KpiReportRun {
+  id String @id @db.Uuid
+  reportId String @map("report_id") @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  trigger String @db.VarChar(16)
+  scheduledFor String? @map("scheduled_for") @db.VarChar(10)
+  fromDate String @map("from_date") @db.VarChar(10)
+  toDate String @map("to_date") @db.VarChar(10)
+  csv String
+  bytes Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  report KpiReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  @@unique([reportId, scheduledFor])
+  @@index([reportId, createdAt])
+  @@map("kpi_report_runs")
+  @@schema("qms")
+}
+
+// DEC-QMS-WEB-058-1. MES·ERP 수신 이벤트(원본 보관·멱등·재처리).
+model IntegrationInboundEvent {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  source String @db.VarChar(8)
+  eventType String @map("event_type") @db.VarChar(32)
+  externalId String @map("external_id") @db.VarChar(128)
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(3)
+  payloadHash String @map("payload_hash") @db.VarChar(64)
+  payload Json
+  status String @db.VarChar(12)
+  attempts Int @default(0)
+  resultType String? @map("result_type") @db.VarChar(32)
+  resultId String? @map("result_id") @db.Uuid
+  error String? @db.VarChar(500)
+  receivedBy String @map("received_by") @db.VarChar(100)
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@unique([companyCode, source, externalId])
+  @@index([companyCode, status, receivedAt])
+  @@map("integration_inbound_events")
   @@schema("qms")
 }
 
@@ -1399,5 +1813,30 @@ model ComplaintInquiry {
   answeredAt DateTime? @map("answered_at") @db.Timestamptz(3)
   @@index([complaintId, askedAt])
   @@map("complaint_inquiries")
+  @@schema("qms")
+}
+
+/// 고객 불만 SLA 알림(DEC-QMS-WEB-050-6). 사내 수신함 항목이자 고객 메일 대기열. dedupeKey = 불만:마일스톤:상태.
+model ComplaintSlaAlert {
+  id String @id @db.Uuid
+  companyCode String @map("company_code") @db.VarChar(32)
+  complaintId String @map("complaint_id") @db.Uuid
+  complaintNo String @map("complaint_no") @db.VarChar(64)
+  customerCode String @map("customer_code") @db.VarChar(64)
+  milestone String @db.VarChar(10)
+  state String @db.VarChar(10)
+  dueAt DateTime @map("due_at") @db.Timestamptz(3)
+  dedupeKey String @map("dedupe_key") @db.VarChar(120)
+  readAt DateTime? @map("read_at") @db.Timestamptz(3)
+  emailStatus String @default("PENDING") @map("email_status") @db.VarChar(10)
+  emailAttempts Int @default(0) @map("email_attempts")
+  emailNextAt DateTime @default(now()) @map("email_next_at") @db.Timestamptz(3)
+  emailLastError String? @map("email_last_error") @db.VarChar(300)
+  emailSentAt DateTime? @map("email_sent_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@unique([companyCode, dedupeKey])
+  @@index([companyCode, createdAt])
+  @@index([emailStatus, emailNextAt])
+  @@map("complaint_sla_alerts")
   @@schema("qms")
 }

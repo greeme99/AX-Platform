@@ -6,6 +6,7 @@ import type { AuthenticatedRequest } from "../auth/qms-auth";
 import { actorContext, RequireQmsRole } from "../auth/qms-auth";
 import { CreateCustomerDto, CreateInquiryDto, CustomerQueryDto, CustomerSummaryDto, UpdateCustomerDto } from "./customer.dto";
 import { InquiryService } from "./inquiry.service";
+import { SlaAlertService } from "./sla-alert.service";
 import { CustomerPortalService } from "./customer-portal.service";
 import { CustomerService } from "./customer.service";
 
@@ -14,7 +15,7 @@ const READERS = ["qms:engineer", "qms:reviewer", "qms:approver", "qms:effectiven
 
 @Controller()
 export class CustomerController {
-  constructor(private readonly customers: CustomerService, private readonly portal: CustomerPortalService, private readonly inquiries: InquiryService) {}
+  constructor(private readonly customers: CustomerService, private readonly portal: CustomerPortalService, private readonly inquiries: InquiryService, private readonly slaAlerts: SlaAlertService) {}
   @Get("customers") @RequireQmsRole(...READERS) list(@Req() r: AuthenticatedRequest, @Query() q: CustomerQueryDto) { return this.customers.list(actorContext(r), q); }
   @Get("customers/:id") @RequireQmsRole(...READERS) one(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.customers.getOne(actorContext(r), id); }
   @Post("customers") @RequireQmsRole("qms:engineer") create(@Req() r: AuthenticatedRequest, @Body() d: CreateCustomerDto) { return this.customers.create(actorContext(r), d); }
@@ -22,6 +23,10 @@ export class CustomerController {
   // 고객용 8D 요약 작성(engineer)·공개(approver, 작성자와 다른 사람). DEC-QMS-WEB-050-3.
   @Put("complaints/:id/customer-summary") @RequireQmsRole("qms:engineer") saveSummary(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string, @Body() d: CustomerSummaryDto) { return this.portal.saveSummary(actorContext(r), id, v, d); }
   @Post("complaints/:id/disclose") @RequireQmsRole("qms:approver") disclose(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Headers("if-match-version") v: string) { return this.portal.disclose(actorContext(r), id, v); }
+  // SLA 알림 수신함(DEC-QMS-WEB-050-6): 열람 READERS, 읽음 처리·수동 스캔 engineer.
+  @Get("complaint-sla-alerts") @RequireQmsRole(...READERS) slaList(@Req() r: AuthenticatedRequest) { return this.slaAlerts.list(actorContext(r)); }
+  @Post("complaint-sla-alerts/scan") @RequireQmsRole("qms:engineer") slaScan(@Req() r: AuthenticatedRequest) { return this.slaAlerts.scanCompany(actorContext(r)); }
+  @Post("complaint-sla-alerts/:id/read") @RequireQmsRole("qms:engineer") slaRead(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.slaAlerts.markRead(actorContext(r), id); }
   // 추가 정보 요청(DEC-QMS-WEB-050-4): 질의 작성 engineer, 열람 READERS. 답변은 고객 포털에서만.
   @Get("complaints/:id/inquiries") @RequireQmsRole(...READERS) inquiryList(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string) { return this.inquiries.listInternal(actorContext(r), id); }
   @Post("complaints/:id/inquiries") @RequireQmsRole("qms:engineer") inquiryAsk(@Req() r: AuthenticatedRequest, @Param("id", uuid) id: string, @Body() d: CreateInquiryDto) { return this.inquiries.ask(actorContext(r), id, d); }

@@ -44,3 +44,28 @@ export function assertDisclosable(summary: CustomerSummary | null, disclosedAt: 
   if (summary.preparedBy === actorId) throw new ForbiddenException("The preparer of the customer summary cannot disclose it");
   return summary;
 }
+
+// 종결 확인(DEC-QMS-WEB-050-5). 거부이거나 만족도 2 이하면 재오픈이며, 이때는 사유(comment)가 필수다.
+export const REOPEN_MAX_SATISFACTION = 2;
+export const REOPEN_FROM_STAGE = ["D4", "D5", "D6", "D7", "D8"] as const; // 재조사: 근본 원인부터 다시
+export function decideConfirmation(decision: "ACCEPT" | "REJECT", satisfaction: number, comment: string | undefined): { reopen: boolean } {
+  const reopen = decision === "REJECT" || satisfaction <= REOPEN_MAX_SATISFACTION;
+  if (reopen && !comment?.trim()) throw new UnprocessableEntityException("A comment is required when rejecting or rating the closure low");
+  return { reopen };
+}
+
+// SLA 알림 계산(DEC-QMS-WEB-050-6). 완료 기준: 응답=D0 완료, 봉쇄=D3 완료, 보고=종결. 완료된 마일스톤은 알리지 않는다.
+// 기한 24시간 전부터 DUE_SOON, 기한이 지나면 OVERDUE.
+export const SLA_SOON_MS = 86_400_000;
+export type SlaMilestone = "RESPOND" | "CONTAIN" | "REPORT";
+export function slaMilestones(c: { receivedAt: Date; severity: (typeof SLA_SEVERITIES)[number]; stages: Record<string, unknown>; closed: boolean }, sla: Sla, now: Date): { milestone: SlaMilestone; state: "DUE_SOON" | "OVERDUE"; dueAt: Date }[] {
+  const d = sla[c.severity];
+  const list: [SlaMilestone, boolean, number][] = [["RESPOND", "D0" in c.stages, d.respondDays], ["CONTAIN", "D3" in c.stages, d.containDays], ["REPORT", c.closed, d.reportDays]];
+  type Alert = { milestone: SlaMilestone; state: "DUE_SOON" | "OVERDUE"; dueAt: Date };
+  return list.flatMap(([milestone, done, days]): Alert[] => {
+    if (done) return [];
+    const dueAt = slaDue(c.receivedAt, days);
+    const left = dueAt.getTime() - now.getTime();
+    return left <= 0 ? [{ milestone, state: "OVERDUE" as const, dueAt }] : left <= SLA_SOON_MS ? [{ milestone, state: "DUE_SOON" as const, dueAt }] : [];
+  });
+}

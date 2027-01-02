@@ -106,3 +106,72 @@ DATABASE_URL="postgresql://<소유자>:<비밀번호>@127.0.0.1:55432/qms?connec
 
 ## customer-inquiry-e2e (DEC-QMS-WEB-050-4)
 고객 추가 정보 요청·회신. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/customer-inquiry-e2e.mjs`
+
+## customer-closure-e2e (DEC-QMS-WEB-050-5)
+고객 종결 확인·만족도·재오픈. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/customer-closure-e2e.mjs`
+
+## customer-sla-e2e (DEC-QMS-WEB-050-6)
+고객 불만 SLA 알림(스캔·멱등·메일 대기열). API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/customer-sla-e2e.mjs`
+
+## training-session-e2e (DEC-QMS-WEB-051-1)
+교육 회차·배정·출석·취소(정원 동시성). 전제: sub-qms.inspector·approver·reviewer가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/training-session-e2e.mjs`
+
+## training-exam-e2e (DEC-QMS-WEB-051-2)
+교육 시험 정의·채점·재응시 상한·동시 응시. 전제: sub-qms.inspector·approver가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/training-exam-e2e.mjs`
+
+## training-matrix-e2e (DEC-QMS-WEB-051-3)
+역량 매트릭스(배정자·요약·상태 필터·응시 대기). 전제: sub-qms.inspector·approver·reviewer가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/training-matrix-e2e.mjs`
+
+## training-alert-e2e (DEC-QMS-WEB-051-4)
+교육 만료·미이수 알림(임박·만료·중복 방지·수신함 권한). 전제: sub-qms.inspector·approver·reviewer가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/training-alert-e2e.mjs`
+
+## internal-audit-plan-e2e (DEC-QMS-WEB-052-1)
+내부감사 계획·일정(자기 부서 감사 금지·감사원 교체·취소). 전제: sub-qms.reviewer·approver가 사용자 디렉터리에 있어야 함. API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/internal-audit-plan-e2e.mjs`
+
+## maintenance-plan-e2e (DEC-QMS-WEB-053-2)
+설비 보전 예방보전 계획·작업지시(발행 동시성·시작·완료·취소·폐기 연쇄). 전제 없음(설비를 스스로 만든다). API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/maintenance-plan-e2e.mjs`
+
+## maintenance-breakdown-e2e (DEC-QMS-WEB-053-3)
+설비 보전 고장 보전(접수·설비 정지 연동·수리·검증·다운타임·NCR/CAPA 참조·취소). 전제 없음(설비·NCR·CAPA를 스스로 만든다). API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/maintenance-breakdown-e2e.mjs`
+
+## maintenance-kpi-e2e (DEC-QMS-WEB-053-4)
+설비 보전 KPI(MTBF·MTTR·가동률, 기간 검증·권한). 전제 없음(설비·고장을 스스로 만든다). API 4071: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/maintenance-kpi-e2e.mjs`
+
+## pfmea-risk-e2e (DEC-QMS-WEB-054-1)
+PFMEA 위험 조회(RPN·심각도 우선·임계값·관리계획 연결 집계). Mock PLM 연계 API(4071)에서 실행: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/pfmea-risk-e2e.mjs`
+
+## pfmea-action-e2e (DEC-QMS-WEB-054-2)
+PFMEA 조치 추적(등록 검증·완료 재평가·동시 완료·취소·위험 조회 반영). Mock PLM 연계 API(4071)에서 실행: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/pfmea-action-e2e.mjs`
+
+## pfmea-feedback-e2e (DEC-QMS-WEB-054-3)
+PFMEA 불량·NCR 피드백(연결 검증·중복·권한, NCR 단위 집계·재검토 제안). Mock PLM 연계 API(4071)에서 실행: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/pfmea-feedback-e2e.mjs`
+
+## reliability-field-e2e (DEC-QMS-WEB-055-1)
+현장 고장 기록(제품·참조 검증, 미래 시각 422, 권한, 목록 필터). Mock PLM 연계 API(4071)에서 실행: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/reliability-field-e2e.mjs`
+
+## notification-subscription-e2e (DEC-QMS-WEB-056-1)
+알림 구독(본인 구독 저장·검증·권한, 구독 모드 필터 SKIPPED·다른 구독자 활성화). p10-e2e와 같은 환경(Mock 수신기·짧은 폴링)에서 실행, 회사 2000만 구독 모드로 만든다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/notification-subscription-e2e.mjs`
+
+## notification-escalation-e2e (DEC-QMS-WEB-056-2)
+알림 에스컬레이션(기한 초과 CAPA 조치의 단계별 1회 통지·중복 0·구독 없는 회사 제외). p10-e2e와 같은 환경(Mock 수신기·짧은 폴링)에서 실행, 회사 3000만 에스컬레이션을 켠다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/notification-escalation-e2e.mjs`. 구독 E2E는 실행마다 새 회사 코드를 쓴다.
+
+## notification-events-e2e (DEC-QMS-WEB-056-3)
+알림 신규 이벤트(설비 고장 접수·협력사 인증서 임박/만료, 옵트인·중복 0). p10-e2e와 같은 환경에서 실행, 실행마다 새 회사 코드: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/notification-events-e2e.mjs`
+
+## notification-history-e2e (DEC-QMS-WEB-056-4)
+알림 이력(일일 요약 필터·건수·기간, 발송 요약, 검증·권한·회사 격리). p10-e2e와 같은 환경(NOTIFY_DIGEST_HOUR=0 포함)에서 실행, 실행마다 새 회사 코드: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/notification-history-e2e.mjs`
+
+## kpi-dashboard-e2e (DEC-QMS-WEB-057-1)
+통합 KPI 대시보드(검사 FPY·필터·기간 검증·권한·회사 격리·CAPA 집계). 검사 단계는 회사 1000의 PLM 제품과 실행마다 고유한 작업장 코드를 쓴다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/kpi-dashboard-e2e.mjs`
+
+## kpi-trend-e2e (DEC-QMS-WEB-057-2)
+KPI 추이(주·월 구간 시계열, 직전 기간 대비 증감, 검증·권한·격리). 검사 단계는 회사 1000의 PLM 제품과 실행마다 고유한 작업장 코드를 쓴다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/kpi-trend-e2e.mjs`
+
+## kpi-export-e2e (DEC-QMS-WEB-057-3)
+KPI CSV 내보내기(헤더·BOM·행·열 폭·검증·권한). 새 회사 코드라 데이터 없이 동작한다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/kpi-export-e2e.mjs`
+
+## kpi-report-e2e (DEC-QMS-WEB-057-4)
+저장 KPI 리포트(저장·검증·권한·수동 실행·CSV·보관·정기 발행·알림). 정기 발행·알림은 p10-e2e와 같은 환경(Mock 수신기·짧은 폴링, NOTIFY_DIGEST_HOUR=0)이 필요하다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/kpi-report-e2e.mjs`
+
+## integration-inbound-e2e (DEC-QMS-WEB-058-1)
+MES·ERP 수신(정규화·멱등·검증·권한·실패 보관·재처리). Lot 수신은 회사 1000의 PLM 제품을 쓰고 불량 수신은 새 회사 코드를 쓴다: `QMS_API=http://127.0.0.1:4071/api/v1 node tests/e2e/integration-inbound-e2e.mjs`

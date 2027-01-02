@@ -20,7 +20,7 @@ export type UploadedComplaintFile = { originalname: string; size: number; buffer
 const isUniqueViolation = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 const PORTAL_FILE = { id: true, fileName: true, fileMime: true, fileSize: true, fileSha256: true, note: true, createdAt: true } as const;
 const INTERNAL_FILE = { ...PORTAL_FILE, complaintId: true, uploadedBy: true, uploadedByName: true } as const;
-const VIEW = { id: true, complaintNo: true, customerReference: true, lotNo: true, quantity: true, description: true, severity: true, receivedAt: true, status: true, channel: true, version: true, stages: true, customerSummary: true, disclosedAt: true } as const;
+const VIEW = { id: true, complaintNo: true, customerReference: true, lotNo: true, quantity: true, description: true, severity: true, receivedAt: true, status: true, channel: true, version: true, stages: true, customerSummary: true, disclosedAt: true, confirmedAt: true, reopenCount: true } as const;
 const STAGE_COUNT = 9; // D0~D8
 const PORTAL_VISIBLE: Prisma.ComplaintWhereInput = { OR: [{ channel: "PORTAL" }, { disclosedAt: { not: null } }] };
 
@@ -43,14 +43,14 @@ export class CustomerPortalService {
 
   // 포털 보기: 허용 목록 필드만. 내부 단계 내용·담당자·연결은 숨기고 진행 개수·SLA 기한·공개된 8D 요약만 보인다.
   // 사내 등록 불만은 '고객 공개' 처리된 것만 보이며 그때는 내부 설명 대신 요약의 problem을 설명으로 쓴다.
-  private view(row: { id: string; complaintNo: string; customerReference: string | null; lotNo: string | null; quantity: Prisma.Decimal | null; description: string; severity: "MINOR" | "MAJOR" | "CRITICAL"; receivedAt: Date; status: string; channel: string; version: number; stages: unknown; customerSummary: unknown; disclosedAt: Date | null }, sla: Sla) {
+  private view(row: { id: string; complaintNo: string; customerReference: string | null; lotNo: string | null; quantity: Prisma.Decimal | null; description: string; severity: "MINOR" | "MAJOR" | "CRITICAL"; receivedAt: Date; status: string; channel: string; version: number; stages: unknown; customerSummary: unknown; disclosedAt: Date | null; confirmedAt: Date | null; reopenCount: number }, sla: Sla) {
     const summary = row.disclosedAt ? (row.customerSummary as CustomerSummary | null) : null;
     const days = sla[row.severity];
     return {
       id: row.id, complaintNo: row.complaintNo, customerReference: row.customerReference, lotNo: row.lotNo, quantity: row.quantity,
       description: row.channel === "PORTAL" ? row.description : (summary?.problem ?? ""),
       severity: row.severity, receivedAt: row.receivedAt, status: row.status, version: row.version,
-      stagesCompleted: Object.keys((row.stages ?? {}) as object).length, stagesTotal: STAGE_COUNT,
+      stagesCompleted: Object.keys((row.stages ?? {}) as object).length, stagesTotal: STAGE_COUNT, confirmedAt: row.confirmedAt, reopenCount: row.reopenCount,
       due: { respondBy: slaDue(row.receivedAt, days.respondDays), containBy: slaDue(row.receivedAt, days.containDays), reportBy: slaDue(row.receivedAt, days.reportDays) },
       customerSummary: summary ? { problem: summary.problem, containment: summary.containment, rootCause: summary.rootCause, correctiveAction: summary.correctiveAction, disclosedAt: row.disclosedAt } : null,
     };
