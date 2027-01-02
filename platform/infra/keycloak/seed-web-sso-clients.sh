@@ -87,9 +87,10 @@ origins = [origin, "+"]
 if client.get("clientId") == "ax-erp-web":
   redirects = [
     "http://localhost:5183/*", "http://localhost:5183/", "http://127.0.0.1:5183/*",
+    "http://localhost:5184/*", "http://localhost:5184/", "http://127.0.0.1:5184/*",
     "http://localhost:8000/*", "http://localhost:8000/", "http://127.0.0.1:8000/*",
   ]
-  origins = ["http://localhost:5183", "http://127.0.0.1:5183", "http://localhost:8000", "http://127.0.0.1:8000", "+"]
+  origins = ["http://localhost:5183", "http://127.0.0.1:5183", "http://localhost:5184", "http://127.0.0.1:5184", "http://localhost:8000", "http://127.0.0.1:8000", "+"]
 client.update({
   "enabled": True,
   "publicClient": True,
