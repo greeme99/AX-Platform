@@ -12,6 +12,7 @@ import {
 } from "./ax-dashboard";
 import { ChangePanel, type EngineeringChangeRecord } from "./change-panel";
 import { CompliancePanel } from "./compliance-panel";
+import { GuideMenu } from "./GuideMenu";
 import { DocumentPanel } from "./document-panel";
 import { EbomPanel, type ProductSummary, type RevisionSummary } from "./ebom-panel";
 
@@ -76,6 +77,7 @@ function PortalShell({
           <span>PLM HQ</span>
         </div>
         <div className="mes-tools" data-ax-tools>
+          <GuideMenu />
           <span className="mes-search">⌕ 제품, Revision, BOM, ECR/ECO</span>
         </div>
       </header>

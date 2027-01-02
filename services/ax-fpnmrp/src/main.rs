@@ -178,6 +178,64 @@ async fn post_transition(
     }))
 }
 
+#[derive(Deserialize)]
+struct PlaybookProgressReq {
+    cases: Option<serde_json::Value>,
+}
+
+async fn get_playbook_progress(State(state): State<AppState>) -> Json<Value> {
+    let Some(pool) = &state._pool else {
+        return Json(json!({ "progress": {} }));
+    };
+    let _ = sqlx::query(
+        "CREATE TABLE IF NOT EXISTS ppmrp.playbook_progress (actor_key TEXT PRIMARY KEY, cases_json JSONB NOT NULL DEFAULT '{}'::jsonb, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())",
+    )
+    .execute(pool)
+    .await;
+    let row: Option<Value> = sqlx::query_scalar("SELECT cases_json FROM ppmrp.playbook_progress WHERE actor_key = 'default'")
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten();
+    Json(json!({ "progress": row.unwrap_or_else(|| json!({})) }))
+}
+
+async fn save_playbook_progress(
+    State(state): State<AppState>,
+    Json(req): Json<PlaybookProgressReq>,
+) -> Json<Value> {
+    let incoming = req.cases.unwrap_or_else(|| json!({}));
+    let Some(pool) = &state._pool else {
+        return Json(json!({ "progress": incoming }));
+    };
+    let _ = sqlx::query(
+        "CREATE TABLE IF NOT EXISTS ppmrp.playbook_progress (actor_key TEXT PRIMARY KEY, cases_json JSONB NOT NULL DEFAULT '{}'::jsonb, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())",
+    )
+    .execute(pool)
+    .await;
+    let current: Value = sqlx::query_scalar::<_, Value>("SELECT cases_json FROM ppmrp.playbook_progress WHERE actor_key = 'default'")
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| json!({}));
+    let mut merged = current.as_object().cloned().unwrap_or_default();
+    if let Some(obj) = incoming.as_object() {
+        for (k, v) in obj {
+            merged.insert(k.clone(), v.clone());
+        }
+    }
+    let merged_val = Value::Object(merged);
+    let _ = sqlx::query(
+        "INSERT INTO ppmrp.playbook_progress (actor_key, cases_json, updated_at) VALUES ('default', $1, NOW())
+         ON CONFLICT (actor_key) DO UPDATE SET cases_json = EXCLUDED.cases_json, updated_at = NOW()",
+    )
+    .bind(&merged_val)
+    .execute(pool)
+    .await;
+    Json(json!({ "progress": merged_val }))
+}
+
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt::init();
@@ -212,6 +270,7 @@ async fn main() {
 
     let app = Router::new()
         .route("/api/v1/health/ready", get(ready))
+        .route("/api/v1/fpnmrp/playbook-progress", get(get_playbook_progress).put(save_playbook_progress).patch(save_playbook_progress))
         .merge(api)
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())

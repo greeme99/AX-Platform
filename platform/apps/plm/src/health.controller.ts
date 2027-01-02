@@ -1,5 +1,5 @@
-// Orchestrator와 운영 관측 도구가 사용하는 공개 Liveness·Readiness Endpoint다.
-import { Controller, Get, Res } from "@nestjs/common";
+// Orchestrator와 운영 관측 도구가 사용하는 공개 Liveness·Readiness·Playbook 진도 Endpoint다.
+import { Get, Patch, Put, Req, Res, Controller } from "@nestjs/common";
 import type { Response } from "express";
 import { Public } from "./auth/public.decorator";
 import { OutboxRelay } from "./common/outbox-relay.service";
@@ -32,6 +32,44 @@ export class HealthController {
       response.status(503);
       return { status: "not_ready", service: "ax-plm", checks: { database: "down" }, timestamp: new Date().toISOString() };
     }
+  }
+
+  private async ensureProgressTable() {
+    await this.prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS plm.playbook_progress (
+        actor_key TEXT PRIMARY KEY,
+        cases_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+  }
+
+  @Get("playbook-progress")
+  @Public()
+  async getPlaybookProgress() {
+    await this.ensureProgressTable();
+    const rows = await this.prisma.$queryRawUnsafe<Array<{ cases_json: Record<string, number[]> }>>(
+      `SELECT cases_json FROM plm.playbook_progress WHERE actor_key = 'default'`,
+    );
+    return { progress: rows[0]?.cases_json ?? {} };
+  }
+
+  @Put("playbook-progress")
+  @Patch("playbook-progress")
+  @Public()
+  async savePlaybookProgress(@Req() req: { body?: { cases?: Record<string, number[]> } }) {
+    await this.ensureProgressTable();
+    const rows = await this.prisma.$queryRawUnsafe<Array<{ cases_json: Record<string, number[]> }>>(
+      `SELECT cases_json FROM plm.playbook_progress WHERE actor_key = 'default'`,
+    );
+    const merged = { ...(rows[0]?.cases_json ?? {}), ...(req.body?.cases ?? {}) };
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO plm.playbook_progress (actor_key, cases_json, updated_at)
+       VALUES ('default', $1::jsonb, NOW())
+       ON CONFLICT (actor_key) DO UPDATE SET cases_json = EXCLUDED.cases_json, updated_at = NOW()`,
+      JSON.stringify(merged),
+    );
+    return { progress: merged };
   }
 
   @Get("metrics")
