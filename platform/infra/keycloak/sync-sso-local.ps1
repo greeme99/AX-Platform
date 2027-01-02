@@ -17,20 +17,26 @@ for ($i = 1; $i -le 45; $i++) {
 }
 if (-not $ready) { throw "Keycloak OIDC HTTP endpoint not ready at $kc" }
 
-# 2. Admin 토큰 발급 (최대 5회 재시도)
+# 2. Admin 토큰 발급 (설정 계정 우선, 실패 시 기본 admin/admin 폴백)
 $token = $null
+$credPairs = @(@($admin, $adminPw))
+if ($admin -ne 'admin' -or $adminPw -ne 'admin') {
+  $credPairs += ,@('admin', 'admin')
+}
 for ($i = 1; $i -le 5; $i++) {
-  try {
-    $tokenResp = Invoke-RestMethod -Method Post -Uri "$kc/realms/master/protocol/openid-connect/token" -Body @{
-      client_id  = 'admin-cli'
-      username   = $admin
-      password   = $adminPw
-      grant_type = 'password'
-    } -TimeoutSec 20
-    if ($tokenResp.access_token) { $token = $tokenResp.access_token; break }
-  } catch {
-    if ($i -eq 5) { throw }
+  foreach ($pair in $credPairs) {
+    try {
+      $tokenResp = Invoke-RestMethod -Method Post -Uri "$kc/realms/master/protocol/openid-connect/token" -Body @{
+        client_id  = 'admin-cli'
+        username   = $pair[0]
+        password   = $pair[1]
+        grant_type = 'password'
+      } -TimeoutSec 20
+      if ($tokenResp.access_token) { $token = $tokenResp.access_token; break }
+    } catch {}
   }
+  if ($token) { break }
+  if ($i -eq 5) { throw 'Keycloak admin token request failed for configured and fallback credentials' }
   Start-Sleep -Seconds 2
 }
 if (-not $token) { throw 'Keycloak admin token missing' }
