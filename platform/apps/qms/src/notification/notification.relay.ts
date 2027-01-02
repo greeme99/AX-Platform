@@ -6,7 +6,7 @@ import { PrismaService } from "../prisma/prisma";
 import { loadDue } from "../reliability/reliability.service";
 import { countTrainingIssues } from "../training/training.service";
 import { enabledChannels, loadNotifyConfig, sendChannel } from "./notification.channels";
-import { baseUrl, buildDigest, buildMessage, type Channel, digestKey, initialStatus, nextDelayMs, sanitizeError } from "./notification.policy";
+import { baseUrl, buildCertExpiry, buildDigest, buildEscalation, buildMessage, type Channel, CERT_EXPIRY_EVENT, certKey, certState, digestKey, ESCALATION_EVENT, escalationKey, escalationLevel, type EscalationKind, initialStatus, nextDelayMs, sanitizeError, subscriptionAllows } from "./notification.policy";
 
 const WINDOW_MS = 7 * 86_400_000;
 const LEASE_MS = 120_000; // 선점한 행이 죽은 프로세스에 묶이지 않도록 하는 시간 제한
@@ -36,6 +36,8 @@ export class NotificationRelay {
     try {
       await this.scanOutbox(channels);
       await this.scanDigest(channels);
+      await this.scanEscalation(channels);
+      await this.scanCertExpiry(channels);
       await this.deliver(channels);
     } catch (error) {
       this.logger.error(`Notification tick failed: ${sanitizeError(error)}`);
@@ -60,7 +62,11 @@ export class NotificationRelay {
         const company = e.payload?.data?.companyCode;
         return msg ? [{ id: uuidv7(), companyCode: typeof company === "string" ? company.slice(0, 32) : null, key: `outbox:${e.id}`, eventType: e.type, channel, status: initialStatus(fresh, e.created_at, this.bootAt), nextAttemptAt: now, recordRef: msg.recordRef, message: msg.text }] : [];
       });
-      if (data.length) await this.prisma.notificationDelivery.createMany({ data, skipDuplicates: true });
+      // DEC-QMS-WEB-056-1. 구독 모드인 회사는 활성 구독이 없는 이벤트×채널을 SKIPPED로 남긴다(다시 스캔되지 않도록 기록은 만든다).
+      const companies = [...new Set(data.flatMap((d) => (d.companyCode ? [d.companyCode] : [])))];
+      const subs = companies.length ? await this.prisma.notificationSubscription.findMany({ where: { companyCode: { in: companies } }, select: { companyCode: true, eventType: true, channel: true, enabled: true } }) : [];
+      const gated = data.map((d) => (d.companyCode && !subscriptionAllows(subs.filter((x) => x.companyCode === d.companyCode), d.eventType, d.channel) ? { ...d, status: "SKIPPED" } : d));
+      if (gated.length) await this.prisma.notificationDelivery.createMany({ data: gated, skipDuplicates: true });
     }
   }
 
@@ -83,8 +89,54 @@ export class NotificationRelay {
       const reliabilityOverdue = (await loadDue(this.prisma, company, now)).filter((r) => r.dueState === "OVERDUE").length;
       const trainingIssues = await countTrainingIssues(this.prisma, company, now);
       const text = buildDigest({ actionOverdue, capaActionOverdue, calibrationSoon, calibrationExpired, reliabilityOverdue, trainingIssues }, baseUrl());
-      if (text) await this.prisma.notificationDelivery.createMany({ data: channels.map((channel) => ({ id: uuidv7(), companyCode: company, key, eventType: "digest.daily", channel, nextAttemptAt: now, message: text })), skipDuplicates: true });
+      const subs = await this.prisma.notificationSubscription.findMany({ where: { companyCode: company }, select: { eventType: true, channel: true, enabled: true } });
+      const allowed = channels.filter((channel) => subscriptionAllows(subs, "digest.daily", channel));
+      if (text && allowed.length) await this.prisma.notificationDelivery.createMany({ data: allowed.map((channel) => ({ id: uuidv7(), companyCode: company, key, eventType: "digest.daily", channel, nextAttemptAt: now, message: text })), skipDuplicates: true });
       this.digestDone.add(key);
+    }
+  }
+
+  // DEC-QMS-WEB-056-2. 에스컬레이션 구독을 켠 회사·채널만 대상(옵트인). 기한을 최소 임계일 이상 넘긴 열린 CAPA 조치·품질 조치를 단계별로 한 번씩 알린다.
+  private async scanEscalation(channels: Channel[]) {
+    const subs = await this.prisma.notificationSubscription.findMany({ where: { eventType: ESCALATION_EVENT, enabled: true, channel: { in: channels } }, select: { companyCode: true, channel: true }, distinct: ["companyCode", "channel"] });
+    if (!subs.length) return;
+    const byCompany = new Map<string, Channel[]>();
+    for (const s of subs) byCompany.set(s.companyCode, [...(byCompany.get(s.companyCode) ?? []), s.channel as Channel]);
+    const days = this.config.escalationDays; const now = new Date(); const base = baseUrl();
+    const today = new Date(localDate(now));
+    const cutoff = new Date(today.getTime() - days[0] * 86_400_000);
+    for (const [company, chans] of byCompany) {
+      const capa = await this.prisma.capaAction.findMany({ where: { capa: { companyCode: company }, status: { in: ["OPEN", "IN_PROGRESS"] }, dueDate: { lte: cutoff } }, select: { id: true, capaId: true, dueDate: true }, orderBy: { dueDate: "asc" }, take: 200 });
+      const quality = await this.prisma.qualityAction.findMany({ where: { companyCode: company, status: "OPEN", dueDate: { lte: cutoff } }, select: { id: true, dueDate: true }, orderBy: { dueDate: "asc" }, take: 200 });
+      const items = [...capa.map((a) => ({ kind: "CAPA_ACTION" as EscalationKind, id: a.id, capaId: a.capaId, dueDate: a.dueDate })), ...quality.map((a) => ({ kind: "QUALITY_ACTION" as EscalationKind, id: a.id, capaId: undefined, dueDate: a.dueDate }))];
+      const data = items.flatMap((item) => {
+        const overdue = Math.floor((today.getTime() - item.dueDate.getTime()) / 86_400_000);
+        const level = escalationLevel(overdue, days);
+        if (level === 0) return [];
+        const message = buildEscalation(item.kind, level, overdue, { id: item.id, capaId: item.capaId }, base);
+        return chans.map((channel) => ({ id: uuidv7(), companyCode: company, key: escalationKey(item.kind, item.id, level), eventType: ESCALATION_EVENT, channel, nextAttemptAt: now, recordRef: item.id, message }));
+      });
+      if (data.length) await this.prisma.notificationDelivery.createMany({ data, skipDuplicates: true });
+    }
+  }
+
+  // DEC-QMS-WEB-056-3. 협력사 인증서 만료 알림. 구독(supplier.certificate.expiry)을 켠 회사·채널만(옵트인), 임박·만료 단계별 한 번씩.
+  private async scanCertExpiry(channels: Channel[]) {
+    const subs = await this.prisma.notificationSubscription.findMany({ where: { eventType: CERT_EXPIRY_EVENT, enabled: true, channel: { in: channels } }, select: { companyCode: true, channel: true } });
+    if (!subs.length) return;
+    const byCompany = new Map<string, Channel[]>();
+    for (const s of subs) byCompany.set(s.companyCode, [...(byCompany.get(s.companyCode) ?? []), s.channel as Channel]);
+    const now = new Date(); const base = baseUrl(); const today = new Date(localDate(now));
+    const horizon = new Date(today.getTime() + 30 * 86_400_000);
+    for (const [company, chans] of byCompany) {
+      const certs = await this.prisma.supplierCertificate.findMany({ where: { companyCode: company, expiresOn: { lte: horizon } }, select: { id: true, supplierId: true, standard: true, expiresOn: true }, orderBy: { expiresOn: "asc" }, take: 200 });
+      const data = certs.flatMap((c) => {
+        const state = certState(c.expiresOn, today);
+        if (!state) return [];
+        const message = buildCertExpiry(state, c, base);
+        return chans.map((channel) => ({ id: uuidv7(), companyCode: company, key: certKey(c.id, state), eventType: CERT_EXPIRY_EVENT, channel, nextAttemptAt: now, recordRef: c.id, message }));
+      });
+      if (data.length) await this.prisma.notificationDelivery.createMany({ data, skipDuplicates: true });
     }
   }
 

@@ -1,5 +1,5 @@
 // 알림 채널 설정(env)과 Slack·Telegram 전송을 담당한다(P10, DEC-QMS-WEB-036). 비밀값은 로그·DB·응답에 남기지 않는다.
-import { type Channel, DEFAULT_EVENTS } from "./notification.policy";
+import { type Channel, DEFAULT_EVENTS, parseEscalationDays } from "./notification.policy";
 
 const int = (raw: string | undefined, fallback: number, min: number, max: number) => {
   const value = raw === undefined || raw.trim() === "" ? fallback : Number(raw);
@@ -16,6 +16,7 @@ export function loadNotifyConfig(env: NodeJS.ProcessEnv = process.env) {
     events: events?.length ? events : [...DEFAULT_EVENTS],
     pollMs: int(env.NOTIFY_POLL_MS, 30_000, 100, 3_600_000),
     digestHour: int(env.NOTIFY_DIGEST_HOUR, 8, 0, 23),
+    escalationDays: parseEscalationDays(env.NOTIFY_ESCALATION_DAYS),
     backoffBaseMs: int(env.NOTIFY_BACKOFF_BASE_MS, 60_000, 1, 3_600_000),
   };
 }
